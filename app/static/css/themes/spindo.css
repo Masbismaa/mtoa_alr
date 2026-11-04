@@ -1,0 +1,271 @@
+/* tema Spindo: title bar navy + garis merah logo Spindo, latar abu netral datar (tanpa gradasi),
+   judul layar tegak, semuanya rapat, field & tombol kecil, kartu jadi group box bingkai abu.
+   dimuat setelah semua CSS lain (sebelum animasi), jadi cukup nimpa yg beda dari tampilan dasar */
+
+/* biru navy Spindo */
+html:root { --app-accent: #1f4b8f; --app-accent-rgb: 31, 75, 143; --app-accent-fg: #ffffff; }
+
+html:root {
+  /* merah logo Spindo, sama kayak aksen di file export Excel (export_service.COLOR_RED) */
+  --app-brand-red: #c8102e;
+  --app-shell-height: 4.25rem;
+  --app-shell-bg: light-dark(#14284b, #151c26);
+  --app-header-image: none;
+  --app-shell-color: #ffffff;
+  --app-shell-hover-bg: rgba(255, 255, 255, 0.14);
+  --app-shell-line: rgba(255, 255, 255, 0.16);
+  --app-strip-bg: light-dark(#f1f3f6, #232a31);
+  --app-title-color: light-dark(#14284b, #fafafa);
+  --app-label-color: light-dark(#4a5568, #a9b4be);
+  --app-hover-bg: light-dark(#eef1f5, #323b45);
+  --app-selected-bg: light-dark(#e2e9f3, #1e3a55);
+  --app-field-border: light-dark(#a3acb9, #6a7480);
+  --app-frame-border: light-dark(#d3d8df, #3d4652);
+  --app-field-height: 1.75rem;
+  --tblr-body-bg: light-dark(#eceff3, #1c2228);
+  --tblr-bg-surface: light-dark(#ffffff, #29313a);
+  --tblr-body-font-size: 0.8125rem;
+  --tblr-body-color: light-dark(#1d2d3e, #fafafa);
+  --tblr-border-color: light-dark(#d3d8df, #3d4652);
+  --tblr-border-radius: 0.125rem;
+  --tblr-border-radius-lg: 0.25rem;
+}
+
+body {
+  background: var(--tblr-body-bg);
+  font-size: var(--tblr-body-font-size);
+}
+
+/* TITLE BAR: navy, logo putih (bawaan topbar.css), garis merah Spindo di bawahnya */
+.app-topbar {
+  background: var(--app-shell-bg);
+  border-bottom: 3px solid var(--app-brand-red);
+}
+
+.app-topbar-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.app-topbar .app-brand-logo {
+  height: 1.75rem;
+}
+
+/* garis & pemisah di dalam bar navy: putih transparan, bukan abu */
+.app-systembar {
+  border-top-color: var(--app-shell-line);
+}
+
+.app-systembar-divider {
+  background: var(--app-shell-line);
+}
+
+.app-menubar-item:hover,
+.app-menubar-item[aria-expanded="true"],
+.app-topbar .app-system-btn:hover {
+  border-color: var(--app-shell-line);
+}
+
+/* ikon berwarna di bar navy dibikin lebih terang biar kebaca */
+.app-topbar .app-tone-green { --tblr-btn-color: #8ce99a; --tblr-btn-hover-color: #8ce99a; color: #8ce99a; }
+.app-topbar .app-tone-orange { --tblr-btn-color: #ffc078; --tblr-btn-hover-color: #ffc078; color: #ffc078; }
+.app-topbar .app-tone-red { --tblr-btn-color: #ffa8a8; --tblr-btn-hover-color: #ffa8a8; color: #ffa8a8; }
+.app-topbar .app-tone-blue { --tblr-btn-color: #a5d8ff; --tblr-btn-hover-color: #a5d8ff; color: #a5d8ff; }
+
+/* KONTEN: jarak dirapatin */
+.page-body {
+  margin-top: 0.5rem;
+}
+
+.page-info {
+  margin-bottom: 0.5rem;
+}
+
+/* GROUP BOX: bingkai abu tipis, judul di strip, isi rapat */
+.card {
+  margin-bottom: 0;
+}
+
+.card {
+  --tblr-card-border-color: var(--app-frame-border);
+}
+
+.card-header {
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  background: var(--app-header-image), var(--tblr-bg-surface);
+  border-bottom-color: var(--app-frame-border);
+}
+
+.card-title {
+  font-size: 0.8125rem;
+  color: var(--app-title-color);
+}
+
+.card-body {
+  padding: 0.75rem;
+}
+
+.card-footer {
+  padding: 0.5rem 0.75rem;
+  background: var(--tblr-bg-surface);
+}
+
+.row-cards,
+.row.g-3,
+.row.g-4 {
+  --tblr-gutter-x: 0.75rem;
+  --tblr-gutter-y: 0.75rem;
+}
+
+/* FIELD: tinggi 28px, sudut hampir kotak, garis abu */
+.form-control,
+.form-select {
+  min-height: var(--app-field-height);
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  border-color: var(--app-field-border);
+  border-radius: var(--tblr-border-radius);
+}
+
+.form-select {
+  padding-right: 1.75rem;
+  background-position: right 0.4rem center;
+}
+
+textarea.form-control {
+  min-height: calc(var(--app-field-height) * 2);
+}
+
+.form-control:hover:not(:disabled):not([readonly]),
+.form-select:hover:not(:disabled) {
+  border-color: var(--app-accent);
+}
+
+.form-control[readonly],
+.form-control:disabled,
+.form-select:disabled {
+  background: light-dark(#f2f2f2, #232a31);
+}
+
+.form-label {
+  margin-bottom: 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--app-label-color);
+}
+
+.mb-3 {
+  margin-bottom: 0.625rem !important;
+}
+
+.form-hint,
+.form-text {
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.input-group-text {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+/* TOMBOL: kecil, putih + teks navy; tombol utama navy penuh */
+.btn {
+  --tblr-btn-padding-y: 0.2rem;
+  --tblr-btn-padding-x: 0.625rem;
+  --tblr-btn-font-size: 0.8125rem;
+  --tblr-btn-line-height: 1.4;
+  min-height: var(--app-field-height);
+  border-radius: var(--tblr-border-radius);
+  box-shadow: none;
+}
+
+.btn-sm {
+  --tblr-btn-padding-y: 0.1rem;
+  --tblr-btn-padding-x: 0.5rem;
+  min-height: 1.5rem;
+}
+
+.btn-icon {
+  min-width: var(--app-field-height);
+}
+
+.btn:not([class*="btn-"]),
+.btn-outline-primary,
+.btn-outline-secondary {
+  --tblr-btn-color: light-dark(#14284b, var(--app-text-accent));
+  --tblr-btn-bg: light-dark(#ffffff, #29313a);
+  --tblr-btn-border-color: light-dark(#a3acb9, #5a6672);
+  --tblr-btn-hover-color: light-dark(#14284b, var(--app-text-accent));
+  --tblr-btn-hover-bg: light-dark(#eef1f5, #323b45);
+  --tblr-btn-hover-border-color: var(--app-accent);
+  --tblr-btn-active-color: #ffffff;
+  --tblr-btn-active-bg: var(--app-accent);
+  --tblr-btn-active-border-color: var(--app-accent);
+}
+
+/* BADGE: kotak kecil, bukan pil */
+.badge {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.6875rem;
+  border-radius: var(--tblr-border-radius);
+}
+
+/* TABEL: baris rapat, kepala abu */
+.table {
+  --tblr-table-font-size: 0.8125rem;
+  font-size: 0.8125rem;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.3rem 0.5rem;
+}
+
+.table thead th {
+  font-size: 0.75rem;
+  background: var(--app-strip-bg);
+}
+
+.list-group-item {
+  padding: 0.45rem 0.75rem;
+}
+
+/* TAB: garis bawah biru di tab aktif */
+.nav-tabs .nav-link {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--app-text-accent);
+  border-bottom: 2px solid var(--app-accent);
+}
+
+/* DROPDOWN & MODAL: rapat juga */
+.dropdown-item {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.modal-header,
+.modal-footer {
+  padding: 0.5rem 0.75rem;
+}
+
+.modal-body {
+  padding: 0.75rem;
+}
+
+/* TOOLBAR & STATUS BAR: strip abu muda */
+.app-toolbar,
+.app-statusbar {
+  background: var(--app-header-image), var(--app-strip-bg);
+  border-color: var(--app-frame-border);
+}
+
+/* SIDEBAR: putih di atas latar abu, garis abu */
+.app-sidebar {
+  border-right: 1px solid var(--app-frame-border);
+}

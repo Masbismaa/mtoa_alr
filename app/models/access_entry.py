@@ -5,7 +5,7 @@ from app.utils.constants import LINK_STATUS_LIST, LINK_STATUS_UNKNOWN, VISIBILIT
 from app.utils.sql_helper import build_sql_in_list
 
 class AccessEntry(TimestampMixin, db.Model):
-    """Data link akses ICT + petunjuk/kredensialnya."""
+    """Data link akses ICT + petunjuk aksesnya."""
 
     __tablename__ = "access_entries"
 
@@ -28,8 +28,13 @@ class AccessEntry(TimestampMixin, db.Model):
 
     # default private biar aman kalau lupa milih
     visibility = db.Column(db.String(10), nullable=False, default=VISIBILITY_PRIVATE, server_default=VISIBILITY_PRIVATE)
-    # status link, nanti diisi pengecekan otomatis
+    # status link, diisi lewat tombol cek status
     status = db.Column(db.String(20), nullable=False, default=LINK_STATUS_UNKNOWN, server_default=LINK_STATUS_UNKNOWN)
+    # kapan terakhir dicek + alasannya (misal "HTTP 200", "Timeout")
+    status_checked_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    status_note = db.Column(db.String(255), nullable=True)
+    # diarsip manual sama yg boleh edit: link udah ga dipake tapi ga mau dihapus, tampil paling bawah
+    is_archived = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("false"))
 
     # relasi
     owner = db.relationship("User")
@@ -54,7 +59,14 @@ class AccessEntry(TimestampMixin, db.Model):
         cascade="all, delete-orphan",
     )
 
+    favorite_list = db.relationship(
+        "UserFavorite",
+        back_populates="access_entry",
+        cascade="all, delete-orphan",
+    )
+
     __table_args__ = (
+        db.Index("ix_access_entries_category_created", "category_id", "created_at", "id"),
         db.CheckConstraint(f"visibility IN ({build_sql_in_list(VISIBILITY_LIST)})", name="visibility_valid"),
         db.CheckConstraint(f"status IN ({build_sql_in_list(LINK_STATUS_LIST)})", name="status_valid"),
         db.CheckConstraint("port IS NULL OR (port >= 1 AND port <= 65535)", name="port_valid"),

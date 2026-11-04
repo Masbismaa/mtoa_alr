@@ -1,13 +1,29 @@
-/* tabel: filter, sel, tombol copy, versi HP jadi kartu */
+/* tabel ala ALV grid SAP: header abu-abu, garis antar kolom, baris rapat + hover, tombol copy, versi HP jadi kartu */
 
-/* filter tabel lagi loading */
-.filter-bar {
-  transition: opacity 150ms ease;
+/* header kolom: strip abu-abu, huruf biasa (bukan kapital) */
+.card-table thead th,
+.table thead th {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--app-title-color);
+  background: var(--app-strip-bg);
 }
 
-.filter-bar.is-loading {
-  opacity: 0.6;
-  pointer-events: none;
+/* garis tipis antar kolom kayak tabel di SAP (layar lebar aja, di HP tabel jadi kartu) */
+@media (min-width: 768px) {
+  .card-table > :not(caption) > * > * + * {
+    border-left: 1px solid var(--tblr-border-color);
+  }
+}
+
+.table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.table tbody tr:hover {
+  background: var(--app-hover-bg);
 }
 
 /* sel tabel */
@@ -45,6 +61,269 @@
   white-space: nowrap;
 }
 
+/* tabel ALV (layar lebar): lebar kolom ngikut layout yg disimpen, isi sel satu baris, kepanjangan jadi "…" */
+@media (min-width: 768px) {
+  .data-table {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .data-table th,
+  .data-table td {
+    overflow: hidden;
+    padding-right: 0.625rem;
+    padding-left: 0.625rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .data-table th {
+    position: relative;
+  }
+
+  .data-table .cell-description,
+  .data-table .cell-actor {
+    max-width: none;
+  }
+
+  .data-table .cell-url {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* badge berjejer (misal Role & Akses) tetep utuh, yg ga muat kepotong di ujung sel */
+  .data-table .d-flex.flex-wrap {
+    flex-wrap: nowrap !important;
+  }
+
+  .data-table .d-flex.flex-wrap > * {
+    flex-shrink: 0;
+  }
+
+  /* dropdown aksi di tabel users ga boleh kepotong sel */
+  .data-table td.cell-action {
+    overflow: visible;
+  }
+}
+
+/* baris filter per kolom di bawah judul kolom (HP: ikut ketutup bareng judul kolom, filter lewat Kriteria Pencarian) */
+.table-filter-row th {
+  padding-top: 0.25rem;
+  padding-bottom: 0.35rem;
+  font-weight: 400;
+  background: var(--tblr-bg-surface);
+}
+
+.table-filter-row .form-control,
+.table-filter-row .form-select {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+/* pilihan di kolom sempit: padding & panah dikecilin biar tulisannya ga kepotong */
+.table-filter-row .form-select {
+  padding-right: 1.25rem;
+  padding-left: 0.4rem;
+  background-position: right 0.3rem center;
+  background-size: 12px 10px;
+}
+
+.table-filter-row .form-control {
+  padding-right: 0.4rem;
+  padding-left: 0.4rem;
+}
+
+/* baris aktif (klik / panah atas-bawah), kayak baris kepilih di ALV: tabel React & js/components/table_row.js */
+@media (min-width: 768px) {
+  .data-table tbody tr[tabindex] {
+    cursor: default;
+  }
+
+  .data-table tbody tr[data-row-url] {
+    cursor: pointer;
+  }
+
+  .data-table tbody tr.is-active,
+  .data-table tbody tr.is-active:hover {
+    background: var(--app-selected-bg);
+    box-shadow: inset 3px 0 0 var(--app-accent, var(--tblr-primary));
+  }
+
+  .data-table tbody tr:focus {
+    outline: none;
+  }
+
+  .data-table tbody tr:focus-visible {
+    outline: 2px solid var(--app-accent, var(--tblr-primary));
+    outline-offset: -2px;
+  }
+}
+
+/* menu klik kanan di baris tabel (.app-menu.row-context-menu biar menang lawan position: absolute di .app-menu) */
+.row-context-menu,
+.app-menu.row-context-menu {
+  position: fixed;
+  z-index: 1080;
+  min-width: 12rem;
+  margin: 0;
+}
+
+.row-context-menu[hidden] {
+  display: none !important;
+}
+
+/* lagi ngambil data baru: isi lama tetep keliatan tapi diredupin */
+.data-table[aria-busy="true"] tbody {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
+/* judul kolom yg bisa diurutin */
+.col-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
+.col-sort:hover {
+  color: var(--tblr-primary);
+  text-decoration: none;
+}
+
+.col-sort-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-sort-icon {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  opacity: 0.35;
+}
+
+.col-sort.is-active,
+.col-sort.is-active .col-sort-icon {
+  color: var(--tblr-primary);
+  opacity: 1;
+}
+
+/* garis buat narik lebar kolom (di kanan judul) */
+.table-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.table-resize:hover,
+.table-resize:focus-visible,
+.data-table.is-resizing .table-resize:active {
+  background: var(--tblr-primary);
+  opacity: 0.5;
+  outline: none;
+}
+
+.data-table.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.table-column-menu {
+  min-width: 15rem;
+}
+
+.table-column-menu .dropdown-item {
+  cursor: pointer;
+}
+
+/* tombol Kolom + badge jumlah sejajar di kepala kartu, di HP turun ke baris kedua kalau ga muat */
+.card-header:has(> .card-actions > [data-table-menu]) {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.card-header:has(> .card-actions > [data-table-menu]) .card-title {
+  white-space: nowrap;
+}
+
+.card-actions:has(> [data-table-menu]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* kartu yg menu dropdown-nya lagi kebuka naik ke atas, biar menunya ga ketutup kartu di bawahnya */
+.card:has(.dropdown-menu.show),
+.card:has(.app-menu) {
+  z-index: 3;
+}
+
+/* menu buatan React (menu Kolom, menu klik kanan). Tampilannya disamain persis sama .dropdown-menu Tabler,
+   tapi SENGAJA ga pake class .dropdown-menu: Bootstrap (tabler.min.js) dengerin panah/Esc di semua .dropdown-menu
+   lewat document fase capture & nyari tombol data-bs-toggle yg ga ada di menu React -> TypeError di console.
+   Isinya tetep pake .dropdown-item / .dropdown-header / .dropdown-divider biasa */
+.app-menu {
+  --tblr-dropdown-zindex: 1000;
+  --tblr-dropdown-min-width: 11rem;
+  --tblr-dropdown-padding-y: 0.25rem;
+  --tblr-dropdown-font-size: 0.875rem;
+  --tblr-dropdown-color: var(--tblr-body-color);
+  --tblr-dropdown-bg: var(--tblr-bg-surface);
+  --tblr-dropdown-border-color: var(--tblr-border-color-translucent);
+  --tblr-dropdown-border-radius: var(--tblr-border-radius);
+  --tblr-dropdown-border-width: var(--tblr-border-width);
+  --tblr-dropdown-divider-bg: var(--tblr-border-color-translucent);
+  --tblr-dropdown-divider-margin-y: var(--tblr-spacer-2);
+  --tblr-dropdown-box-shadow: var(--tblr-shadow-dropdown);
+  --tblr-dropdown-link-color: inherit;
+  --tblr-dropdown-link-hover-color: inherit;
+  --tblr-dropdown-link-hover-bg: var(--tblr-hover-bg);
+  --tblr-dropdown-link-active-color: var(--tblr-primary);
+  --tblr-dropdown-link-active-bg: var(--tblr-active-bg);
+  --tblr-dropdown-link-disabled-color: var(--tblr-tertiary-color);
+  --tblr-dropdown-item-padding-x: 0.75rem;
+  --tblr-dropdown-item-padding-y: 0.5rem;
+  --tblr-dropdown-header-color: light-dark(var(--tblr-gray-600), var(--tblr-gray-400));
+  --tblr-dropdown-header-padding-x: 0.75rem;
+  --tblr-dropdown-header-padding-y: 0.25rem;
+  position: absolute;
+  z-index: var(--tblr-dropdown-zindex);
+  display: block;
+  min-width: var(--tblr-dropdown-min-width);
+  padding: var(--tblr-dropdown-padding-y) 0;
+  margin: 0;
+  font-size: var(--tblr-dropdown-font-size);
+  color: var(--tblr-dropdown-color);
+  text-align: start;
+  list-style: none;
+  background-color: var(--tblr-dropdown-bg);
+  background-clip: padding-box;
+  border: var(--tblr-dropdown-border-width) solid var(--tblr-dropdown-border-color);
+  border-radius: var(--tblr-dropdown-border-radius);
+  box-shadow: var(--tblr-dropdown-box-shadow);
+}
+
+/* menu Kolom: nempel di bawah tombolnya, rata kanan */
+.app-menu.app-menu-end {
+  top: 100%;
+  right: 0;
+  margin-top: 1px;
+}
+
+/* kartu tabel yg jadi tujuan #anchor ga ketutup topbar (layar besar: ditambah toolbar, lihat app_shell.css) */
+.card[id] {
+  scroll-margin-top: 4.5rem;
+}
+
 .copy-button.is-copied {
   color: var(--tblr-green);
   border-color: var(--tblr-green);
@@ -53,6 +332,10 @@
 /* HP: tiap baris tabel jadi kartu kecil */
 @media (max-width: 767.98px) {
   .table-stack thead {
+    display: none;
+  }
+
+  .table-resize {
     display: none;
   }
 
@@ -122,4 +405,71 @@
   .table-stack .cell-actor {
     max-width: none;
   }
+}
+
+/* kolom centang paling kiri (hapus banyak, admin) */
+.cell-select {
+  width: 2.5rem;
+  text-align: center;
+}
+
+/* TOOLBAR ALV: baris ikon di antara judul list & tabel, kayak toolbar ALV di SAP GUI */
+.alv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--app-strip-bg);
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+
+.alv-toolbar .alv-tool {
+  --tblr-btn-bg: transparent;
+  --tblr-btn-border-color: transparent;
+  --tblr-btn-hover-bg: var(--app-hover-bg);
+  --tblr-btn-hover-border-color: var(--app-frame-border, var(--tblr-border-color));
+  width: 1.75rem;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  color: var(--app-title-color);
+}
+
+.alv-toolbar .alv-tool .icon {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+}
+
+.alv-toolbar .alv-tool[aria-pressed="true"] {
+  background: var(--app-selected-bg);
+  border-color: var(--app-frame-border, var(--tblr-border-color));
+}
+
+.alv-toolbar .alv-tool:disabled {
+  opacity: 0.35;
+}
+
+.alv-divider {
+  width: 1px;
+  height: 1.125rem;
+  margin: 0 0.25rem;
+  background: var(--app-frame-border, var(--tblr-border-color));
+}
+
+.alv-delete {
+  margin-left: 0.5rem;
+}
+
+.alv-count {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--app-label-color);
+}
+
+/* kolom yg dipilih (buat Sort di toolbar): latar biru muda kayak kolom terpilih di ALV */
+.data-table td.is-column-selected {
+  background-color: var(--app-selected-bg);
 }

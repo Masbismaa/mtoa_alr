@@ -1,19 +1,23 @@
 {% extends "layouts/app_base.html" %}
 {% from "components/icon.html" import icon %}
+{% from "components/selection_panel.html" import selection_panel, selection_toolbar %}
 
-{% block title %}Groups - MTOA ALR{% endblock %}
+{% block title %}Groups{% endblock %}
+
+{% block screen_title %}Display Group{% endblock %}
 
 {% block page_pretitle %}Workspace{% endblock %}
 
 {% block page_actions %}
-  <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Buat Group</a>
+  {{ selection_toolbar(url_for("groups.index")) }}
+  <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Create Group</a>
 {% endblock %}
 
 {% block content %}
   {% if invitation_list %}
     <div class="card mb-3">
       <div class="card-header">
-        <h3 class="card-title">{{ icon("mail") }} Undangan</h3>
+        <h3 class="card-title">{{ icon("mail") }} Invitations</h3>
         <div class="card-actions"><span class="badge bg-primary-lt">{{ invitation_list | length }}</span></div>
       </div>
       <div class="list-group list-group-flush">
@@ -23,17 +27,17 @@
               <div class="col-auto"><span class="avatar bg-primary-lt">{{ invitation.group.name | initials }}</span></div>
               <div class="col text-truncate">
                 <div class="fw-bold text-truncate">{{ invitation.group.name }}</div>
-                <div class="small text-secondary">dari {{ invitation.group.owner.full_name }}</div>
+                <div class="small text-secondary">from {{ invitation.group.owner.full_name }}</div>
               </div>
               <div class="col-12 col-sm-auto">
                 <div class="btn-list">
                   <form method="post" action="{{ url_for('groups.accept', member_id=invitation.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-primary btn-sm">{{ icon("check") }} Terima</button>
+                    <button type="submit" class="btn btn-primary btn-sm">{{ icon("check") }} Accept</button>
                   </form>
-                  <form method="post" action="{{ url_for('groups.decline', member_id=invitation.id) }}" data-confirm-title="Tolak undangan?" data-confirm-message="Kamu tidak akan jadi anggota group &quot;{{ invitation.group.name }}&quot;." data-confirm-ok="Ya, tolak">
+                  <form method="post" action="{{ url_for('groups.decline', member_id=invitation.id) }}" data-confirm-title="Decline invitation?" data-confirm-message="You will not become a member of the group &quot;{{ invitation.group.name }}&quot;." data-confirm-ok="Yes, decline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-sm">Tolak</button>
+                    <button type="submit" class="btn btn-sm">Decline</button>
                   </form>
                 </div>
               </div>
@@ -44,11 +48,14 @@
     </div>
   {% endif %}
 
+  {% set is_filtered = selection_query_dict | length > 0 %}
+  {{ selection_panel(selection_field_list, url_for("groups.index"), "Search group name or description...", is_open=is_filtered) }}
+
   {% if group_list %}
-    <div class="row row-cards" aria-label="Daftar group">
+    <div class="row row-cards" aria-label="Group list">
       {% for group in group_list %}
         {% set is_owner = group.user_id == current_user.id %}
-        {% set active_member_count = group.member_list | selectattr("status", "equalto", "active") | list | length %}
+        {% set active_member_count = active_member_count_dict.get(group.id, 0) %}
         <div class="col-md-6 col-xl-4">
           <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="card card-link card-link-pop h-100 text-reset">
             <div class="card-body">
@@ -56,29 +63,41 @@
                 <span class="avatar bg-primary-lt me-3">{{ group.name | initials }}</span>
                 <div class="text-truncate">
                   <h3 class="card-title mb-0 text-truncate" title="{{ group.name }}">{{ group.name }}</h3>
-                  <span class="badge {{ 'bg-primary-lt' if is_owner else 'bg-secondary-lt' }} mt-1">{{ "Pemilik" if is_owner else "Anggota" }}</span>
+                  <span class="badge {{ 'bg-primary-lt' if is_owner else 'bg-secondary-lt' }} mt-1">{{ "Owner" if is_owner else "Member" }}</span>
                 </div>
               </div>
-              <p class="text-secondary mb-0">{{ group.description | truncate(100, true, "…", 0) if group.description else "Belum ada deskripsi." }}</p>
+              <p class="text-secondary mb-0">{{ group.description | truncate(100, true, "…", 0) if group.description else "No description yet." }}</p>
             </div>
             <div class="card-footer d-flex gap-3 text-secondary small">
-              <span>{{ icon("user") }} {{ active_member_count }} anggota</span>
-              <span>{{ icon("link") }} {{ group.group_entry_list | length }} link</span>
+              <span>{{ icon("user") }} {{ active_member_count }} members</span>
+              <span>{{ icon("link") }} {{ visible_entry_count_dict[group.id] }} links</span>
             </div>
           </a>
         </div>
       {% endfor %}
     </div>
+  {% elif is_filtered %}
+    <div class="card">
+      <div class="empty">
+        <div class="empty-icon">{{ icon("search") }}</div>
+        <p class="empty-title">No matching groups</p>
+        <p class="empty-subtitle text-secondary">Try changing the search criteria, or use * (e.g. team*).</p>
+      </div>
+    </div>
   {% else %}
     <div class="card">
       <div class="empty">
         <div class="empty-icon">{{ icon("group") }}</div>
-        <p class="empty-title">Kamu belum punya group</p>
-        <p class="empty-subtitle text-secondary">Bikin group buat ngumpulin link tim kamu!</p>
+        <p class="empty-title">You don't have any groups yet</p>
+        <p class="empty-subtitle text-secondary">Create a group to collect your team's links!</p>
         <div class="empty-action">
-          <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Buat Group</a>
+          <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Create Group</a>
         </div>
       </div>
     </div>
   {% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/components/selection_panel.js') }}" defer></script>
 {% endblock %}

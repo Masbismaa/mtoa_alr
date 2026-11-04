@@ -1,0 +1,35 @@
+{% extends "layouts/app_base.html" %}
+{% from "components/icon.html" import icon %}
+{% from "components/entry_table.html" import entry_table %}
+{% from "components/selection_panel.html" import selection_panel, selection_toolbar %}
+
+{% block title %}Link List{% endblock %}
+
+{% block screen_title %}Display Access Link{% endblock %}
+
+{% block page_pretitle %}Links{% endblock %}
+
+{% block page_help %}
+  <p>Fill in the <b>Selection Criteria</b>, then click <b>Execute</b>. Use <code>*</code> as a wildcard: <code>portal*</code> starts with portal, <code>*hr</code> ends with hr.</p>
+  <p>The list button next to a field opens <b>Multi Selection</b> (multiple values, include / exclude). Click a column header to sort, and the <b>Columns</b> button to choose columns.</p>
+{% endblock %}
+
+{% block page_actions %}
+  {{ selection_toolbar(url_for("entries.index", _anchor="daftar_link")) }}
+{% endblock %}
+
+{% block content %}
+  {# abis Jalankan, layar langsung ke tabel hasil (#daftar_link) #}
+  {{ selection_panel(selection_field_list, url_for("entries.index", _anchor="daftar_link"), "Search title, URL, address, description...", is_run_marked=true) }}
+
+  {# ala Select Screen SAP: tabel baru muncul abis Jalankan #}
+  {% if entry_table_payload is none %}
+    <p class="text-secondary selection-hint" data-selection-hint>{{ icon("info") }} Fill in the criteria, then click <b>Execute</b> to show the links. Empty criteria = all links you can see.</p>
+  {% else %}
+    {{ entry_table(entry_table_payload) }}
+  {% endif %}
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/components/selection_panel.js') }}" defer></script>
+{% endblock %}

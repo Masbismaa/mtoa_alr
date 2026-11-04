@@ -1,6 +1,9 @@
 {% extends "layouts/auth_base.html" %}
 
-{% block title %}{{ error_title }} - MTOA ALR{% endblock %}
+{% block title %}{{ error_title }}{% endblock %}
+
+{# halaman error ga butuh panel informasi login #}
+{% block auth_info %}{% endblock %}
 
 {% block content %}
   <div class="empty p-0">
@@ -8,7 +11,7 @@
     <p class="empty-title">{{ error_title }}</p>
     <p class="empty-subtitle text-secondary">{{ error_message }}</p>
     <div class="empty-action">
-      <a href="{{ url_for('main.home') }}" class="btn btn-primary">Kembali ke Dashboard</a>
+      <a href="{{ url_for('main.home') }}" class="btn btn-primary">Back to Dashboard</a>
     </div>
   </div>
 {% endblock %}

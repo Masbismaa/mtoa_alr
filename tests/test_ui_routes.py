@@ -1,4 +1,6 @@
 """Test layout (sidebar, menu per role), halaman settings, dan API preferensi."""
+import re
+
 from app import create_app
 from app.config import TestingConfig
 from app.services.auth_service import register_user
@@ -17,21 +19,29 @@ def test_dashboard_shows_topbar_profile(logged_in_client):
     assert "ICT" in html_text
     assert 'data-pref-source="server"' in html_text
 
-def test_topbar_only_has_home_and_user_menu(logged_in_client):
-    """Positive: topbar isinya cuma tombol Home (balik ke dashboard) sama menu user."""
-    html_text = logged_in_client.get("/settings/").get_data(as_text=True)
-    topbar_html = html_text.split("app-topbar\"")[1].split("</header>")[0]
+def test_topbar_has_home_theme_toggle_and_user_menu(logged_in_client):
+    """Topbar ala SAP: link Home (logo), tanpa kolom kode menu, menu profil di kanan atas. Tombol tema cuma di sidebar HP."""
+    response = logged_in_client.get("/settings/")
+    assert response.status_code == 200
+    html_text = response.get_data(as_text=True)
+    topbar_match = re.search(
+        r'<header\b[^>]*class="[^"\n]*\bapp-topbar\b[^"\n]*"[^>]*>(.*?)</header>',
+        html_text,
+        re.DOTALL,
+    )
+    assert topbar_match is not None, "Header dengan class app-topbar tidak ditemukan"
+    topbar_html = topbar_match.group(1)
     assert 'href="/"' in topbar_html
-    assert "Home" in topbar_html
-    assert "user-menu" in topbar_html
+    assert "data-command-form" not in topbar_html and "Log out" in topbar_html
+    assert "user-menu" in topbar_html and "data-theme-toggle" not in topbar_html
 
-def test_user_entry_does_not_see_admin_menu(logged_in_client):
-    """Negative (RBAC): user biasa ga liat menu Categories & Audit Logs."""
+def test_user_entry_sees_locked_admin_menu(logged_in_client):
+    """Negative (RBAC): user biasa liat menu Audit Logs dgn gembok tanpa link, Categories kebuka buat semua user."""
     html_text = logged_in_client.get("/").get_data(as_text=True)
     assert "Settings" in html_text
     assert "Groups" in html_text
-    assert "Audit Logs" not in html_text
-    assert "Categories" not in html_text
+    assert "Audit Logs" in html_text and 'href="/audit-logs/"' not in html_text
+    assert 'href="/categories/"' in html_text
 
 def test_admin_sees_admin_menu(client, user_password, fixed_otp_code):
     """Positive (RBAC): admin liat menu Categories & Audit Logs."""
@@ -43,6 +53,43 @@ def test_admin_sees_admin_menu(client, user_password, fixed_otp_code):
     html_text = client.get("/").get_data(as_text=True)
     assert "Audit Logs" in html_text
     assert "Categories" in html_text
+
+
+def test_standard_dashboard_shows_personal_view_only(logged_in_client):
+    """Positive: User Entry -> dashboard pribadi (panduan mulai kalau belum punya link), tanpa panel admin / akses."""
+    html_text = logged_in_client.get("/dashboard/").get_data(as_text=True)
+    assert 'data-access-level="standard"' in html_text and "User Entry" in html_text
+    assert "Get started" in html_text and "Needs Your Attention" in html_text
+    assert "System Overview" not in html_text and "Admin To-Do" not in html_text and "Your Access" not in html_text
+
+
+def test_sidebar_renders_inline_folders_and_opens_active_branch(logged_in_client):
+    html_text = logged_in_client.get("/entries/?visibility=public").get_data(as_text=True)
+    assert re.search(r'<details\b[^>]*data-sidebar-branch="section-2"[^>]*\bopen\b', html_text)
+    assert re.search(r'<details\b[^>]*data-sidebar-branch="menu-link"[^>]*\bopen\b', html_text)
+    assert 'class="sidebar-children sidebar-leaves"' in html_text
+    assert 'aria-current="page">Public Links</a>' in html_text
+    assert 'data-locked-message="You are not authorized' in html_text
+
+
+def test_user_entry_dashboard_has_no_extra_access(logged_in_client):
+    """Positive: role "User with access" & akses tambahan udah dihapus -> user biasa dapet dashboard User Entry,
+    tanpa panel "Your Access", dan menu admin ga kebuka."""
+    html_text = logged_in_client.get("/dashboard/").get_data(as_text=True)
+    assert 'data-access-level="standard"' in html_text and "User Entry" in html_text
+    assert "User with access" not in html_text and "Your Access" not in html_text
+    assert "System Overview" not in html_text and "Admin To-Do" not in html_text
+    assert logged_in_client.get("/users/").status_code == 403
+
+
+def test_admin_dashboard_shows_system_overview_and_admin_todo(client, admin_user, user_password, fixed_otp_code):
+    """Positive: admin -> ringkasan sistem (user, monitoring) & tugas admin, bukan angka pribadi / panel akses."""
+    login_as(client, admin_user.email, user_password, fixed_otp_code)
+    html_text = client.get("/dashboard/").get_data(as_text=True)
+    assert 'data-access-level="admin"' in html_text
+    assert "System Overview" in html_text and "Admin To-Do" in html_text
+    assert 'href="/users/?status=locked"' in html_text and 'href="/link-monitoring/"' in html_text
+    assert "Your Access" not in html_text and "Needs Your Attention" not in html_text and "Get started" not in html_text
 
 def test_settings_page_loads(logged_in_client, registered_user):
     """Positive: halaman settings nampilin profil lengkap."""
@@ -60,10 +107,11 @@ def test_update_preference_via_api(logged_in_client):
 
 def test_saved_theme_applied_to_html(logged_in_client):
     """Positive: tema yg disimpen langsung kepasang di <html> pas halaman dibuka."""
-    logged_in_client.post("/settings/preferences", json={"theme_mode": "dark", "accent_color": "#ff6b9d"})
+    logged_in_client.post("/settings/preferences", json={"theme_mode": "dark"})
     html_text = logged_in_client.get("/").get_data(as_text=True)
     assert 'data-theme="dark"' in html_text
-    assert 'data-accent="pink"' in html_text
+    assert "data-accent" not in html_text and "Accent color" not in html_text
+
 
 def test_update_preference_invalid_value_returns_400(logged_in_client):
     """Negative: nilai ngasal ditolak + dikasih tau field mana yg salah."""
@@ -77,10 +125,10 @@ def test_update_preference_non_json_returns_400(logged_in_client):
     assert response.status_code == 400
 
 def test_update_preference_requires_login(client):
-    """Negative (security): belum login ga bisa nyimpen preferensi."""
+    """Negative (security): belum login ga bisa nyimpen preferensi -> 401 JSON (dipanggil script, bukan redirect)."""
     response = client.post("/settings/preferences", json={"theme_mode": "dark"})
-    assert response.status_code == 302
-    assert "/auth/login" in response.location
+    assert response.status_code == 401
+    assert response.get_json()["is_success"] is False
 
 def test_preference_api_rejects_missing_csrf_token(monkeypatch):
     """Negative (security): CSRF nyala -> request tanpa token ditolak."""

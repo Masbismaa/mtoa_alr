@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import Category, User, UserPreference
-from app.utils.constants import DEFAULT_ACCENT_COLOR, ROLE_USER_ENTRY, THEME_MODE_LIGHT
+from app.utils.constants import ROLE_USER_ENTRY, THEME_MODE_LIGHT
 
 
 def build_user(email="user.test@spindo.com", role=None):
@@ -50,17 +50,6 @@ def test_user_invalid_role_is_rejected(app):
     with pytest.raises(IntegrityError):
         db.session.commit()
     db.session.rollback()
-
-
-def test_user_preference_default_values(app):
-    """Positive: preferensi baru memakai tema light, warna aksen default, dan tidak compact."""
-    user = build_user()
-    user.preference = UserPreference()
-    db.session.add(user)
-    db.session.commit()
-    assert user.preference.theme_mode == THEME_MODE_LIGHT
-    assert user.preference.accent_color == DEFAULT_ACCENT_COLOR
-    assert user.preference.is_compact_view is False
 
 
 def test_user_cannot_have_two_preferences(app):

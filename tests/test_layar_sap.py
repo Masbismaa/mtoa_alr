@@ -1,0 +1,181 @@
+"""Test layar ala SAP: judul layar Display/Create/Change (Data Link = Access Link), kepala halaman di-remark,
+Daftar Link baru nampilin tabel abis Jalankan, filter per kolom di tabel."""
+import html
+import re
+import pytest
+from tests.conftest import create_entry_as_is
+from app.services.audit_service import log_audit
+from app.services.group_service import create_group
+from app.utils.constants import AUDIT_ACTION_LOGIN_FAILED, VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
+
+def create_entry(user, category, title, visibility=VISIBILITY_PRIVATE):
+    """Helper: bikin link contoh, URL-nya beda tiap judul (URL dobel ditolak)."""
+    return create_entry_as_is(user, {
+        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": visibility,
+    })
+
+def get_html(client, url):
+    """Helper: isi halaman."""
+    return client.get(url).get_data(as_text=True)
+
+def get_screen_title(html_text):
+    """Helper: judul layar di panel judul atas."""
+    return re.search(r'<h1 class="app-titlebar-text">([^<]*)</h1>', html_text).group(1)
+
+# JUDUL LAYAR & KEPALA HALAMAN
+def test_access_link_screen_titles(logged_in_client, registered_user, category_dict):
+    """Positive: layar Data Link judulnya Access Link + Display/Create/Change sesuai aksinya."""
+    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display Access Link"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Display Access Link: Portal HR"
+    assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Link"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Change Access Link: Portal HR"
+
+def test_other_screen_titles(logged_in_client, registered_user):
+    """Positive: layar lain ikut pola Display/Create/Change, Dashboard & Settings tetep namanya."""
+    group = create_group(registered_user, {"name": "Tim Network"})
+    assert get_screen_title(get_html(logged_in_client, "/groups/")) == "Display Group"
+    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}")) == "Display Group: Tim Network"
+    assert get_screen_title(get_html(logged_in_client, "/groups/new")) == "Create Group"
+    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}/edit")) == "Change Group: Tim Network"
+    assert get_screen_title(get_html(logged_in_client, "/")) == "Access Link Register"
+    assert get_screen_title(get_html(logged_in_client, "/dashboard/")) == "Dashboard"
+    assert get_screen_title(get_html(logged_in_client, "/settings/")) == "Settings"
+
+def test_page_header_remarked(logged_in_client):
+    """Positive: kepala halaman lama (judul kecil + judul + keterangan) udah ga tampil, judul cukup di title bar & toolbar."""
+    html_text = get_html(logged_in_client, "/entries/")
+    assert 'class="page-header' not in html_text and 'class="page-pretitle"' not in html_text
+    assert '<div class="app-toolbar-title d-lg-none">Display Access Link</div>' in html_text
+
+# DAFTAR LINK: TABEL ABIS JALANKAN
+def test_entry_list_hides_table_before_run(logged_in_client, registered_user, category_dict):
+    """Positive: buka Daftar Link -> cuma Selection Criteria + petunjuk, tabel belum ada."""
+    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    html_text = get_html(logged_in_client, "/entries/")
+    assert "data-selection-form" in html_text and "data-selection-hint" in html_text
+    assert 'id="daftar_link"' not in html_text and "Portal HR" not in html_text
+    assert '<input type="hidden" name="run" value="1">' in html_text
+
+def test_entry_list_shows_table_after_run(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Positive: Jalankan tanpa kriteria -> semua link, penanda run ikut kebawa ke urutan/halaman."""
+    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    html_text = get_html(logged_in_client, "/entries/?run=1")
+    assert 'id="daftar_link"' in html_text and "data-selection-hint" not in html_text
+    payload = read_entry_table(logged_in_client, "/entries/?run=1")
+    assert [row["title"] for row in payload["rows"]] == ["Portal HR"]
+    assert payload["heading"]["text"] == "All links: 1"
+    assert payload["query"] == {"run": ["1"]}
+    assert {column["key"]: column["next_sort"] for column in payload["columns"]}["title"] == "title"
+
+def test_sidebar_filter_shows_table(logged_in_client, registered_user, category_dict):
+    """Positive: menu Link Public (bawa kriteria) langsung nampilin tabel."""
+    create_entry(registered_user, category_dict["Web"], "Portal Umum", visibility=VISIBILITY_PUBLIC)
+    html_text = get_html(logged_in_client, "/entries/?visibility=public")
+    assert 'id="daftar_link"' in html_text and "Portal Umum" in html_text
+
+# FILTER PER KOLOM
+def test_column_filter_row(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Positive: filter per kolom ada (teks & pilihan), nilai yg kepake keisi, urutan & penanda run ikut kebawa."""
+    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    payload = read_entry_table(logged_in_client, "/entries/?run=1&title=portal*&sort=-title")
+    filter_dict = {column["key"]: column["filter"] for column in payload["columns"]}
+    assert filter_dict["title"] == {"key": "title", "kind": "text", "value": "portal*", "option_list": [], "is_locked": False}
+    assert filter_dict["visibility"]["kind"] == "choice"
+    assert filter_dict["description"] is None
+    assert payload["sort"] == "-title"
+    assert payload["query"] == {"run": ["1"], "sort": ["-title"], "title": ["portal*"]}
+
+def test_column_filter_locked_for_multi_value(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Negative: isian yg lagi diisi banyak nilai (Multi Selection) dikunci di baris filter, nilainya tetep kebawa."""
+    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    payload = read_entry_table(logged_in_client, "/entries/?title=portal*&title=router*")
+    assert {column["key"]: column["filter"] for column in payload["columns"]}["title"]["is_locked"] is True
+    assert payload["query"]["title"] == ["portal*", "router*"]
+
+def test_column_filter_filters_table(logged_in_client, registered_user, category_dict):
+    """Positive: isi filter kolom Judul (sama kayak isian Kriteria) -> tabel cuma nampilin yg cocok."""
+    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    create_entry(registered_user, category_dict["Web"], "Router Lantai")
+    table_html = get_html(logged_in_client, "/entries/?run=1&title=router*").split('id="daftar_link"')[1].split("data-status-bar")[0]
+    assert "Router Lantai" in table_html and "Portal HR" not in table_html
+
+@pytest.mark.parametrize("url, form_id", [("/users/", "column_filter_user"), ("/audit-logs/", "column_filter_audit")])
+def test_column_filter_on_admin_tables(admin_client, url, form_id):
+    """Positive: tabel Users & Audit Logs juga punya filter per kolom."""
+    log_audit(AUDIT_ACTION_LOGIN_FAILED, "users", actor_email="penyusup@luar.com", is_commit=True)
+    html_text = get_html(admin_client, url)
+    assert f'id="{form_id}"' in html_text and f'form="{form_id}"' in html_text
+
+def test_column_filter_keeps_run_marker(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Positive: dibuka dari menu (tanpa run) lalu filter kolom dikosongin -> tabel tetep tampil (run ikut kebawa)."""
+    create_entry(registered_user, category_dict["Web"], "Portal Umum", visibility=VISIBILITY_PUBLIC)
+    payload = read_entry_table(logged_in_client, "/entries/?visibility=public")
+    assert payload["query"] == {"run": ["1"], "visibility": ["public"]}
+
+def test_page_info_still_shown(logged_in_client, registered_user, category_dict):
+    """Positive: keterangan halaman (kategori & visibilitas di detail) tetep tampil walau kepala halaman di-remark."""
+    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    page_info_html = get_html(logged_in_client, f"/entries/{entry.id}").split('class="page-info"')[1].split("data-flash-list")[0]
+    assert "Web" in page_info_html and "Private" in page_info_html
+
+
+# MENU BAR
+def get_menu_label_list(html_text):
+    """Helper: isi dropdown Menu di menu bar."""
+    menu_html = html_text.split('aria-expanded="false">Menu</button>')[1].split('<div class="dropdown-divider">')[0]
+    return [html.unescape(label) for label in re.findall(r'class="dropdown-item">([^<]+)</a>', menu_html)]
+
+def test_menu_lists_only_allowed_menu_without_code(logged_in_client):
+    """Positive + security: user biasa dapet menu biasa, menu khusus admin ga ikut; kolom kode menu udah ga ada."""
+    html_text = get_html(logged_in_client, "/")
+    label_list = get_menu_label_list(html_text)
+    assert {"Dashboard", "Link List", "Add Link", "Groups", "Categories", "Settings"} <= set(label_list)
+    assert not {"Users", "Link Monitoring", "Backup & Restore", "Audit Logs"} & set(label_list)
+    assert "data-command-input" not in html_text and "Menu code" not in html_text
+
+def test_menu_admin_gets_admin_menu(admin_client):
+    """Positive: admin dapet menu kelola juga."""
+    assert {"Users", "Link Monitoring", "Backup & Restore", "Categories", "Audit Logs"} <= set(get_menu_label_list(get_html(admin_client, "/")))
+
+def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
+    """Positive: menu bar + toolbar sistem ada (tanpa shortcut keyboard)."""
+    html_text = get_html(logged_in_client, "/entries/new")
+    assert 'aria-label="Menu bar"' in html_text and 'aria-expanded="false">Menu</button>' in html_text
+    system_html = html_text.split('aria-label="System toolbar"')[1].split("</header>")[0]
+    assert 'title="Save changes" aria-label="Save"' in system_html and 'aria-label="Cancel"' in system_html
+    assert "data-fkey" not in system_html
+
+# EASY ACCESS (layar awal)
+def test_easy_access_tree_shows_favorites_and_allowed_transactions(logged_in_client, registered_user, other_user, category_dict):
+    """Positive + security: Favorites isinya link favorit yg masih boleh diliat, pohon menu tanpa transaksi admin."""
+    from app.services.access_entry_service import toggle_favorite
+    own_entry = create_entry(registered_user, category_dict["Web"], "Portal Favorit")
+    other_entry = create_entry(other_user, category_dict["Web"], "Portal Orang", visibility=VISIBILITY_PUBLIC)
+    toggle_favorite(registered_user, own_entry)
+    toggle_favorite(registered_user, other_entry)
+    # link orang lain diganti Private: favoritnya ga boleh nongol lagi
+    other_entry.visibility = VISIBILITY_PRIVATE
+    from app.extensions import db
+    db.session.commit()
+    html_text = get_html(logged_in_client, "/")
+    tree_html = html_text.split('aria-label="ALR menu tree"')[1].split("</nav>")[0]
+    assert f'href="/entries/{own_entry.id}"' in tree_html and "Portal Favorit" in tree_html
+    assert "Portal Orang" not in tree_html
+    # lebar pohon paten: ga ada garis geser
+    assert "data-easy-access-splitter" not in html_text
+    assert "<span>Link List</span>" in tree_html and "<span>Users</span>" not in tree_html and "ea-code" not in tree_html
+
+def test_easy_access_admin_tree_has_admin_transactions(admin_client):
+    """Positive: admin dapet folder Manage lengkap di pohon."""
+    tree_html = get_html(admin_client, "/").split('aria-label="ALR menu tree"')[1].split("</nav>")[0]
+    assert "<span>Users</span>" in tree_html and "<span>Audit Logs</span>" in tree_html
+
+def test_dashboard_is_transaction_db(logged_in_client):
+    """Positive: Dashboard pindah ke /dashboard, layar awal jadi Easy Access."""
+    assert 'data-access-level="standard"' in get_html(logged_in_client, "/dashboard/")
+    # alamat tanpa garis miring (diketik manual) dibelokin ke /dashboard/, bukan 404
+    response = logged_in_client.get("/dashboard")
+    assert response.status_code == 308 and response.headers["Location"].endswith("/dashboard/")
+    assert "Dashboard" in get_menu_label_list(get_html(logged_in_client, "/"))

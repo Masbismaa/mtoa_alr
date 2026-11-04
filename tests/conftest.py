@@ -1,5 +1,8 @@
 """Fixture Pytest yang dipakai bareng semua file test."""
+import html
 import io
+import json
+import re
 import zipfile
 
 import pytest
@@ -24,6 +27,17 @@ def app(tmp_path):
         yield app
         db.session.remove()
         db.drop_all()
+
+@pytest.fixture(autouse=True)
+def close_database_connections():
+    """Abis tiap test, semua koneksi DB ditutup, termasuk punya app yg dibikin langsung pake create_app() di dalem test.
+    Tanpa ini muncul ResourceWarning "unclosed database" (nongolnya di test lain, pas garbage collector jalan).
+    _app_engines = daftar engine per app di Flask-SQLAlchemy 3.x (ga ada API publiknya); kalau versi baru
+    ngubah namanya, getattr ngasih {} -> test tetep jalan, cuma warning-nya balik lagi."""
+    yield
+    for engine_dict in list(getattr(db, "_app_engines", {}).values()):
+        for engine in engine_dict.values():
+            engine.dispose()
 
 @pytest.fixture()
 def client(app):
@@ -98,12 +112,28 @@ def admin_user(app):
         role=ROLE_ADMIN,
     )
 
+def create_entry_as_is(user, data_dict, *arg_list, **kwarg_dict):
+    """Bikin link lewat service, terus visibilitasnya dipasang persis sesuai data_dict. Buat test yg butuh link Public
+    punya user biasa = data lama sebelum aturan "Public cuma admin" (service sekarang otomatis bikin Private)."""
+    from app.services.access_entry_service import create_access_entry
+
+    entry = create_access_entry(user, data_dict, *arg_list, **kwarg_dict)
+    entry.visibility = data_dict["visibility"]
+    db.session.commit()
+    return entry
+
 def build_office_zip_bytes(folder_name, has_macro=False):
     """Bikin file xlsx/docx palsu tapi strukturnya bener (zip)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zip_file:
-        zip_file.writestr("[Content_Types].xml", "<Types/>")
-        zip_file.writestr(f"{folder_name}document.xml", "<doc/>")
+        main_part = "xl/workbook.xml" if folder_name == "xl/" else "word/document.xml"
+        main_type = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+                     if folder_name == "xl/" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml")
+        zip_file.writestr("[Content_Types].xml", f'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/{main_part}" ContentType="{main_type}"/></Types>')
+        zip_file.writestr("_rels/.rels", f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="{main_part}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/></Relationships>')
+        root_xml = ('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>'
+                    if folder_name == "xl/" else '<document xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><body/></document>')
+        zip_file.writestr(main_part, root_xml)
         if has_macro:
             zip_file.writestr(f"{folder_name}vbaProject.bin", "makro")
     return buffer.getvalue()
@@ -129,6 +159,19 @@ def make_file_storage():
         return FileStorage(stream=io.BytesIO(content_bytes), filename=filename)
 
     return build_file_storage
+
+@pytest.fixture()
+def read_entry_table():
+    """Pabrik: buka halaman, ambil data tabel link (React) yg ditempel server di atribut data-entry-table.
+    Isinya sama persis kayak balasan API table-data (app/services/entry_table_service.py)."""
+
+    def read(client, url):
+        html_text = client.get(url).get_data(as_text=True)
+        match = re.search(r"data-entry-table='([^']*)'", html_text)
+        assert match is not None, f"tabel link ga ada di {url}"
+        return json.loads(html.unescape(match.group(1)))
+
+    return read
 
 @pytest.fixture()
 def admin_client(client, admin_user, fixed_otp_code):

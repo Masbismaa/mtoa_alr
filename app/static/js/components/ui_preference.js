@@ -10,7 +10,6 @@
   function readCurrent() {
     return {
       theme_mode: root.dataset.theme,
-      accent_key: root.dataset.accent,
       is_compact_view: root.dataset.density === "compact",
       font_family: root.dataset.font
     };
@@ -31,7 +30,6 @@
       root.dataset.theme = uiDict.theme_mode;
       root.dataset.bsTheme = uiDict.theme_mode;
     }
-    if (uiDict.accent_key) root.dataset.accent = uiDict.accent_key;
     if (typeof uiDict.is_compact_view === "boolean") root.dataset.density = uiDict.is_compact_view ? "compact" : "comfortable";
     if (uiDict.font_family) root.dataset.font = uiDict.font_family;
 
@@ -59,9 +57,11 @@
     setAttributes(uiDict);
   }
 
-  // kirim ke server. Kalau belum login, cukup disimpen lokal
-  async function saveToServer(payloadDict) {
-    const prefUrl = root.dataset.prefUrl;
+  // kirim ke server. Kalau belum login, cukup disimpen lokal.
+  // targetUrl opsional: dipake juga buat nyimpen layout tabel (data_table.js), defaultnya URL preferensi tampilan.
+  // isKeepalive: request tetep dikirim walau halamannya lagi ditutup (dipake pas pagehide)
+  async function saveToServer(payloadDict, targetUrl, isKeepalive) {
+    const prefUrl = targetUrl || root.dataset.prefUrl;
     if (root.dataset.prefSource !== "server" || !prefUrl) {
       return { is_success: true, is_local_only: true };
     }
@@ -71,6 +71,7 @@
       const response = await fetch(prefUrl, {
         method: "POST",
         credentials: "same-origin",
+        keepalive: Boolean(isKeepalive),
         headers: {
           "Content-Type": "application/json",
           "X-CSRFToken": csrfMeta ? csrfMeta.content : ""
@@ -78,14 +79,14 @@
         body: JSON.stringify(payloadDict)
       });
       const bodyDict = await response.json().catch(function () {
-        return { is_success: false, message: "Respon server tidak valid" };
+        return { is_success: false, message: "Invalid server response" };
       });
       if (!response.ok) {
         bodyDict.is_success = false;
       }
       return bodyDict;
     } catch (error) {
-      return { is_success: false, message: "Koneksi ke server gagal" };
+      return { is_success: false, message: "Could not connect to the server" };
     }
   }
 

@@ -1,5 +1,6 @@
 // dialog konfirmasi: otomatis buat form ber-atribut data-confirm-message,
-// bisa juga dipanggil manual lewat window.AlrConfirm.open({...})
+// bisa juga dipanggil manual lewat window.AlrConfirm.open({...}).
+// isInfo: true -> cuma pemberitahuan (satu tombol), dipake menu sidebar yg terkunci
 (function () {
   "use strict";
 
@@ -10,17 +11,28 @@
   const messageEl = dialogEl.querySelector("[data-confirm-message]");
   const okButton = dialogEl.querySelector("[data-confirm-ok]");
   const cancelButton = dialogEl.querySelector("[data-confirm-cancel]");
+  const statusEl = dialogEl.querySelector("[data-confirm-status]");
+  const iconEl = dialogEl.querySelector("[data-confirm-icon]");
   let resolveCurrent = null;
 
   // buka dialog, hasilnya Promise true (lanjut) / false (batal)
   function open(optionDict) {
     const settingDict = optionDict || {};
-    titleEl.textContent = settingDict.title || "Yakin?";
+    titleEl.textContent = settingDict.title || "Are you sure?";
     messageEl.textContent = settingDict.message || "";
-    okButton.textContent = settingDict.okLabel || "Ya, lanjutkan";
+    okButton.textContent = settingDict.okLabel || "Yes, continue";
+    // mode pemberitahuan: warna kuning, tombol Batal disembunyiin
+    const isInfo = Boolean(settingDict.isInfo);
+    statusEl.classList.toggle("bg-danger", !isInfo);
+    statusEl.classList.toggle("bg-warning", isInfo);
+    iconEl.classList.toggle("text-danger", !isInfo);
+    iconEl.classList.toggle("text-warning", isInfo);
+    okButton.classList.toggle("btn-danger", !isInfo);
+    okButton.classList.toggle("btn-primary", isInfo);
+    cancelButton.parentElement.hidden = isInfo;
     dialogEl.showModal();
-    // fokus awal ke "Batal" biar ga kepencet hapus pas neken Enter
-    cancelButton.focus();
+    // fokus awal ke "Batal" biar ga kepencet hapus pas neken Enter (mode info: ke tombol Mengerti)
+    (isInfo ? okButton : cancelButton).focus();
     return new Promise(function (resolve) {
       resolveCurrent = resolve;
     });
@@ -68,8 +80,16 @@
       });
       if (isConfirmed) {
         formEl.dataset.isConfirmed = "true";
-        formEl.requestSubmit();
+        // tombol pemicunya ikut dikirim ulang, biar formaction/name-nya (misal hapus variant tertentu) ga ilang
+        formEl.requestSubmit(event.submitter || undefined);
       }
+    });
+  });
+
+  // menu sidebar yg terkunci: diklik -> muncul pemberitahuan ga ada otoritas
+  document.querySelectorAll("[data-locked-message]").forEach(function (buttonEl) {
+    buttonEl.addEventListener("click", function () {
+      open({ title: "Not authorized", message: buttonEl.dataset.lockedMessage, okLabel: "Got it", isInfo: true });
     });
   });
 

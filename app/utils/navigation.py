@@ -1,29 +1,36 @@
 """Daftar menu sidebar (dikelompokin per bagian). Satu tempat, dipake layout di semua halaman."""
 from flask import current_app, request, url_for
-from app.utils.constants import ROLE_ADMIN
 
-# parameter URL yg ikut nentuin menu mana yg aktif (misal filter visibilitas di dashboard)
-NAV_MATCH_QUERY_KEY_LIST = ["visibility"]
+from app.security.access_policy import is_admin
 
-# endpoint yg belum dibikin otomatis tampil "Segera" (ga bisa diklik)
+# parameter URL yg ikut nentuin menu mana yg aktif (misal filter visibilitas di Daftar Link)
+NAV_MATCH_QUERY_KEY_LIST = ["visibility", "favorite"]
+
+# endpoint yg belum dibikin otomatis tampil "Segera" (ga bisa diklik).
+# menu yg user ga punya aksesnya tetep tampil tapi dikunci (ikon gembok), biar user tau menunya ada
 SIDEBAR_SECTION_LIST = [
-    {"title": "Overview", "is_admin_only": False, "item_list": [
-        {"label": "Dashboard", "endpoint": "main.home", "icon": "dashboard"},
+    {"title": "Overview", "item_list": [
+        {"label": "Dashboard", "endpoint": "main.dashboard", "icon": "dashboard"},
     ]},
-    {"title": "Data", "is_admin_only": False, "item_list": [
-        {"label": "Data Link", "icon": "link", "child_list": [
-            {"label": "Tambah Link", "endpoint": "entries.create"},
-            {"label": "Link Public", "endpoint": "main.home", "query_dict": {"visibility": "public"}},
-            {"label": "Link Private", "endpoint": "main.home", "query_dict": {"visibility": "private"}},
+    {"title": "Data", "item_list": [
+        {"label": "Links", "icon": "link", "child_list": [
+            {"label": "Link List", "endpoint": "entries.index"},
+            {"label": "Add Link", "endpoint": "entries.create"},
+            {"label": "Import Links", "endpoint": "entries.import_page"},
+            {"label": "Public Links", "endpoint": "entries.index", "query_dict": {"visibility": "public"}},
+            {"label": "Private Links", "endpoint": "entries.index", "query_dict": {"visibility": "private"}},
+            {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}},
         ]},
         {"label": "Groups", "endpoint": "groups.index", "icon": "group"},
     ]},
-    {"title": "Admin", "is_admin_only": True, "item_list": [
-            {"label": "Users", "endpoint": "users.index", "icon": "user"},
-            {"label": "Categories", "endpoint": "categories.index", "icon": "category"},
-            {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit"},
+    {"title": "Manage", "item_list": [
+        {"label": "Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
+        {"label": "Link Monitoring", "endpoint": "link_monitor.index", "icon": "refresh", "is_admin_only": True},
+        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
+        {"label": "Categories", "endpoint": "categories.index", "icon": "category"},
+        {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit", "is_admin_only": True},
     ]},
-    {"title": "Akun", "is_admin_only": False, "item_list": [
+    {"title": "Account", "item_list": [
         {"label": "Settings", "endpoint": "settings.index", "icon": "settings"},
     ]},
 ]
@@ -42,21 +49,37 @@ def build_nav_link(nav_item, active_endpoint):
         "is_active": endpoint == active_endpoint and is_query_match,
     }
 
+def can_open_nav_item(user, nav_item):
+    """Menu khusus admin cuma bisa dibuka admin, sisanya semua user."""
+    return not nav_item.get("is_admin_only") or is_admin(user)
 
 def build_sidebar_section_list(user, active_endpoint):
-    """Susun menu per bagian sesuai role user + tandain menu yg lagi aktif."""
+    """Susun semua menu per bagian + tandain yg lagi aktif & yg dikunci karena user ga punya aksesnya."""
     section_list = []
     for section in SIDEBAR_SECTION_LIST:
-        # bagian khusus admin ga ditampilin ke user biasa
-        if section["is_admin_only"] and user.role != ROLE_ADMIN:
-            continue
         item_list = []
         for nav_item in section["item_list"]:
+            if not can_open_nav_item(user, nav_item):
+                item_list.append({**nav_item, "is_locked": True, "lock_reason": "Admins only"})
+                continue
             if "child_list" in nav_item:
                 child_list = [build_nav_link(child_item, active_endpoint) for child_item in nav_item["child_list"]]
                 # menu induk kebuka kalau salah satu anaknya lagi aktif
                 item_list.append({**nav_item, "child_list": child_list, "is_open": any(child["is_active"] for child in child_list)})
             else:
                 item_list.append(build_nav_link(nav_item, active_endpoint))
-        section_list.append({"title": section["title"], "item_list": item_list})
+        section_list.append({
+            "title": section["title"], "item_list": item_list,
+            "is_open": any(item.get("is_active") or item.get("is_open") for item in item_list),
+        })
     return section_list
+
+def build_transaction_list(section_list):
+    """Menu yg boleh dibuka user ini (dari hasil build_sidebar_section_list): [{label, url}]."""
+    transaction_list = []
+    for section in section_list:
+        for nav_item in section["item_list"]:
+            for item in nav_item.get("child_list", [nav_item]):
+                if item.get("url") and not nav_item.get("is_locked"):
+                    transaction_list.append({"label": item["label"], "url": item["url"]})
+    return transaction_list

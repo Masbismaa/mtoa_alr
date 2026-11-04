@@ -1,97 +1,124 @@
 """Halaman kelola user, khusus admin."""
 from urllib.parse import urlencode
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from flask_login import current_user, login_required
+from flask_login import login_required
+from app.extensions import limiter
+from app.schemas.auth_schema import CreateUserForm
 from app.security.role_guard import admin_required
+from app.schemas.selection_schema import USER_FIELD_LIST, USER_FILTER_KEY_LIST, read_user_selection
+from app.schemas.table_schema import TABLE_USER
+from app.services.auth_service import create_pending_user
+from app.services.preference_service import get_table_layout
 from app.services.user_service import (
+    build_delete_preview,
     build_user_summary,
-    change_user_role,
+    delete_user_account,
     get_user,
     get_user_status,
     search_users,
+    send_activation,
     toggle_user_active,
     unlock_user,
 )
-from app.utils.constants import ROLE_LABEL_DICT, USER_PER_PAGE, USER_STATUS_LABEL_DICT
-from app.utils.exceptions import ValidationError
-from app.utils.query_helper import clean_keyword_arg, drop_empty_value, parse_positive_int
+from app.utils.constants import ROLE_ADMIN, PER_PAGE
+from app.utils.data_table import build_table_view
+from app.utils.exceptions import AuthError, ValidationError
+from app.utils.query_helper import parse_positive_int
+from app.utils.selection import build_selection_query_dict
+from app.utils.form_helper import flash_error_list
+from app.utils.request_helper import get_current_user
 
 users_bp = Blueprint("users", __name__, url_prefix="/users")
 
-# filter tabel yg ikut dibawa balik setelah ubah akun
-USER_FILTER_KEY_LIST = ["q", "role", "status", "page"]
-
-def read_user_filter():
-    """Baca filter dari URL, nilai yg ngaco dicuekin aja."""
-    role = request.args.get("role", "")
-    status = request.args.get("status", "")
-    return {
-        "keyword": clean_keyword_arg(request.args.get("q")),
-        "role": role if role in ROLE_LABEL_DICT else "",
-        "status": status if status in USER_STATUS_LABEL_DICT else "",
-        "page": parse_positive_int(request.args.get("page"), default=1),
-    }
+def build_back_param_dict():
+    """Kriteria yg lagi kepake di tabel, dikasih awalan back_ buat dibawa ke halaman/form aksi (bisa banyak nilai)."""
+    return {f"back_{key}": request.args.getlist(key) for key in USER_FILTER_KEY_LIST if request.args.getlist(key)}
 
 @users_bp.get("/")
 @login_required
 @admin_required
 def index():
-    """Tabel semua user + search, filter role & status, pagination."""
-    filter_dict = read_user_filter()
+    """Tabel semua user + Kriteria Pencarian (Select Screen) + pagination."""
+    selection = read_user_selection(request.args)
+    table_view = build_table_view(TABLE_USER, request.args, get_table_layout(get_current_user(), TABLE_USER), field_list=USER_FIELD_LIST)
     pagination = search_users(
-        keyword=filter_dict["keyword"],
-        role=filter_dict["role"],
-        status=filter_dict["status"],
-        page=filter_dict["page"],
-        per_page=USER_PER_PAGE,
+        keyword=selection["keyword"],
+        selection=selection,
+        sort=table_view["sort"],
+        page=parse_positive_int(request.args.get("page"), default=1),
+        per_page=PER_PAGE,
     )
     return render_template(
         "pages/users/index.html",
         page_title="Users",
         pagination=pagination,
-        user_row_list=[{"user": user, "status": get_user_status(user)} for user in pagination.items],
-        pagination_query_dict=drop_empty_value({
-            "q": filter_dict["keyword"],
-            "role": filter_dict["role"],
-            "status": filter_dict["status"],
-        }),
-        filter_dict=filter_dict,
+        user_row_list=[
+            {"user": user, "status": get_user_status(user)}
+            for user in pagination.items
+        ],
+        pagination_query_dict=build_selection_query_dict(request.args, USER_FIELD_LIST),
+        selection_field_list=USER_FIELD_LIST,
+        keyword=selection["keyword"],
         summary_dict=build_user_summary(),
-        role_label_dict=ROLE_LABEL_DICT,
-        status_label_dict=USER_STATUS_LABEL_DICT,
+        back_param_dict=build_back_param_dict(),
+        table_view=table_view,
     )
 
+@users_bp.route("/new", methods=["GET", "POST"])
+@login_required
+@admin_required
+@limiter.limit("20 per minute", methods=["POST"])
+def create():
+    """Bikin akun baru (status Pending Activation sampai pemiliknya bikin password lewat link aktivasi)."""
+    form = CreateUserForm()
+    if form.validate_on_submit():
+        try:
+            user = create_pending_user(get_current_user(), form.email.data, form.full_name.data, form.role.data)
+        except AuthError as error:
+            flash(str(error), "danger")
+        else:
+            flash(f"Account {user.full_name} created. Send the activation link so they can set a password.", "success")
+            return redirect(url_for("users.index", name=user.email, _anchor="daftar_user"))
+    return render_template("pages/users/form.html", page_title="Create User", form=form, back_url=url_for("users.index"))
+
 def get_target_user_or_404(user_id):
-    """User yg mau diubah, ga ada -> 404."""
+    """User yg mau diubah, ga ada / udah dihapus -> 404."""
     target = get_user(user_id)
-    if target is None:
+    if target is None or target.deleted_at is not None:
         abort(404)
     return target
 
+def redirect_if_admin(target, message):
+    """Akun admin ga bisa diatur dari panel, balik ke tabel + kasih info. None kalau bukan admin."""
+    if target.role != ROLE_ADMIN:
+        return None
+    flash(message, "info")
+    return redirect(url_for("users.index"))
+
 def build_back_url():
-    """Balik ke tabel user dgn filter yg tadi lagi kepake (dikirim lewat input hidden)."""
-    filter_dict = drop_empty_value({key: request.form.get(f"back_{key}", "") for key in USER_FILTER_KEY_LIST})
-    return url_for("users.index") + (f"?{urlencode(filter_dict)}" if filter_dict else "")
+    """Balik ke tabel user dgn kriteria yg tadi lagi kepake (dikirim lewat input hidden back_*)."""
+    filter_dict = {key: request.values.getlist(f"back_{key}") for key in USER_FILTER_KEY_LIST}
+    filter_dict = {key: value_list for key, value_list in filter_dict.items() if value_list}
+    return url_for("users.index") + (f"?{urlencode(filter_dict, doseq=True)}" if filter_dict else "")
 
 def run_user_action(action_function, success_message, *arg_list):
     """Jalanin aksi ke user + flash hasilnya, terus balik ke tabel (biar ga nulis try/except berulang)."""
     try:
-        action_function(current_user._get_current_object(), *arg_list)
+        action_function(get_current_user(), *arg_list)
     except ValidationError as error:
-        flash(error.error_list[0]["message"], "danger")
+        flash_error_list(error.error_list)
     else:
         flash(success_message, "success")
     return redirect(build_back_url())
 
-@users_bp.post("/<int:user_id>/role")
+@users_bp.post("/<int:user_id>/send-activation")
 @login_required
 @admin_required
-def change_role(user_id):
-    """Ganti role user."""
+@limiter.limit("10 per minute")
+def send_activation_link(user_id):
+    """Kirim (ulang) link aktivasi ke email akun yg masih Pending Activation."""
     target = get_target_user_or_404(user_id)
-    new_role = request.form.get("role", "")
-    role_label = ROLE_LABEL_DICT.get(new_role, new_role)
-    return run_user_action(change_user_role, f"Role {target.full_name} sekarang {role_label}", target, new_role)
+    return run_user_action(send_activation, f"Activation link sent to {target.email}", target)
 
 @users_bp.post("/<int:user_id>/toggle-active")
 @login_required
@@ -99,8 +126,8 @@ def change_role(user_id):
 def toggle_active(user_id):
     """Aktifin / nonaktifin akun."""
     target = get_target_user_or_404(user_id)
-    status_text = "dinonaktifkan" if target.is_active else "diaktifkan lagi"
-    return run_user_action(toggle_user_active, f"Akun {target.full_name} {status_text}", target)
+    status_text = "deactivated" if target.is_active else "reactivated"
+    return run_user_action(toggle_user_active, f"Account {target.full_name} {status_text}", target)
 
 @users_bp.post("/<int:user_id>/unlock")
 @login_required
@@ -108,4 +135,33 @@ def toggle_active(user_id):
 def unlock(user_id):
     """Buka kunci akun yg lagi terkunci."""
     target = get_target_user_or_404(user_id)
-    return run_user_action(unlock_user, f"Kunci akun {target.full_name} sudah dibuka", target)
+    return run_user_action(unlock_user, f"Account {target.full_name} unlocked", target)
+
+@users_bp.route("/<int:user_id>/delete", methods=["GET", "POST"])
+@login_required
+@admin_required
+@limiter.limit("5 per minute", methods=["POST"])
+def delete(user_id):
+    """Hapus akun: tampilin dampaknya dulu, admin ngetik ulang email buat konfirmasi."""
+    target = get_target_user_or_404(user_id)
+    admin_redirect = redirect_if_admin(target, "Admin accounts can't be deleted from the panel")
+    if admin_redirect:
+        return admin_redirect
+
+    if request.method == "POST":
+        full_name = target.full_name
+        try:
+            delete_user_account(get_current_user(), target, request.form.get("confirm_email"))
+        except ValidationError as error:
+            flash_error_list(error.error_list)
+        else:
+            flash(f"Account {full_name} deleted", "success")
+            return redirect(build_back_url())
+
+    return render_template(
+        "pages/users/delete.html",
+        page_title="Delete Account",
+        target=target,
+        delete_preview_dict=build_delete_preview(target),
+        back_url=build_back_url(),
+    )

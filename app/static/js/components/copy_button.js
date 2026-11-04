@@ -1,4 +1,5 @@
-// tombol copy: sekali klik langsung kesalin, ga perlu blok teks manual
+// tombol copy: sekali klik langsung kesalin, ga perlu blok teks manual.
+// copyText dipake juga table_row.js (window.AlrCopy)
 (function () {
   "use strict";
 
@@ -19,18 +20,24 @@
 
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return;
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (error) {
+        // izin clipboard ditolak browser -> coba cara lama
+      }
     }
     copyWithFallback(text);
   }
 
+  window.AlrCopy = { copyText: copyText };
+
   // ambil teks yg mau dicopy dari tombol (langsung / dari elemen target)
-  function getCopyText(buttonEl) {
+  async function getCopyText(buttonEl) {
     if (buttonEl.dataset.copyTarget) {
       const targetEl = document.getElementById(buttonEl.dataset.copyTarget);
       if (!targetEl) return "";
-      return targetEl.dataset.secretValue || targetEl.textContent;
+      return targetEl.textContent;
     }
     return buttonEl.dataset.copyText || "";
   }
@@ -43,17 +50,16 @@
     const originalLabel = labelEl ? labelEl.textContent : "";
 
     try {
-      await copyText(getCopyText(buttonEl));
-      if (labelEl) labelEl.textContent = "Tersalin \u2713";
+      await copyText(await getCopyText(buttonEl));
+      if (labelEl) labelEl.textContent = "Copied \u2713";
       buttonEl.classList.add("is-copied");
       window.setTimeout(function () {
         if (labelEl) labelEl.textContent = originalLabel;
         buttonEl.classList.remove("is-copied");
       }, RESET_MS);
     } catch (error) {
-      if (window.AlrFlash) window.AlrFlash.show("Gagal menyalin, coba blok teksnya manual", "danger");
+      if (window.AlrFlash) window.AlrFlash.show("Copy failed; select the text and copy it manually", "danger");
     }
   });
 
-  window.AlrClipboard = { copyText: copyText };
 })();

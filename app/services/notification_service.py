@@ -1,24 +1,78 @@
-"""Kirim notifikasi ke user. Sekarang baru OTP, lewat terminal dulu."""
+"""Pengiriman email (OTP login, kode lupa password, link aktivasi akun, pemberitahuan) sesuai mode yang dikonfigurasi."""
 
+import smtplib
+import ssl
+from email.message import EmailMessage
 from flask import current_app
 
-from app.utils.constants import OTP_DELIVERY_CONSOLE, OTP_EXPIRE_MINUTES
+from app.utils.constants import (
+    ACTIVATION_LINK_EXPIRE_HOURS, OTP_DELIVERY_CONSOLE, OTP_EXPIRE_MINUTES, OTP_PURPOSE_LOGIN, OTP_PURPOSE_RESET,
+)
 
-def send_otp_code(user, otp_code):
-    """Kirim OTP ke user sesuai OTP_DELIVERY_MODE.
+# judul email per tujuan OTP (kodenya sama-sama dari tabel otp_codes)
+OTP_SUBJECT_DICT = {
+    OTP_PURPOSE_LOGIN: "ALR login code",
+    OTP_PURPOSE_RESET: "ALR password reset code",
+}
+
+def send_email(to_address, subject, body):
+    """Kirim satu email sesuai OTP_DELIVERY_MODE.
 
     console -> dicetak ke terminal (khusus ujicoba).
-    smtp    -> belum dibikin, nyusul kalau info SMTP Intramail udah ada.
+    smtp    -> SMTP dengan STARTTLS atau TLS langsung, sertifikat selalu diverifikasi.
     """
     delivery_mode = current_app.config["OTP_DELIVERY_MODE"]
 
     if delivery_mode == OTP_DELIVERY_CONSOLE:
-        # aku kasih dekorasi biar mencolok + gampang dicari di terminal
-        print(
-            f"\n===== [DEV] OTP untuk {user.email}: {otp_code} "
-            f"(berlaku {OTP_EXPIRE_MINUTES} menit) =====\n",
-            flush=True,
-        )
+        print(f"\n===== [DEV] Email ke {to_address}: {subject} =====\n{body}\n=====\n", flush=True)
         return
 
-    raise RuntimeError(f"Mode kirim OTP '{delivery_mode}' belum disetup")
+    # mode & SMTP_HOST/SMTP_FROM udah dicek pas aplikasi nyala (create_app)
+    config = current_app.config
+    message = EmailMessage()
+    message["From"] = config["SMTP_FROM"]
+    message["To"] = to_address
+    message["Subject"] = subject
+    message.set_content(body)
+    security = config["SMTP_SECURITY"]
+    if security not in ("starttls", "ssl"):
+        raise RuntimeError("SMTP_SECURITY harus starttls atau ssl")
+    context = ssl.create_default_context()
+    connection_type = smtplib.SMTP_SSL if security == "ssl" else smtplib.SMTP
+    option_dict = {"timeout": config["SMTP_TIMEOUT_SECONDS"]}
+    if security == "ssl":
+        option_dict["context"] = context
+    with connection_type(config["SMTP_HOST"], config["SMTP_PORT"], **option_dict) as connection:
+        if security == "starttls":
+            connection.ehlo()
+            connection.starttls(context=context)
+            connection.ehlo()
+        if config["SMTP_USERNAME"]:
+            connection.login(config["SMTP_USERNAME"], config["SMTP_PASSWORD"])
+        connection.send_message(message)
+
+def send_otp_code(user, otp_code, purpose=OTP_PURPOSE_LOGIN):
+    """Kirim kode OTP login / lupa password ke email user."""
+    subject = OTP_SUBJECT_DICT[purpose]
+    send_email(user.email, subject, f"{subject}: {otp_code}\nValid for {OTP_EXPIRE_MINUTES} minutes. Do not share this code.")
+
+def send_activation_link(user, activation_url):
+    """Link aktivasi akun baru yg dibikin admin. Pemilik email bikin password sendiri lewat link ini."""
+    send_email(
+        user.email,
+        "Activate your ALR account",
+        f"Hello {user.full_name},\n\n"
+        f"An ICT admin has created an ALR account for {user.email}.\n"
+        f"Open this link to set your password and activate the account:\n{activation_url}\n\n"
+        f"The link is valid for {ACTIVATION_LINK_EXPIRE_HOURS} hours and can only be used once. "
+        "If you weren't expecting this email, ignore it.",
+    )
+
+def send_password_changed_notice(user):
+    """Password akun baru aja diganti (lewat Settings / lupa password). Biar pemilik sadar kalau itu bukan dia."""
+    send_email(
+        user.email,
+        "ALR password changed",
+        "The password for your ALR account was just changed, and all other sessions were logged out.\n"
+        "If this wasn't you, contact the ICT admin right away.",
+    )

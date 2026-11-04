@@ -6,11 +6,12 @@ from pathlib import Path
 from flask import current_app
 
 from app.extensions import db
-from app.models import AccessEntry, Attachment
+from app.models import AccessEntry, Attachment, User
 from app.security.access_policy import build_visible_entry_filter
 from app.security.file_validator import clean_display_filename, detect_content_type
+from app.security.upload_scanner import scan_upload
 from app.utils.constants import ATTACHMENT_MAX_COUNT, ATTACHMENT_MAX_SIZE_BYTES
-from app.utils.exceptions import build_error
+from app.utils.exceptions import ValidationError, build_error
 
 ATTACHMENT_FIELD = "attachments"
 
@@ -41,7 +42,7 @@ def prepare_upload_list(file_storage_list, existing_count=0):
     if existing_count + len(upload_list) > ATTACHMENT_MAX_COUNT:
         return [], [build_error(
             ATTACHMENT_FIELD,
-            f"Maksimal {ATTACHMENT_MAX_COUNT} lampiran per data (yang sudah ada: {existing_count})",
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {existing_count})",
         )]
 
     prepared_list = []
@@ -53,11 +54,12 @@ def prepare_upload_list(file_storage_list, existing_count=0):
 
         if len(content_bytes) > ATTACHMENT_MAX_SIZE_BYTES:
             max_size_mb = ATTACHMENT_MAX_SIZE_BYTES // (1024 * 1024)
-            error_list.append(build_error(ATTACHMENT_FIELD, f"{display_name}: lebih dari {max_size_mb}MB"))
+            error_list.append(build_error(ATTACHMENT_FIELD, f"{display_name}: larger than {max_size_mb}MB"))
             continue
 
         try:
             extension, content_type = detect_content_type(display_name, content_bytes)
+            scan_upload(content_bytes)
         except ValueError as error:
             error_list.append(build_error(ATTACHMENT_FIELD, f"{display_name}: {error}"))
             continue
@@ -70,6 +72,36 @@ def prepare_upload_list(file_storage_list, existing_count=0):
         })
     return prepared_list, error_list
 
+
+def enforce_upload_quota(user, prepared_list):
+    """Kunci akun hingga transaksi simpan selesai agar upload paralel tidak melewati kuota."""
+    if not prepared_list:
+        return
+    db.session.execute(db.select(User.id).where(User.id == user.id).with_for_update()).scalar_one()
+    used = db.session.scalar(db.select(db.func.coalesce(db.func.sum(Attachment.file_size), 0))
+                             .where(Attachment.user_id == user.id))
+    incoming = sum(len(item["content_bytes"]) for item in prepared_list)
+    if used + incoming > current_app.config["UPLOAD_USER_QUOTA_BYTES"]:
+        raise ValidationError([build_error(ATTACHMENT_FIELD, "Your account's attachment quota is full")])
+
+
+def enforce_entry_attachment_limit(entry, prepared_list, removed_id_list=()):
+    """Hitung ulang jumlah lampiran link SETELAH barisnya dikunci. Hitungan awal (prepare_upload_list) dibaca
+    sebelum ada kunci, jadi 2 upload barengan ke link yg sama bisa sama-sama liat 4 lalu masing-masing nambah 1.
+    removed_id_list = id lampiran yg dihapus di request yg sama; yg ga dihitung cuma yg emang MASIH ada di DB
+    (kalau request lain udah duluan ngehapus lampiran yg sama, penghapusannya ga kehitung dua kali)."""
+    if not prepared_list or entry.id is None:
+        return
+    db.session.execute(db.select(AccessEntry.id).where(AccessEntry.id == entry.id).with_for_update()).scalar_one()
+    remaining_count = db.session.scalar(
+        db.select(db.func.count(Attachment.id))
+        .where(Attachment.access_entry_id == entry.id, Attachment.id.not_in(list(removed_id_list)))
+    )
+    if remaining_count + len(prepared_list) > ATTACHMENT_MAX_COUNT:
+        raise ValidationError([build_error(
+            ATTACHMENT_FIELD,
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {remaining_count})",
+        )])
 
 def store_prepared_attachment_list(entry, user, prepared_list):
     """Tulis file ke disk (nama diacak) + tambahin ke entry. Return list path yg udah ketulis."""
@@ -98,7 +130,10 @@ def store_prepared_attachment_list(entry, user, prepared_list):
 def remove_file_path_list(file_path_list):
     """Hapus file dari disk (yg udah ga ada dibiarin)."""
     for file_path in file_path_list:
-        Path(file_path).unlink(missing_ok=True)
+        try:
+            Path(file_path).unlink(missing_ok=True)
+        except OSError:
+            current_app.logger.error("Lampiran belum dapat dihapus; jalankan cleanup-attachments")
 
 def remove_stored_file_list(stored_filename_list):
     """Hapus file lampiran berdasarkan nama di disk."""
