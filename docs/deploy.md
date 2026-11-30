@@ -130,8 +130,8 @@ curl -s http://127.0.0.1:8010/health/ready   # semua harus "ok"
 
 ```nginx
 server {
-    listen 8010;
-    server_name 192.168.0.57;
+    listen 80;
+    server_name alr-qas.spindo.com;
 
     server_tokens off;
 
@@ -168,7 +168,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Nginx (user `www-data`) harus bisa baca folder static: `chmod 755 /home/bisma` kalau halaman tampil tanpa CSS.
-Aplikasi dibuka di `http://192.168.0.57:8010/`. Port 8010 harus dibuka di firewall server kalau aktif
+Aplikasi dibuka langsung lewat Gunicorn di `http://192.168.0.57:8010/`. Port 8010 harus dibuka di firewall server kalau aktif
 (`sudo ufw allow 8010/tcp`).
 
 ## 7. Sekali di awal: deploy lewat pipeline
