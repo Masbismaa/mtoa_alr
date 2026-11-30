@@ -1,7 +1,7 @@
 """Access note jadi teks biasa: ALR ga nyimpen kredensial, jadi enkripsi Fernet dibuang
 
 Revision ID: b3d7e2a9c4f1
-Revises: c5e8a1f4b9d2
+Revises: d8e3b1f6a2c7
 Create Date: 2026-11-27 10:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from cryptography.fernet import Fernet, InvalidToken
 
 revision = "b3d7e2a9c4f1"
-down_revision = "c5e8a1f4b9d2"
+down_revision = "d8e3b1f6a2c7"  # dulu c5e8a1f4b9d2, bikin 2 head bareng app_settings
 branch_labels = None
 depends_on = None
 
