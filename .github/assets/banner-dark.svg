@@ -25,7 +25,7 @@
   <text x="56" y="106" class="tag">FLASK · POSTGRESQL · REACT</text>
   <text x="56" y="156" class="title">Access Link Register</text>
   <text x="56" y="192" class="sub">Store and share team links, servers, and access notes.</text>
-  <text x="56" y="218" class="sub">Encrypted, permission-aware, audited, keyboard-driven.</text>
+  <text x="56" y="218" class="sub">Permission-aware, audited, keyboard-driven.</text>
   <rect x="564" y="28" width="592" height="264" rx="10" fill="#161b22" stroke="#30363d"/>
   <path d="M564 38 a10 10 0 0 1 10 -10 h572 a10 10 0 0 1 10 10 v14 h-592 z" fill="#1f2a37"/>
   <circle cx="582" cy="40" r="4" fill="#ff5f57"/><circle cx="596" cy="40" r="4" fill="#febc2e"/><circle cx="610" cy="40" r="4" fill="#28c840"/>
