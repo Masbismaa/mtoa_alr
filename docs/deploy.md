@@ -1,4 +1,4 @@
-# Deploy ALR ke Server QAS (192.168.0.57)
+# Deploy ALR ke Server QAS (http://192.168.0.57:8010/)
 
 Dijalankan di terminal server lewat MobaXterm (SSH). Polanya sama dengan aplikasi lain di server ini
 (`ict-pgg-web`): kode di folder home user, Gunicorn lewat Unix socket, dijalankan `systemd`, diteruskan nginx.
@@ -128,8 +128,8 @@ curl -s --unix-socket /run/alr/alr.sock http://localhost/health/ready   # semua 
 
 ```nginx
 server {
-    listen 80;
-    server_name alr-qas.spindo.com;
+    listen 8010;
+    server_name 192.168.0.57;
 
     server_tokens off;
 
@@ -166,8 +166,8 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Nginx (user `www-data`) harus bisa baca folder static: `chmod 755 /home/bisma` kalau halaman tampil tanpa CSS.
-Nama `alr-qas.spindo.com` perlu didaftarkan ke DNS kantor (minta ke infra), sementara bisa dites lewat
-file hosts di laptop: `192.168.0.57 alr-qas.spindo.com`.
+Aplikasi dibuka di `http://192.168.0.57:8010/`. Port 8010 harus dibuka di firewall server kalau aktif
+(`sudo ufw allow 8010/tcp`).
 
 ## Update versi baru
 
@@ -176,6 +176,8 @@ cd ~/alr
 .venv/bin/flask --app run backup --only database
 git pull
 .venv/bin/pip install -r requirements.txt
+# update pertama setelah enkripsi access note dihapus: ENCRYPTION_KEY lama harus masih ada di .env
+# selama db upgrade (buat buka access note lama), abis itu baris ENCRYPTION_KEY boleh dihapus
 .venv/bin/flask --app run db upgrade
 sudo systemctl restart alr alr-monitor
 ```
