@@ -1,4 +1,4 @@
-"""Menu Administration › Manage: Admin mindahin folder simpan lampiran & backup."""
+"""Menu Administration › Manage Folder: Admin mindahin folder simpan lampiran & backup."""
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -16,7 +16,7 @@ storage_bp = Blueprint("storage", __name__, url_prefix="/manage")
 def index():
     return render_template(
         "pages/storage/index.html",
-        page_title="Manage",
+        page_title="Manage Folder",
         folder_dict={name: str(get_storage_folder(name)) for name in STORAGE_NAME_LIST},
     )
 
