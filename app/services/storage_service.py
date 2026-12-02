@@ -1,4 +1,4 @@
-"""Folder simpan lampiran & backup: default dari .env, bisa dipindah Admin lewat menu Manage."""
+"""Folder simpan lampiran & backup: default dari .env, bisa dipindah Admin lewat menu Manage Folder."""
 import os
 import shutil
 from pathlib import Path
