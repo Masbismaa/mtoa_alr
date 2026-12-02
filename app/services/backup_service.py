@@ -1,4 +1,4 @@
-"""Backup & restore database dan lampiran (ENCRYPTION_KEY ga ikut)."""
+"""Backup & restore database dan lampiran."""
 import json
 import os
 import re
@@ -14,6 +14,7 @@ from sqlalchemy.engine import make_url
 from app.extensions import db
 from app.services.attachment_service import get_upload_folder
 from app.services.audit_service import log_audit
+from app.services.storage_service import get_storage_folder
 from app.utils.constants import AUDIT_ACTION_EXPORT, AUDIT_ACTION_IMPORT
 from app.utils.datetime_helper import utc_now
 from app.utils.exceptions import ValidationError, build_error
@@ -30,6 +31,8 @@ BACKUP_NAME_PATTERN_DICT = {
 MANIFEST_NAME = "manifest.json"
 DUMP_NAME = "database.dump"
 UPLOAD_PREFIX = "uploads/"
+# tempat pg_dump / pg_restore biasa dipasang paket postgresql-client di Linux
+PG_FALLBACK_DIR_LIST = ["/usr/bin", "/usr/local/bin"]
 
 
 def fail(message):
@@ -45,8 +48,8 @@ def get_backup_folder(kind):
     """Folder file backup per jenis (di luar static, jadi cuma bisa diunduh lewat halaman admin)."""
     if kind not in BACKUP_PREFIX_DICT:
         fail("Unknown backup type")
-    backup_folder = Path(current_app.config["BACKUP_FOLDER"]) / kind
-    backup_folder.mkdir(parents=True, exist_ok=True)
+    backup_folder = get_storage_folder("BACKUP_FOLDER") / kind
+    backup_folder.mkdir(exist_ok=True)
     return backup_folder.resolve()
 
 
@@ -80,10 +83,19 @@ def read_db_revision():
     return db.session.scalar(db.text("SELECT version_num FROM alembic_version"))
 
 
+def find_pg_tool(tool):
+    """Lokasi pg_dump / pg_restore: PG_BIN_DIR kalau diisi, selain itu PATH + folder standar Linux."""
+    if current_app.config["PG_BIN_DIR"]:
+        return shutil.which(tool, path=current_app.config["PG_BIN_DIR"])
+    # service systemd di server ngeset PATH cuma ke .venv/bin, jadi pg_dump di /usr/bin ga ketemu lewat PATH doang
+    search_path = os.pathsep.join([os.environ.get("PATH", ""), *PG_FALLBACK_DIR_LIST])
+    return shutil.which(tool, path=search_path)
+
+
 def run_pg(tool, *arg_list):
     """Jalanin pg_dump / pg_restore; password lewat env."""
     url = read_db_url()
-    executable = shutil.which(tool, path=current_app.config["PG_BIN_DIR"] or None)
+    executable = find_pg_tool(tool)
     if not executable:
         fail(f"{tool} was not found on the server. Install the PostgreSQL client tools or set PG_BIN_DIR")
     env = dict(os.environ)

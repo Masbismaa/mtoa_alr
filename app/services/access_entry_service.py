@@ -5,7 +5,6 @@ from sqlalchemy.orm import joinedload, selectinload, undefer
 from app.extensions import db
 from app.models import AccessEntry, AccessEntryField, Category, GroupEntry, User, UserFavorite
 from app.security.access_policy import build_visible_entry_filter, can_edit_entry, is_admin, is_entry_owner
-from app.security.encryption_service import decrypt_credential, encrypt_credential
 from app.services.attachment_service import (
     pick_entry_attachment_list,
     prepare_upload_list,
@@ -47,7 +46,7 @@ from app.utils.constants import (
     LINK_STATUS_UNKNOWN,
 )
 from app.utils.data_table import build_order_list
-from app.utils.exceptions import InvalidCredentialError, PermissionDeniedError, ValidationError, build_error
+from app.utils.exceptions import PermissionDeniedError, ValidationError, build_error
 from app.utils.sanitizer import get_plain_text, sanitize_rich_text, sanitize_text
 from app.utils.url_helper import normalize_address, normalize_url, parse_port
 from app.utils.query_helper import build_keyword_filter
@@ -112,7 +111,7 @@ def build_category_option_list(category_list):
             "field_list": ",".join(rule["field_list"]),
             "required_field_list": ",".join(rule["required_field_list"]),
             "has_custom_field": "true" if rule["has_custom_field"] else "false",
-            "has_credential_field": "true" if rule["has_credential_field"] else "false",
+            "has_access_field": "true" if rule["has_access_field"] else "false",
         })
     return option_list
 
@@ -145,15 +144,15 @@ def validate_entry_data(user, data_dict, current_category_id=None):
         except ValueError as error:
             error_list.append(build_error(field_name, str(error)))
 
-    # username & access note cuma buat kategori yg punya kredensial (General ngga)
+    # username & access note cuma dipake kategori yg punya petunjuk akses (General ngga)
     clean_dict["username"] = None
     clean_dict["access_note"] = None
-    if rule["has_credential_field"]:
+    if rule["has_access_field"]:
         clean_dict["username"] = sanitize_text(data_dict.get("username"), max_length=MAX_USERNAME_LENGTH) or None
         raw_access_note = data_dict.get("access_note") or ""
         if len(raw_access_note) > MAX_ACCESS_NOTE_LENGTH:
             error_list.append(build_error("access_note", f"Access note can be at most {MAX_ACCESS_NOTE_LENGTH} characters"))
-        # ga di-sanitize biar password utuh, nanti dienkripsi
+        # ga di-sanitize biar teksnya utuh; aman karena Jinja auto-escape pas ditampilin
         clean_dict["access_note"] = raw_access_note if raw_access_note.strip() else None
 
     clean_dict["description"] = sanitize_text(data_dict.get("description")) or None
@@ -192,8 +191,10 @@ def validate_custom_field_list(category, custom_field_pair_list):
     return clean_list, error_list
 
 def find_duplicate_entry(user, clean_dict, exclude_entry_id=None):
-    """Cari data dgn URL / Address+Port sama, cuma di data sendiri + Public. Return (field, entry)."""
-    base_query = db.select(AccessEntry).where(build_visible_entry_filter(user))
+    """Cari data dgn URL / Address+Port sama di kategori/sub yg sama (data sendiri + Public). Return (field, entry)."""
+    base_query = db.select(AccessEntry).where(
+        build_visible_entry_filter(user), AccessEntry.category_id == clean_dict["category_id"]
+    )
     if exclude_entry_id is not None:
         base_query = base_query.where(AccessEntry.id != exclude_entry_id)
 
@@ -216,24 +217,27 @@ def find_duplicate_entry(user, clean_dict, exclude_entry_id=None):
     return None, None
 
 def find_duplicate_entry_dict(user, clean_dict_list):
-    """Cek duplikat semua baris import dalam 1 query: {index baris: pesan}."""
+    """Cek duplikat semua baris import (per kategori/sub) dalam 1 query: {index baris: pesan}."""
     url_set = {clean_dict["url"] for clean_dict in clean_dict_list if clean_dict.get("url")}
     address_set = {clean_dict["address"] for clean_dict in clean_dict_list if clean_dict.get("address")}
     if not url_set and not address_set:
         return {}
     match_condition = db.or_(AccessEntry.url.in_(url_set), AccessEntry.address.in_(address_set))
+    category_id_set = {clean_dict["category_id"] for clean_dict in clean_dict_list}
     title_by_url, title_by_address = {}, {}
-    for title, url, address, port in db.session.execute(
-        db.select(AccessEntry.title, AccessEntry.url, AccessEntry.address, AccessEntry.port)
-        .where(build_visible_entry_filter(user), match_condition).order_by(AccessEntry.id)
+    for title, category_id, url, address, port in db.session.execute(
+        db.select(AccessEntry.title, AccessEntry.category_id, AccessEntry.url, AccessEntry.address, AccessEntry.port)
+        .where(build_visible_entry_filter(user), AccessEntry.category_id.in_(category_id_set), match_condition)
+        .order_by(AccessEntry.id)
     ):
-        title_by_url.setdefault(url, title)
-        title_by_address.setdefault((address, port), title)
+        title_by_url.setdefault((category_id, url), title)
+        title_by_address.setdefault((category_id, address, port), title)
     error_dict = {}
     for index, clean_dict in enumerate(clean_dict_list):
-        title = title_by_url.get(clean_dict.get("url")) if clean_dict.get("url") else None
+        category_id = clean_dict["category_id"]
+        title = title_by_url.get((category_id, clean_dict["url"])) if clean_dict.get("url") else None
         if title is None and clean_dict.get("address"):
-            title = title_by_address.get((clean_dict["address"], clean_dict.get("port")))
+            title = title_by_address.get((category_id, clean_dict["address"], clean_dict.get("port")))
         if title is not None:
             error_dict[index] = f'Already registered in link "{title}"'
     return error_dict
@@ -269,14 +273,14 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
 
 # SIMPAN
 def apply_entry_data(entry, clean_dict, clean_custom_field_list):
-    """Salin data bersih ke entry (access note dienkripsi, field tambahan diganti semua)."""
+    """Salin data bersih ke entry (field tambahan diganti semua)."""
     for field_name in ENTRY_COLUMN_FIELD_LIST:
         setattr(entry, field_name, clean_dict[field_name])
-    entry.encrypted_access_note = encrypt_credential(clean_dict["access_note"])
+    entry.access_note = clean_dict["access_note"] or None
     entry.custom_field_list = [AccessEntryField(**field_dict) for field_dict in clean_custom_field_list]
 
 def build_entry_audit_dict(entry):
-    """Data buat audit log. Isi access note ga ikut, cuma tanda ada/nggak."""
+    """Data buat audit log."""
     return {
         "title": entry.title,
         "category_id": entry.category_id,
@@ -284,7 +288,7 @@ def build_entry_audit_dict(entry):
         "address": entry.address,
         "port": entry.port,
         "username": entry.username,
-        "has_access_note": entry.encrypted_access_note is not None,
+        "access_note": entry.access_note,
         "description": entry.description,
         "visibility": entry.visibility,
         "is_archived": entry.is_archived,
@@ -516,13 +520,6 @@ def count_visible_entry_summary(user):
             summary_dict[visibility] += count
         summary_dict["status"][status] = summary_dict["status"].get(status, 0) + count
     return summary_dict
-
-def read_access_note(entry):
-    """Buka access note. Return (isi, is_error)."""
-    try:
-        return decrypt_credential(entry.encrypted_access_note), False
-    except InvalidCredentialError:
-        return None, True
 
 def is_favorite_entry(user, entry):
     return db.session.execute(

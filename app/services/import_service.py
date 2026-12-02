@@ -31,7 +31,7 @@ from app.utils.constants import (
     AUDIT_ACTION_IMPORT,
     CATEGORY_PATH_SEPARATOR,
     CATEGORY_SPECIFIC_FIELD_LIST,
-    CREDENTIAL_FIELD_LIST,
+    ACCESS_FIELD_LIST,
     IMPORT_MAX_ROW_COUNT,
     MAX_CATEGORY_DEPTH,
     MAX_CATEGORY_NAME_LENGTH,
@@ -209,22 +209,23 @@ def build_row_data(row_dict, category_dict, is_create_category=False):
 def find_unused_column_error_list(row_dict, category):
     """Tolak kolom yg keisi tapi ga dipake kategorinya (biar isinya ga ilang diem-diem)."""
     rule = get_category_rule(category)
-    used_key_set = set(rule["field_list"]) | (set(CREDENTIAL_FIELD_LIST) if rule["has_credential_field"] else set())
+    used_key_set = set(rule["field_list"]) | (set(ACCESS_FIELD_LIST) if rule["has_access_field"] else set())
     return [
         f"{column.header} is not used by category {build_category_label(category)}"
         for column in IMPORT_COLUMN_LIST
-        if column.key in CATEGORY_SPECIFIC_FIELD_LIST + CREDENTIAL_FIELD_LIST
+        if column.key in CATEGORY_SPECIFIC_FIELD_LIST + ACCESS_FIELD_LIST
         and column.key not in used_key_set and row_dict.get(column.key)
     ]
 
 
 def find_duplicate_in_file(clean_dict, seen_dict, row_number):
-    """Cek URL / Address+Port udah dipake baris lain di file ini. Return pesan error atau None."""
+    """Cek URL / Address+Port udah dipake baris lain di kategori/sub yg sama di file ini. Return pesan error atau None."""
     key_dict = {}
+    category_id = clean_dict["category_id"]
     if clean_dict.get("url"):
-        key_dict["URL"] = ("url", clean_dict["url"])
+        key_dict["URL"] = ("url", category_id, clean_dict["url"])
     if clean_dict.get("address"):
-        key_dict["Address/Port"] = ("address", clean_dict["address"], clean_dict.get("port"))
+        key_dict["Address/Port"] = ("address", category_id, clean_dict["address"], clean_dict.get("port"))
     for label, key in key_dict.items():
         if key in seen_dict:
             return f"Same {label} as row {seen_dict[key]}"

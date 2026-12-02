@@ -20,7 +20,7 @@ from app.utils.request_helper import get_client_ip, get_user_agent
 from app.utils.sanitizer import sanitize_text
 
 def mask_sensitive_data(data_dict):
-    """Ganti isi field rahasia (password, access_note, dll) jadi bintang-bintang."""
+    """Ganti isi field rahasia (password, kode OTP, dll) jadi bintang-bintang."""
     if not data_dict:
         return None
     return {

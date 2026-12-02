@@ -5,7 +5,6 @@ from openpyxl import Workbook, load_workbook
 
 from app.extensions import db
 from app.models import AccessEntry, AuditLog, Category
-from app.security.encryption_service import decrypt_credential
 from app.services import import_service
 from app.services.access_entry_service import create_access_entry
 from app.services.category_service import build_category_label
@@ -97,13 +96,13 @@ def test_empty_official_template_has_nothing_to_import(logged_in_client, categor
     assert count_entry() == 0
 
 
-def test_import_creates_all_rows_with_encrypted_note(logged_in_client, registered_user, category_dict):
-    """Positive: semua baris bener -> kesimpen semua (milik yg upload), password dienkripsi, kecatat audit."""
+def test_import_creates_all_rows_with_access_note(logged_in_client, registered_user, category_dict):
+    """Positive: semua baris bener -> kesimpen semua (milik yg upload), access note kesimpen, kecatat audit."""
     sap = Category(parent_id=category_dict["Web"].id, user_id=registered_user.id, name="SAP", is_active=True)
     db.session.add(sap)
     db.session.commit()
     content = build_xlsx([
-        web_row("Portal HR", "https://hr.spindo.com", **{"Access Note": "Rahasia123", "Visibility": "Public"}),
+        web_row("Portal HR", "https://hr.spindo.com", **{"Access Note": "Login via SSO", "Visibility": "Public"}),
         web_row("SAP Prod", "https://sap.spindo.com", Category="web > sap"),
         ["Switch Core", "Network", "", "10.0.0.2", 22, "admin", "", "", "private"],
     ])
@@ -116,8 +115,7 @@ def test_import_creates_all_rows_with_encrypted_note(logged_in_client, registere
     # baris Public dari user biasa ikut Private (Public cuma admin)
     assert entry_list[0].visibility == "private" and entry_list[2].visibility == "private"
     assert entry_list[1].category_id == sap.id and entry_list[2].port == 22
-    assert entry_list[0].encrypted_access_note != "Rahasia123"
-    assert decrypt_credential(entry_list[0].encrypted_access_note) == "Rahasia123"
+    assert entry_list[0].access_note == "Login via SSO"
     import_log = db.session.execute(db.select(AuditLog).filter_by(action=AUDIT_ACTION_IMPORT)).scalar_one()
     assert import_log.new_data == {"row_count": 3, "filename": "links.xlsx"}
     assert db.session.execute(db.select(db.func.count(AuditLog.id)).filter_by(action=AUDIT_ACTION_CREATE)).scalar() >= 3
@@ -196,8 +194,8 @@ def test_import_requires_login(client):
 
 
 def test_filled_column_not_used_by_category_is_rejected(logged_in_client, category_dict):
-    """Negative (data hilang): password di baris General & URL di baris Network ditolak, bukan dibuang diem-diem."""
-    general_row = web_row("Catatan", "", Category="General", **{"Access Note": "rahasia123"})
+    """Negative (data hilang): access note di baris General & URL di baris Network ditolak, bukan dibuang diem-diem."""
+    general_row = web_row("Catatan", "", Category="General", **{"Access Note": "Login via SSO"})
     network_row = web_row("Switch", "https://switch.spindo.com", Category="Network", Address="10.0.0.9")
     response = post_import(logged_in_client, build_xlsx([general_row, network_row]))
     html_text = response.get_data(as_text=True)

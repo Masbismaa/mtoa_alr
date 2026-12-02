@@ -1,4 +1,4 @@
-# Deploy ALR ke Server QAS (192.168.0.57)
+# Deploy ALR ke Server QAS (http://192.168.0.57:8010/)
 
 Dijalankan di terminal server lewat MobaXterm (SSH). Polanya sama dengan aplikasi lain di server ini
 (`ict-pgg-web`): kode di folder home user, Gunicorn lewat Unix socket, dijalankan `systemd`, diteruskan nginx.
@@ -28,6 +28,8 @@ python3.13 -m venv .venv
 
 ## 3. File `.env`
 
+Cuma buat pemasangan pertama. Setelah langkah 7, isinya ditimpa dari GitLab tiap deploy.
+
 ```bash
 cp .env.example .env
 chmod 600 .env
@@ -42,7 +44,6 @@ APP_ENV_LABEL=QAS
 # QAS masih HTTP, jadi cookie login boleh lewat HTTP. Production (HTTPS) jangan isi baris ini
 SESSION_COOKIE_SECURE=false
 SECRET_KEY=<hasil: python3.13 -c "import secrets; print(secrets.token_hex(32))">
-ENCRYPTION_KEY=<hasil: .venv/bin/python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
 DATABASE_URL=postgresql+psycopg://alr_qas:PASSWORD@localhost:5432/db_alr_qas
 OTP_DELIVERY_MODE=smtp
 SMTP_HOST=intramail.dnsalias.com
@@ -87,7 +88,7 @@ RuntimeDirectory=alr
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
 # timeout 300 dtk: backup & restore database jalan di dalam request
-ExecStart=/home/bisma/alr/.venv/bin/gunicorn -w 3 --timeout 300 -b unix:/run/alr/alr.sock run:app
+ExecStart=/home/bisma/alr/.venv/bin/gunicorn -w 3 --timeout 300 -b 0.0.0.0:8010 run:app
 Umask=007
 Restart=always
 RestartSec=3
@@ -97,7 +98,7 @@ ExecReload=/bin/kill -s HUP $MAINPID
 WantedBy=multi-user.target
 ```
 
-`sudo nano /etc/systemd/system/alr-monitor.service` (worker cek link, tombol "Cek Semua" cuma mengantrekan):
+`sudo nano /etc/systemd/system/alr-monitor.service` (worker cek link & hapus notifikasi lewat 7 hari, tombol "Cek Semua" cuma mengantrekan):
 
 ```ini
 [Unit]
@@ -154,7 +155,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now alr alr-monitor alr-backup.timer
 systemctl is-active alr alr-monitor alr-backup.timer
 systemctl list-timers alr-backup.timer   # kolom NEXT = jadwal backup berikutnya
-curl -s --unix-socket /run/alr/alr.sock http://localhost/health/ready   # semua harus "ok"
+curl -s http://127.0.0.1:8010/health/ready   # semua harus "ok"
 ```
 
 ## 6. nginx
@@ -201,16 +202,55 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Nginx (user `www-data`) harus bisa baca folder static: `chmod 755 /home/bisma` kalau halaman tampil tanpa CSS.
-Nama `alr-qas.spindo.com` perlu didaftarkan ke DNS kantor (minta ke infra), sementara bisa dites lewat
-file hosts di laptop: `192.168.0.57 alr-qas.spindo.com`.
+Aplikasi dibuka langsung lewat Gunicorn di `http://192.168.0.57:8010/`. Port 8010 harus dibuka di firewall server kalau aktif
+(`sudo ufw allow 8010/tcp`).
+
+## 7. Sekali di awal: deploy lewat pipeline
+
+Isi `.env` server disimpan di GitLab, jadi ganti isinya di GitLab lalu deploy ulang (edit langsung di server bakal ketimpa).
+
+1. Bikin key khusus deploy (tanpa passphrase) di server lewat MobaXterm, public key-nya dipasang di server itu juga:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C alr-deploy -f ~/alr_deploy
+   cat ~/alr_deploy.pub >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+   ```
+
+2. Izin restart tanpa password, cuma buat dua service ini. Di server `sudo visudo -f /etc/sudoers.d/alr`:
+
+   ```
+   bisma ALL=(root) NOPASSWD: /usr/bin/systemctl restart alr alr-monitor
+   ```
+
+3. GitLab → Settings → CI/CD → Variables. Semua **Type: File**, **Protected** dicentang, **Expand variable reference** dimatikan,
+   **Environment scope: `qas`** (`main` harus protected branch):
+
+   | Key | Isi |
+   |---|---|
+   | `ENV_FILE` | isi `.env` server yang sekarang, `ENCRYPTION_KEY` wajib sama |
+   | `SSH_PRIVATE_KEY` | isi `cat ~/alr_deploy`, akhiri baris kosong. Habis itu `rm ~/alr_deploy` |
+   | `SSH_KNOWN_HOSTS` | hasil `ssh-keyscan 192.168.0.57`, cocokkan fingerprint-nya dengan server |
+
+Jangan bikin variable GitLab bernama `DATABASE_URL`: nilainya ngalahin `.gitlab-ci.yml`, jadi `postgres_test` bisa
+ngejalanin `db downgrade` ke database asli.
 
 ## Update versi baru
+
+Merge ke `main` → tunggu test hijau → GitLab **Build → Pipelines** → pencet ▶ di job `deploy_qas`.
+
+Job gagal sebelum langkah `restart` = aplikasi belum diganti; benerin lalu deploy ulang. Mau balik ke versi lama: pencet `deploy_qas` di pipeline lama
+(cuma kodenya yang balik, struktur database nggak ikut turun).
+
+Cara manual kalau pipeline mati:
 
 ```bash
 cd ~/alr
 .venv/bin/flask --app run backup --only database
-git pull
+git fetch origin && git checkout --detach origin/main
 .venv/bin/pip install -r requirements.txt
+# update pertama setelah enkripsi access note dihapus: ENCRYPTION_KEY lama harus masih ada di .env
+# selama db upgrade (buat buka access note lama), abis itu baris ENCRYPTION_KEY boleh dihapus
 .venv/bin/flask --app run db upgrade
 sudo systemctl restart alr alr-monitor
 ```

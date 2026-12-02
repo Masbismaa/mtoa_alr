@@ -33,12 +33,12 @@ def test_log_audit_without_request_context(app):
     assert audit_log.user_id is None
 
 def test_log_audit_masks_sensitive_fields(app):
-    """password & access note ga boleh kesimpen apa adanya."""
-    new_data_dict = {"title": "Router Lt 2", "password": "rahasia123", "access_note": "admin/admin"}
+    """password ga boleh kesimpen apa adanya; access note (petunjuk akses) kesimpen biasa."""
+    new_data_dict = {"title": "Router Lt 2", "password": "rahasia123", "access_note": "Login via SSO"}
     audit_log = log_audit(AUDIT_ACTION_CREATE, "access_entries", new_data_dict=new_data_dict, is_commit=True)
     assert audit_log.new_data["title"] == "Router Lt 2"
     assert audit_log.new_data["password"] == MASKED_VALUE
-    assert audit_log.new_data["access_note"] == MASKED_VALUE
+    assert audit_log.new_data["access_note"] == "Login via SSO"
 
 def test_log_audit_invalid_action_raises_error(app):
     """aksi ngasal ditolak."""

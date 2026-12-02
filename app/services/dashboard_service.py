@@ -138,7 +138,7 @@ def list_team_activity(viewer):
         if not is_shown_to_viewer(log, activity_text, public_entry_id_set, is_viewer_admin):
             if not is_viewer_admin:
                 continue
-            # Admin melihat ringkasan aksi saja; judul, URL, kredensial, dan isi riwayat Private tidak ditampilkan.
+            # Admin melihat ringkasan aksi saja; judul, URL, username, access note, dan isi riwayat Private tidak ditampilkan.
             activity_text = ActivityText(
                 activity_text.single.replace("a public link", "a link"),
                 activity_text.plural.replace("public links", "links"), True,
