@@ -111,7 +111,7 @@ def build_category_option_list(category_list):
             "field_list": ",".join(rule["field_list"]),
             "required_field_list": ",".join(rule["required_field_list"]),
             "has_custom_field": "true" if rule["has_custom_field"] else "false",
-            "has_credential_field": "true" if rule["has_credential_field"] else "false",
+            "has_access_field": "true" if rule["has_access_field"] else "false",
         })
     return option_list
 
@@ -144,10 +144,10 @@ def validate_entry_data(user, data_dict, current_category_id=None):
         except ValueError as error:
             error_list.append(build_error(field_name, str(error)))
 
-    # username & access note cuma buat kategori yg punya kredensial (General ngga)
+    # username & access note cuma dipake kategori yg punya petunjuk akses (General ngga)
     clean_dict["username"] = None
     clean_dict["access_note"] = None
-    if rule["has_credential_field"]:
+    if rule["has_access_field"]:
         clean_dict["username"] = sanitize_text(data_dict.get("username"), max_length=MAX_USERNAME_LENGTH) or None
         raw_access_note = data_dict.get("access_note") or ""
         if len(raw_access_note) > MAX_ACCESS_NOTE_LENGTH:
@@ -280,7 +280,7 @@ def apply_entry_data(entry, clean_dict, clean_custom_field_list):
     entry.custom_field_list = [AccessEntryField(**field_dict) for field_dict in clean_custom_field_list]
 
 def build_entry_audit_dict(entry):
-    """Data buat audit log. Isi access note ga ikut, cuma tanda ada/nggak."""
+    """Data buat audit log."""
     return {
         "title": entry.title,
         "category_id": entry.category_id,
@@ -288,7 +288,7 @@ def build_entry_audit_dict(entry):
         "address": entry.address,
         "port": entry.port,
         "username": entry.username,
-        "has_access_note": entry.access_note is not None,
+        "access_note": entry.access_note,
         "description": entry.description,
         "visibility": entry.visibility,
         "is_archived": entry.is_archived,

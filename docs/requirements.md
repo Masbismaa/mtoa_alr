@@ -2,7 +2,7 @@
 
 ## 1. Ringkasan
 MTOA ALR adalah web app untuk mencatat dan menyimpan daftar link akses ICT
-beserta petunjuk/kredensialnya secara terpusat, menggantikan link yang
+beserta petunjuk aksesnya secara terpusat, menggantikan link yang
 sebelumnya tersebar. Link hanya disimpan sebagai teks (tidak dibuka otomatis).
 
 ## 2. Teknologi
@@ -34,7 +34,7 @@ sebelumnya tersebar. Link hanya disimpan sebagai teks (tidak dibuka otomatis).
 | SR-07 | Validasi File Upload | Ekstensi: jpg, png, pdf, xlsx, doc, docx, txt. Validasi MIME type, maks 10MB per file, nama file diacak, created_at attachment dicatat. |
 | SR-08 | Tampilan Tabel | Title, Category, URL (truncated), Description (truncated), Attachment, Created By, Created At. |
 | SR-09 | Filter & Search | Pencarian keyword dan filter Category. |
-| SR-10 | Export Excel | Export data yang boleh dilihat user ke .xlsx (tanpa access note). |
+| SR-10 | Export Excel | Export data yang boleh dilihat user ke .xlsx (termasuk username dan access note). |
 | SR-11 | Edit & Delete | Dengan dialog konfirmasi. |
 | SR-12 | Tombol Copy | Copy URL/Address ke clipboard tanpa blok teks manual. |
 | SR-13 | Database Terstruktur | Skema PostgreSQL ternormalisasi sesuai naming convention. |

@@ -21,7 +21,7 @@ LOGO_HEIGHT_PX = 38
 REPORT_TITLE = "Access Link Register"
 REPORT_SUBTITLE = "ALR · ICT"
 CONFIDENTIAL_TEXT = "CONFIDENTIAL · INTERNAL USE ONLY"
-NOTE_TEXT = "Note: access notes are not exported. Times are in WIB."
+NOTE_TEXT = "Note: times are in WIB."
 
 # kolom sheet Detail
 DETAIL_COLUMN_LIST = [
@@ -32,6 +32,7 @@ DETAIL_COLUMN_LIST = [
     ("Address", 18, False),
     ("Port", 8, True),
     ("Username", 18, False),
+    ("Access Note", 30, False),
     ("Description", 40, False),
     ("Visibility", 12, True),
     ("Link Status", 13, True),
@@ -41,8 +42,8 @@ DETAIL_COLUMN_LIST = [
     ("Changed", 18, True),
 ]
 DETAIL_URL_COLUMN = 4
-DETAIL_STATUS_COLUMN = 10
-DETAIL_DATETIME_COLUMN_SET = {13, 14}
+DETAIL_STATUS_COLUMN = 11
+DETAIL_DATETIME_COLUMN_SET = {14, 15}
 DETAIL_HEADER_ROW = 6
 
 # sheet Ringkasan: kolom A cuma margin, isinya di B-F
@@ -288,7 +289,7 @@ def build_summary_sheet(sheet, entry_list, user, filter_text_list):
     setup_print(sheet, last_column, row + 1, "portrait")
 
 def build_detail_row(row_number, entry, user):
-    """Satu baris detail buat satu link. Access note sengaja ga ada."""
+    """Satu baris detail buat satu link."""
     return [
         row_number,
         entry.title,
@@ -297,6 +298,7 @@ def build_detail_row(row_number, entry, user):
         entry.address,
         entry.port,
         entry.username,
+        entry.access_note,
         entry.description,
         get_visibility_label(entry.visibility),
         get_link_status_label(entry.status),
