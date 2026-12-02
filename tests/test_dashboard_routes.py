@@ -126,7 +126,7 @@ def test_team_activity_hides_links_made_private(app, registered_user, admin_user
 def test_admin_activity_only_summarizes_private_links(app, admin_user, other_user, category_dict):
     create_access_entry(other_user, build_entry_dict(
         category_dict["Web"], "Secret private title", "https://admin-summary.example",
-        username="secret.user", access_note="secret credential",
+        username="private.user", access_note="Login via SSO",
     ))
     activity = [item for item in list_team_activity(admin_user) if item["text"] == "added a link"]
     assert len(activity) == 1

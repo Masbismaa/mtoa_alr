@@ -23,7 +23,7 @@
   {% set selected_field_list = selected_option.field_list.split(",") if selected_option else [] %}
   {% set selected_required_list = selected_option.required_field_list.split(",") if selected_option else [] %}
   {% set is_custom_field_shown = selected_option and selected_option.has_custom_field == "true" %}
-  {% set is_credential_field_shown = not selected_option or selected_option.has_credential_field == "true" %}
+  {% set is_access_field_shown = not selected_option or selected_option.has_access_field == "true" %}
   {% set visibility_hint_dict = {"private": "Only you can see it", "public": "All users can view & copy (read-only)"} %}
 
   <form method="post" action="{{ form_action }}" class="entry-form" id="entry_form" enctype="multipart/form-data" novalidate data-entry-form data-form-guard{% if request.method == "POST" %} data-form-guard-dirty{% endif %}>
@@ -45,7 +45,7 @@
               {# dropdown asli = sumber data & yg dikirim. Kalau JS jalan, diganti dropdown bertingkat (entry_form.js) #}
               <select name="category_id" id="category_id" class="form-select{% if form.category_id.errors %} is-invalid{% endif %}">
                 {% for category_option in category_option_list %}
-                  <option value="{{ category_option.id }}" data-parent-id="{{ category_option.parent_id }}" data-name="{{ category_option.short_name }}" data-field-list="{{ category_option.field_list }}" data-required-field-list="{{ category_option.required_field_list }}" data-has-custom-field="{{ category_option.has_custom_field }}" data-has-credential-field="{{ category_option.has_credential_field }}"{% if selected_option and selected_option.id == category_option.id %} selected{% endif %}>{{ category_option.name }}</option>
+                  <option value="{{ category_option.id }}" data-parent-id="{{ category_option.parent_id }}" data-name="{{ category_option.short_name }}" data-field-list="{{ category_option.field_list }}" data-required-field-list="{{ category_option.required_field_list }}" data-has-custom-field="{{ category_option.has_custom_field }}" data-has-access-field="{{ category_option.has_access_field }}"{% if selected_option and selected_option.id == category_option.id %} selected{% endif %}>{{ category_option.name }}</option>
                 {% endfor %}
               </select>
               <div class="category-cascade" data-category-cascade hidden></div>
@@ -69,7 +69,7 @@
               </div>
             </div>
 
-            <div data-credential-field{% if not is_credential_field_shown %} hidden{% endif %}>
+            <div data-access-field{% if not is_access_field_shown %} hidden{% endif %}>
               {{ render_field(form.username, placeholder="Login username (optional)", autocomplete="off") }}
               {{ render_field(form.access_note, placeholder="Access hint, e.g. login via SSO (optional)", autocomplete="off", rows=3) }}
               <div class="form-text text-warning mt-n2 mb-3">{{ icon("alert_triangle") }} Do not enter passwords here.</div>

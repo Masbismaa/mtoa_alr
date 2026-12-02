@@ -39,7 +39,6 @@ RULE_LIST = [
     "A category not listed on the Categories sheet is created as your own category only if you tick "
     "\"Create categories that don't exist yet\" when importing; otherwise the row is rejected.",
     "You become the owner of every imported link.",
-    "This file may contain usernames and access notes. Delete it once the import is done.",
 ]
 NON_ADMIN_VISIBILITY_RULE = "Every imported link is saved as Private (only you can see it). Only admins can import Public links."
 
@@ -146,7 +145,7 @@ def describe_category_rule(category):
     """Field yg dipake & yg wajib buat kategori ini (ngikut kategori utamanya). Return (dipake, wajib)."""
     rule = get_category_rule(category)
     used_list = [FIELD_LABEL_DICT[field] for field in rule["field_list"]]
-    if rule["has_credential_field"]:
+    if rule["has_access_field"]:
         used_list += ["Username", "Access Note"]
     required_list = [FIELD_LABEL_DICT[field] for field in rule["required_field_list"]]
     return ", ".join(used_list) or "Title & Description only", ", ".join(required_list) or "-"

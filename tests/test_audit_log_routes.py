@@ -70,7 +70,7 @@ def test_detail_shows_changes(admin_client, admin_user, category_dict):
     html_text = response.get_data(as_text=True)
     assert response.status_code == 200
     assert "Portal HR" in html_text
-    assert "has_access_note" in html_text
+    assert "access_note" in html_text
 
 def test_detail_masks_sensitive_value(admin_client):
     """Negative (security): password ga pernah tampil apa adanya."""

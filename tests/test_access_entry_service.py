@@ -56,10 +56,10 @@ def get_error_field_list(error_info):
 def test_create_web_entry_success(app, registered_user, category_dict):
     """Positive: URL dirapihin, access note kesimpen apa adanya, kecatat di audit."""
     entry = create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], url="HTTPS://HR.Spindo.com/", access_note="Rahasia#123",
+        category_dict["Web"], url="HTTPS://HR.Spindo.com/", access_note="Login via SSO #2",
     ))
     assert entry.url == "https://hr.spindo.com"
-    assert entry.access_note == "Rahasia#123"
+    assert entry.access_note == "Login via SSO #2"
     assert entry.user_id == registered_user.id
     assert count_entry_audit(AUDIT_ACTION_CREATE) == 1
 

@@ -98,14 +98,15 @@ def test_export_follows_filter(logged_in_client, registered_user, category_dict)
     assert 'Keyword "switch"' in report_text
     assert "Category Network" in report_text
 
-def test_export_never_contains_access_note(logged_in_client, registered_user, category_dict):
-    """Negative: access note (password) ga boleh nongol di sel manapun."""
-    secret_text = "RahasiaBanget123"
+def test_export_contains_access_note(logged_in_client, registered_user, category_dict):
+    """Positive: access note (petunjuk akses, bukan password) ikut ke kolom Access Note."""
+    note_text = "Login via SSO"
     create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], "Portal HR", "https://hr.spindo.com", access_note=secret_text,
+        category_dict["Web"], "Portal HR", "https://hr.spindo.com", access_note=note_text,
     ))
-    response = logged_in_client.get("/export")
-    assert secret_text not in read_report_text(response)
+    header_row, data_row = read_table_row_list(logged_in_client.get("/export"))
+    assert header_row[7] == "Access Note"
+    assert data_row[7] == note_text
 
 def test_export_escapes_formula(logged_in_client, registered_user, category_dict):
     """Negative: teks yg mirip rumus Excel disimpen sebagai teks biasa, bukan rumus."""
@@ -115,7 +116,7 @@ def test_export_escapes_formula(logged_in_client, registered_user, category_dict
     sheet = load_report(logged_in_client.get("/export"))["Detail"]
     header_row = next(row[0].row for row in sheet.iter_rows() if row[0].value == "No")
     title_cell = sheet.cell(row=header_row + 1, column=2)
-    description_cell = sheet.cell(row=header_row + 1, column=8)
+    description_cell = sheet.cell(row=header_row + 1, column=9)
     assert title_cell.value == "=1+1"
     assert title_cell.data_type == "s"
     assert description_cell.data_type == "s"

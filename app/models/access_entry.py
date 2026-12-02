@@ -73,5 +73,5 @@ class AccessEntry(TimestampMixin, db.Model):
     )
 
     def __repr__(self):
-        """Representasi singkat buat debugging (kredensial sengaja ga ditampilin)."""
+        """Representasi singkat buat debugging."""
         return f"<AccessEntry {self.id} {self.title}>"

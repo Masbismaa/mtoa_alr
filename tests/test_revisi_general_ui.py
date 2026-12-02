@@ -16,27 +16,27 @@ def build_entry_dict(category, title, **override_dict):
     entry_dict.update(override_dict)
     return entry_dict
 
-def test_general_entry_drops_credential(app, registered_user, category_dict):
+def test_general_entry_drops_access_field(app, registered_user, category_dict):
     """Negative: username & access note yg dikirim paksa ke kategori General ga disimpen."""
     entry = create_access_entry(
         registered_user,
-        build_entry_dict(category_dict["General"], "Panduan VPN", username="admin", access_note="rahasia"),
+        build_entry_dict(category_dict["General"], "Panduan VPN", username="admin", access_note="Login via SSO"),
         [("Langkah", "<p>Buka aplikasi VPN</p>")],
     )
     assert entry.username is None
     assert entry.access_note is None
 
-def test_web_entry_keeps_credential(app, registered_user, category_dict):
+def test_web_entry_keeps_access_field(app, registered_user, category_dict):
     """Positive: kategori selain General tetep nyimpen username & access note."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", username="admin", access_note="rahasia"))
+    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", username="admin", access_note="Login via SSO"))
     assert entry.username == "admin"
-    assert entry.access_note == "rahasia"
+    assert entry.access_note == "Login via SSO"
 
-def test_general_form_hides_credential(logged_in_client, category_dict):
+def test_general_form_hides_access_field(logged_in_client, category_dict):
     """Positive: form kategori General nyembunyiin kolom Username & Access Note dari awal."""
     html_text = logged_in_client.get(f"/entries/new?category_id={category_dict['General'].id}").get_data(as_text=True)
-    assert 'data-has-credential-field="false"' in html_text
-    assert "<div data-credential-field hidden>" in html_text
+    assert 'data-has-access-field="false"' in html_text
+    assert "<div data-access-field hidden>" in html_text
     # access note bukan tempat password
     assert "Do not enter passwords here." in html_text
 
