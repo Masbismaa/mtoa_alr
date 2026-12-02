@@ -39,6 +39,7 @@ Backup dipisah dua jenis, masing-masing punya folder sendiri di dalam `BACKUP_FO
 | Website | `backups/website/alr-web-*.zip` | semua lampiran (`uploads/`) | cuma nambahin lampiran yang hilang, file yang ada ga diubah |
 
 `flask --app run backup` bikin dua-duanya (`--only database` / `--only website` buat salah satu).
+Di server, command ini dijalankan otomatis setiap hari jam 08:00, 12:00, dan 16:30 WIB lewat `alr-backup.timer` (lihat `docs/deploy.md`).
 `flask --app run restore FILE` milih jenisnya dari nama file. Backup database **tanpa** `ENCRYPTION_KEY`, jadi simpan kunci itu terpisah.
 Restore database ikut ngembaliin Audit Logs ke isi backup. Catatan sesudah backup dibuat tetap ada di backup pengaman yang otomatis dibikin sebelum restore.
 Database besar sebaiknya di-restore lewat `flask --app run restore FILE`: lewat menu web, reverse proxy bisa timeout duluan
