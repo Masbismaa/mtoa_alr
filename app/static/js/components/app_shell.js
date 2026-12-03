@@ -63,6 +63,60 @@
     });
   });
 
+  // BACK = layar yg beneran dibuka sebelumnya di tab ini. Alamat dari server cuma cadangan (tab baru / riwayat kosong)
+  const SCREEN_KEY = "alr_screen_stack";
+  const MAX_SCREEN_COUNT = 50;
+  function readScreenStack() {
+    try {
+      const stack = JSON.parse(sessionStorage.getItem(SCREEN_KEY) || "[]");
+      return Array.isArray(stack) ? stack.filter(function (href) { return typeof href === "string"; }) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+  function writeScreenStack(stack) {
+    try { sessionStorage.setItem(SCREEN_KEY, JSON.stringify(stack.slice(-MAX_SCREEN_COUNT))); } catch (error) {}
+  }
+  // layar dibedain dari path + query; hash (#daftar_link) ga bikin layar baru
+  function toScreenKey(href) {
+    const url = new URL(href, window.location.href);
+    return url.origin === window.location.origin ? url.pathname + url.search : "";
+  }
+  let ownScreenHref = null;
+  // pageshow juga jalan pas halaman dibalikin dari cache browser (tombol back browser)
+  window.addEventListener("pageshow", function () {
+    const backLinkList = document.querySelectorAll("a[data-screen-back]");
+    const hereKey = toScreenKey(window.location.href);
+    // Home (Back mati) = layar paling atas, riwayat mulai dari sini lagi
+    const stack = backLinkList.length ? readScreenStack() : [];
+    const topKey = stack.length ? toScreenKey(stack[stack.length - 1]) : null;
+    if (topKey === hereKey) {
+      stack[stack.length - 1] = window.location.href; // refresh / simpan yg balik ke layar yg sama
+    } else if (stack.length > 1 && toScreenKey(stack[stack.length - 2]) === hereKey) {
+      stack.pop(); // balik ke layar sebelumnya
+      stack[stack.length - 1] = window.location.href;
+    } else {
+      stack.push(window.location.href);
+    }
+    writeScreenStack(stack);
+    ownScreenHref = stack[stack.length - 1];
+    if (stack.length > 1) {
+      const previousHref = stack[stack.length - 2];
+      // alamat server udah ke layar yg sama -> pake punya server (bawa #anchor tabel)
+      backLinkList.forEach(function (linkEl) {
+        if (toScreenKey(linkEl.href) !== toScreenKey(previousHref)) linkEl.href = previousHref;
+      });
+    }
+  });
+  // filter/halaman tabel ganti URL tanpa pindah halaman (pushState): alamat terakhirnya yg diinget
+  window.addEventListener("pagehide", function () {
+    const stack = readScreenStack();
+    if (stack.length && stack[stack.length - 1] === ownScreenHref) {
+      stack[stack.length - 1] = window.location.href;
+      writeScreenStack(stack);
+    }
+  });
+
   const barEl = document.querySelector("[data-status-bar]");
   if (!barEl) return;
   const textEl = barEl.querySelector("[data-status-text]");
