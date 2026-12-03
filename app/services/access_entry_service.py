@@ -190,74 +190,34 @@ def validate_custom_field_list(category, custom_field_pair_list):
         clean_list.append({"field_label": clean_label, "field_content": clean_content, "sort_order": field_number})
     return clean_list, error_list
 
+DUPLICATE_TITLE_MESSAGE = "Title already used by another link in this category"
+
 def find_duplicate_entry(user, clean_dict, exclude_entry_id=None):
-    """Cari data dgn URL / Address+Port / Title sama di kategori/sub yg sama (data sendiri + Public). Return (field, entry)."""
-    base_query = db.select(AccessEntry).where(
-        build_visible_entry_filter(user), AccessEntry.category_id == clean_dict["category_id"]
+    """Cari link lain dgn Title sama di kategori/sub yg sama (data sendiri + Public). URL/Address boleh sama."""
+    # judul ga bedain huruf besar/kecil: "Portal HR" = "portal hr"
+    query = db.select(AccessEntry).where(
+        build_visible_entry_filter(user), AccessEntry.category_id == clean_dict["category_id"],
+        db.func.lower(AccessEntry.title) == clean_dict["title"].lower(),
     )
     if exclude_entry_id is not None:
-        base_query = base_query.where(AccessEntry.id != exclude_entry_id)
-
-    if clean_dict.get("url"):
-        duplicate_entry = db.session.execute(
-            base_query.where(AccessEntry.url == clean_dict["url"]).limit(1)
-        ).scalar_one_or_none()
-        if duplicate_entry is not None:
-            return "url", duplicate_entry
-
-    if clean_dict.get("address"):
-        port_value = clean_dict.get("port")
-        port_condition = AccessEntry.port.is_(None) if port_value is None else AccessEntry.port == port_value
-        duplicate_entry = db.session.execute(
-            base_query.where(AccessEntry.address == clean_dict["address"], port_condition).limit(1)
-        ).scalar_one_or_none()
-        if duplicate_entry is not None:
-            return "address", duplicate_entry
-
-    # judul ga bedain huruf besar/kecil: "Portal HR" = "portal hr"
-    duplicate_entry = db.session.execute(
-        base_query.where(db.func.lower(AccessEntry.title) == clean_dict["title"].lower()).limit(1)
-    ).scalar_one_or_none()
-    if duplicate_entry is not None:
-        return "title", duplicate_entry
-
-    return None, None
-
-def build_duplicate_message(field, title):
-    """Pesan error duplikat: judul dobel atau URL/Address udah dipake link lain."""
-    return "Title already used by another link in this category" if field == "title" else f'Already registered in link "{title}"'
+        query = query.where(AccessEntry.id != exclude_entry_id)
+    return db.session.execute(query.limit(1)).scalar_one_or_none()
 
 def find_duplicate_entry_dict(user, clean_dict_list):
-    """Cek duplikat semua baris import (per kategori/sub) dalam 1 query: {index baris: pesan}."""
+    """Cek Title dobel semua baris import (per kategori/sub) dalam 1 query: {index baris: pesan}."""
     if not clean_dict_list:
         return {}
-    url_set = {clean_dict["url"] for clean_dict in clean_dict_list if clean_dict.get("url")}
-    address_set = {clean_dict["address"] for clean_dict in clean_dict_list if clean_dict.get("address")}
-    lower_title_set = {clean_dict["title"].lower() for clean_dict in clean_dict_list}
-    match_condition = db.or_(
-        AccessEntry.url.in_(url_set), AccessEntry.address.in_(address_set), db.func.lower(AccessEntry.title).in_(lower_title_set)
-    )
-    category_id_set = {clean_dict["category_id"] for clean_dict in clean_dict_list}
-    title_by_url, title_by_address, lower_title_set_found = {}, {}, set()
-    for title, category_id, url, address, port in db.session.execute(
-        db.select(AccessEntry.title, AccessEntry.category_id, AccessEntry.url, AccessEntry.address, AccessEntry.port)
-        .where(build_visible_entry_filter(user), AccessEntry.category_id.in_(category_id_set), match_condition)
-        .order_by(AccessEntry.id)
-    ):
-        title_by_url.setdefault((category_id, url), title)
-        title_by_address.setdefault((category_id, address, port), title)
-        lower_title_set_found.add((category_id, title.lower()))
-    error_dict = {}
-    for index, clean_dict in enumerate(clean_dict_list):
-        category_id = clean_dict["category_id"]
-        title = title_by_url.get((category_id, clean_dict["url"])) if clean_dict.get("url") else None
-        if title is None and clean_dict.get("address"):
-            title = title_by_address.get((category_id, clean_dict["address"], clean_dict.get("port")))
-        if title is not None:
-            error_dict[index] = build_duplicate_message("url", title)
-        elif (category_id, clean_dict["title"].lower()) in lower_title_set_found:
-            error_dict[index] = build_duplicate_message("title", clean_dict["title"])
-    return error_dict
+    found_set = set(db.session.execute(
+        db.select(AccessEntry.category_id, db.func.lower(AccessEntry.title)).where(
+            build_visible_entry_filter(user),
+            AccessEntry.category_id.in_({clean_dict["category_id"] for clean_dict in clean_dict_list}),
+            db.func.lower(AccessEntry.title).in_({clean_dict["title"].lower() for clean_dict in clean_dict_list}),
+        )
+    ).tuples())
+    return {
+        index: DUPLICATE_TITLE_MESSAGE for index, clean_dict in enumerate(clean_dict_list)
+        if (clean_dict["category_id"], clean_dict["title"].lower()) in found_set
+    }
 
 def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list=None,
                        existing_attachment_count=0, exclude_entry_id=None, current_category_id=None, check_duplicate=True):
@@ -278,9 +238,8 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
 
     # cek duplikat kalau yg lain udah beres aja (hemat query)
     if check_duplicate and not error_list:
-        duplicate_field, duplicate_entry = find_duplicate_entry(user, clean_dict, exclude_entry_id)
-        if duplicate_entry is not None:
-            error_list.append(build_error(duplicate_field, build_duplicate_message(duplicate_field, duplicate_entry.title)))
+        if find_duplicate_entry(user, clean_dict, exclude_entry_id) is not None:
+            error_list.append(build_error("title", DUPLICATE_TITLE_MESSAGE))
 
     if error_list:
         raise ValidationError(error_list)
