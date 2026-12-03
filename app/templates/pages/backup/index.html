@@ -27,7 +27,7 @@
                 <td class="text-secondary">{{ backup_path.stat().st_size | filesizeformat }}</td>
                 <td>
                   <div class="d-flex gap-2">
-                    <a href="{{ url_for('backup.download', kind=kind, name=backup_path.name) }}" class="btn btn-sm">{{ icon("download") }} Download</a>
+                    <a href="{{ url_for('backup.download', kind=kind, name=backup_path.name) }}" class="btn btn-sm" data-download-kind="backup" data-name="{{ backup_path.name }}">{{ icon("download") }} Download</a>
                     <form method="post" action="{{ url_for('backup.restore', kind=kind, name=backup_path.name) }}" data-confirm-title="Restore {{ backup_path.name }}?" data-confirm-message="{{ restore_message }}" data-confirm-ok="Yes, restore">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button type="submit" class="btn btn-sm btn-outline-danger">{{ icon("history") }} Restore</button>
@@ -52,14 +52,13 @@
 {% block page_subtitle %}<div class="text-secondary mt-1">The database and the website attachments are backed up separately, each in its own folder.</div>{% endblock %}
 
 {% block content %}
-  <div class="alert alert-warning" role="alert">
-    <div class="fw-bold">{{ icon("alert_triangle") }} Keep the ENCRYPTION_KEY separately</div>
-    <div class="mt-1">Database backups do not contain the encryption key. Without the same key, the access notes inside a backup cannot be read after a restore.</div>
-  </div>
-
   {{ backup_card("database", "Database", "database", "The whole PostgreSQL database.", database_backup_list,
        "All current data, including Audit Logs, will be replaced with the data in this backup. A backup of the current database is created first.") }}
   {{ backup_card("website", "Website", "paperclip", "Every attachment uploaded to the website.", website_backup_list,
        "Missing attachments are put back from this backup. Existing files are not changed or deleted.") }}
   <p class="small text-secondary">To restore a file from elsewhere, copy it into the matching folder first.</p>
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/pages/download_folder.js') }}" defer></script>
 {% endblock %}

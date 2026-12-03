@@ -9,7 +9,7 @@ from app.extensions import csrf, db, limiter, login_manager, migrate
 from app.utils.constants import OTP_DELIVERY_CONSOLE, OTP_DELIVERY_SMTP
 
 # config yg wajib diisi, kalau kosong app langsung nolak jalan
-REQUIRED_CONFIG_KEY_LIST = ["SECRET_KEY", "SQLALCHEMY_DATABASE_URI", "ENCRYPTION_KEY"]
+REQUIRED_CONFIG_KEY_LIST = ["SECRET_KEY", "SQLALCHEMY_DATABASE_URI"]
 
 # isi halaman error
 ERROR_PAGE_DICT = {
@@ -87,10 +87,6 @@ def validate_required_config(app):
     if missing_key_list:
         raise RuntimeError(f"Config belum di-set di file .env: {', '.join(missing_key_list)}")
 
-    from app.security.encryption_service import build_fernet
-
-    build_fernet(app.config["ENCRYPTION_KEY"])
-
     if app.config.get("IS_PRODUCTION") and app.config.get("OTP_DELIVERY_MODE") == OTP_DELIVERY_CONSOLE:
         raise RuntimeError("OTP_DELIVERY_MODE=console dilarang di production, pakai smtp")
     if app.config["TRUSTED_PROXY_COUNT"] < 0 or app.config["UPLOAD_USER_QUOTA_BYTES"] <= 0:
@@ -138,10 +134,12 @@ def register_blueprints(app):
     from app.routes.user_routes import users_bp
     from app.routes.notification_routes import notifications_bp
     from app.routes.backup_routes import backup_bp
+    from app.routes.storage_routes import storage_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(link_monitor_bp)
     app.register_blueprint(backup_bp)
+    app.register_blueprint(storage_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(settings_bp)

@@ -35,11 +35,12 @@ RULE_LIST = [
     f"Up to {IMPORT_MAX_ROW_COUNT} links per file. Empty rows are skipped.",
     "Every row is checked with the same rules as Add Link. If any row has an error, nothing is imported; "
     "fix the rows listed on screen and upload again.",
-    "A link whose URL (or Address + Port) already exists, or appears twice in the file, is rejected.",
+    "A link whose URL (or Address + Port) already exists in the same category/sub-category, or appears twice "
+    "in the same category/sub-category in the file, is rejected. The same applies to the Title (upper/lower case "
+    "is ignored). The same link or title in a different category is allowed.",
     "A category not listed on the Categories sheet is created as your own category only if you tick "
     "\"Create categories that don't exist yet\" when importing; otherwise the row is rejected.",
     "You become the owner of every imported link.",
-    "Access notes are encrypted after import, but this file is not. Delete it once the import is done.",
 ]
 NON_ADMIN_VISIBILITY_RULE = "Every imported link is saved as Private (only you can see it). Only admins can import Public links."
 
@@ -146,7 +147,7 @@ def describe_category_rule(category):
     """Field yg dipake & yg wajib buat kategori ini (ngikut kategori utamanya). Return (dipake, wajib)."""
     rule = get_category_rule(category)
     used_list = [FIELD_LABEL_DICT[field] for field in rule["field_list"]]
-    if rule["has_credential_field"]:
+    if rule["has_access_field"]:
         used_list += ["Username", "Access Note"]
     required_list = [FIELD_LABEL_DICT[field] for field in rule["required_field_list"]]
     return ", ".join(used_list) or "Title & Description only", ", ".join(required_list) or "-"

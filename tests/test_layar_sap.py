@@ -122,7 +122,7 @@ def test_page_info_still_shown(logged_in_client, registered_user, category_dict)
 
 # MENU BAR
 def get_menu_label_list(html_text):
-    """Helper: semua isi dropdown di menu bar (Overview/Data/Manage/Account)."""
+    """Helper: semua isi dropdown di menu bar (Overview/Data/Manage/Administration)."""
     menu_html = html_text.split('aria-label="Menu bar"')[1].split('class="app-menubar-end"')[0]
     return [html.unescape(label.strip()) for label in re.findall(r'class="dropdown-item">\s*(?:<svg.*?</svg>)?\s*([^<]+)</a>', menu_html, re.S)]
 
@@ -130,28 +130,33 @@ def test_menu_lists_only_allowed_menu_without_code(logged_in_client):
     """Positive + security: user biasa dapet menu biasa, menu khusus admin ga ikut; kolom kode menu udah ga ada."""
     html_text = get_html(logged_in_client, "/")
     label_list = get_menu_label_list(html_text)
-    assert {"Dashboard", "All Links", "Add Link", "Groups", "Categories", "Settings"} <= set(label_list)
+    assert {"Dashboard", "All Links", "Add Link", "Groups", "Categories"} <= set(label_list)
     assert not {"Users", "Link Monitoring", "Backup & Restore", "Audit Logs"} & set(label_list)
     assert "data-command-input" not in html_text and "Menu code" not in html_text
 
 def test_menu_admin_gets_admin_menu(admin_client):
     """Positive: admin dapet menu kelola juga."""
-    assert {"Users", "Link Monitoring", "Backup & Restore", "Categories", "Audit Logs"} <= set(get_menu_label_list(get_html(admin_client, "/")))
+    html_text = get_html(admin_client, "/")
+    assert {"Users", "Link Monitoring", "Backup & Restore", "Categories", "Audit Logs"} <= set(get_menu_label_list(html_text))
+    assert 'aria-expanded="false">Administration</button>' in html_text
 
 def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
     """Positive: menu bar + toolbar sistem ada (tanpa shortcut keyboard)."""
     html_text = get_html(logged_in_client, "/entries/new")
     assert 'aria-label="Menu bar"' in html_text
-    for title in ("Overview", "Data", "Manage", "Account"):
+    for title in ("Overview", "Data", "Manage"):
         assert f'aria-expanded="false">{title}</button>' in html_text
+    # isi Administration dikunci semua buat user biasa -> ga nongol di menu bar, Account udah dihapus
+    assert 'aria-expanded="false">Administration</button>' not in html_text
+    assert 'aria-expanded="false">Account</button>' not in html_text
     assert 'aria-expanded="false">Tools</button>' not in html_text
     system_html = html_text.split('aria-label="System toolbar"')[1].split("</header>")[0]
     assert 'title="Save changes" aria-label="Save"' in system_html and 'aria-label="Cancel"' in system_html
     assert "data-fkey" not in system_html
 
 # EASY ACCESS (layar awal)
-def test_easy_access_tree_shows_favorites_and_allowed_transactions(logged_in_client, registered_user, other_user, category_dict):
-    """Positive + security: Favorites isinya link favorit yg masih boleh diliat, pohon menu tanpa transaksi admin."""
+def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_in_client, registered_user, other_user, category_dict):
+    """Positive + security: Favorites isinya link favorit yg masih boleh diliat, transaksi admin tampil digembok tanpa link."""
     from app.services.access_entry_service import toggle_favorite
     own_entry = create_entry(registered_user, category_dict["Web"], "Portal Favorit")
     other_entry = create_entry(other_user, category_dict["Web"], "Portal Orang", visibility=VISIBILITY_PUBLIC)
@@ -167,12 +172,17 @@ def test_easy_access_tree_shows_favorites_and_allowed_transactions(logged_in_cli
     assert "Portal Orang" not in tree_html
     # lebar pohon paten: ga ada garis geser
     assert "data-easy-access-splitter" not in html_text
-    assert "<span>All Links</span>" in tree_html and "<span>Users</span>" not in tree_html and "ea-code" not in tree_html
+    assert "<span>All Links</span>" in tree_html and "ea-code" not in tree_html
+    for label in ("Users", "Link Monitoring", "Backup &amp; Restore", "Audit Logs", "Manage"):
+        assert f'data-locked-message="You are not authorized to open the {label} menu. Admins only."' in tree_html
+    assert tree_html.count("ea-leaf-locked") == 5
+    assert not any(f'href="{url}"' in tree_html for url in ("/users/", "/link-monitoring/", "/backups/", "/audit-logs/", "/manage/"))
 
 def test_easy_access_admin_tree_has_admin_transactions(admin_client):
     """Positive: admin dapet folder Manage lengkap di pohon."""
     tree_html = get_html(admin_client, "/").split('aria-label="ALR menu tree"')[1].split("</nav>")[0]
     assert "<span>Users</span>" in tree_html and "<span>Audit Logs</span>" in tree_html
+    assert "data-locked-message" not in tree_html
 
 def test_dashboard_is_transaction_db(logged_in_client):
     """Positive: Dashboard pindah ke /dashboard, layar awal jadi Easy Access."""

@@ -3,7 +3,6 @@ import pytest
 
 from app.extensions import db
 from app.models import AccessEntry, AccessEntryField, AuditLog
-from app.security.encryption_service import decrypt_credential
 from app.services.access_entry_service import (
     count_visible_entry_summary,
     create_access_entry,
@@ -55,13 +54,12 @@ def get_error_field_list(error_info):
 # create & validasi
 
 def test_create_web_entry_success(app, registered_user, category_dict):
-    """Positive: URL dirapihin, access note terenkripsi, kecatat di audit."""
+    """Positive: URL dirapihin, access note kesimpen apa adanya, kecatat di audit."""
     entry = create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], url="HTTPS://HR.Spindo.com/", access_note="Rahasia#123",
+        category_dict["Web"], url="HTTPS://HR.Spindo.com/", access_note="Login via SSO #2",
     ))
     assert entry.url == "https://hr.spindo.com"
-    assert entry.encrypted_access_note != "Rahasia#123"
-    assert decrypt_credential(entry.encrypted_access_note) == "Rahasia#123"
+    assert entry.access_note == "Login via SSO #2"
     assert entry.user_id == registered_user.id
     assert count_entry_audit(AUDIT_ACTION_CREATE) == 1
 
@@ -125,6 +123,16 @@ def test_private_entry_of_other_user_not_counted_as_duplicate(app, registered_us
     assert entry.id is not None
 
 
+def test_same_url_in_other_sub_category_allowed(app, registered_user, category_dict):
+    """Positive: URL sama boleh kalau beda kategori/sub."""
+    from app.services.category_service import create_sub_category
+
+    sub_category = create_sub_category(registered_user, category_dict["Web"], {"name": "Intranet"})
+    create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    entry = create_access_entry(registered_user, build_entry_dict(sub_category, title="HR Intranet"))
+    assert entry.category_id == sub_category.id
+
+
 def test_duplicate_address_and_port_rejected(app, registered_user, category_dict):
     """Negative: kombinasi Address + Port yg sama ditolak."""
     network_dict = build_entry_dict(category_dict["Network"], address="10.0.0.1", port="22")
@@ -133,6 +141,35 @@ def test_duplicate_address_and_port_rejected(app, registered_user, category_dict
         create_access_entry(registered_user, {**network_dict, "title": "Router lain"})
     assert "address" in get_error_field_list(error_info)
 
+
+
+def test_duplicate_title_in_same_category_rejected(app, registered_user, category_dict):
+    """Negative: judul sama (beda huruf besar/kecil) di kategori yg sama ditolak, walau URL-nya beda."""
+    create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    with pytest.raises(ValidationError) as error_info:
+        create_access_entry(registered_user, build_entry_dict(category_dict["Web"], title="portal hr", url="https://hr2.spindo.com"))
+    assert "title" in get_error_field_list(error_info)
+
+
+def test_same_title_in_other_category_or_sub_allowed(app, registered_user, category_dict):
+    """Positive: judul sama boleh kalau beda kategori atau beda sub-kategori."""
+    from app.services.category_service import create_sub_category
+
+    sub_category = create_sub_category(registered_user, category_dict["Web"], {"name": "Intranet"})
+    create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    create_access_entry(registered_user, build_entry_dict(sub_category, url="https://hr2.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Network"], url="", address="10.0.0.9"))
+    assert entry.title == "Portal HR"
+
+
+def test_edit_title_to_existing_title_rejected(app, registered_user, category_dict):
+    """Negative: edit judul jadi judul link lain di kategori yg sama ditolak; simpan judul sendiri tetep boleh."""
+    create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], title="Portal GA", url="https://ga.spindo.com"))
+    update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], title="PORTAL GA", url="https://ga.spindo.com"))
+    with pytest.raises(ValidationError) as error_info:
+        update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], title="Portal HR", url="https://ga.spindo.com"))
+    assert "title" in get_error_field_list(error_info)
 
 # field tambahan (General)
 
@@ -210,7 +247,7 @@ def test_delete_by_owner_removes_entry_and_fields(app, registered_user, category
 
 def test_get_visible_entry_hides_private_of_other_user(app, registered_user, other_user, category_dict):
     """Negative (security): private orang lain ga bisa diambil lewat id."""
-    private_entry = create_access_entry(other_user, build_entry_dict(category_dict["Web"], url="https://a.spindo.com"))
+    private_entry = create_access_entry(other_user, build_entry_dict(category_dict["Web"], title="Portal a", url="https://a.spindo.com"))
     public_entry = create_entry_as_is(other_user, build_entry_dict(
         category_dict["Web"], url="https://b.spindo.com", visibility=VISIBILITY_PUBLIC,
     ))
@@ -221,10 +258,10 @@ def test_get_visible_entry_hides_private_of_other_user(app, registered_user, oth
 def test_count_visible_entry_summary(app, registered_user, other_user, category_dict):
     """Positive: ringkasan cuma ngitung data yg boleh dilihat."""
     web = category_dict["Web"]
-    create_access_entry(registered_user, build_entry_dict(web, url="https://1.spindo.com"))
-    create_entry_as_is(registered_user, build_entry_dict(web, url="https://2.spindo.com", visibility=VISIBILITY_PUBLIC))
-    create_entry_as_is(other_user, build_entry_dict(web, url="https://3.spindo.com", visibility=VISIBILITY_PUBLIC))
-    create_access_entry(other_user, build_entry_dict(web, url="https://4.spindo.com"))
+    create_access_entry(registered_user, build_entry_dict(web, title="Portal 1", url="https://1.spindo.com"))
+    create_entry_as_is(registered_user, build_entry_dict(web, title="Portal 2", url="https://2.spindo.com", visibility=VISIBILITY_PUBLIC))
+    create_entry_as_is(other_user, build_entry_dict(web, title="Portal 3", url="https://3.spindo.com", visibility=VISIBILITY_PUBLIC))
+    create_access_entry(other_user, build_entry_dict(web, title="Portal 4", url="https://4.spindo.com"))
     summary_dict = count_visible_entry_summary(registered_user)
     assert (summary_dict["total"], summary_dict["public"], summary_dict["private"], summary_dict["own"]) == (3, 2, 1, 2)
     assert sum(summary_dict["status"].values()) == 3

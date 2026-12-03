@@ -37,7 +37,6 @@ await runScenario("table", async () => {
   const detailPath = await path();
   check("link kesimpen", /^\/entries\/\d+$/.test(detailPath), detailPath);
   check("access note langsung tampil di detail", (await pageText()).includes(ACCESS_NOTE));
-  check("isi access note ga ikut ke History", !(await evaluate(`document.querySelector(".entry-history")?.textContent || ""`)).includes(ACCESS_NOTE));
 
   // 4. favorit
   await waitLoad(() => evaluate(`Array.from(document.querySelectorAll(".app-toolbar button")).find((el) => el.textContent.includes("Add to Favorites")).click()`));

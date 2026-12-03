@@ -127,11 +127,11 @@ def test_cannot_delete_attachment_of_other_entry(app, registered_user, other_use
 def test_get_visible_attachment_hides_private_of_other_user(app, registered_user, other_user, category_dict, sample_file_dict, make_file_storage):
     """Negative (security): lampiran di data private orang lain ga bisa diambil."""
     private_entry = create_access_entry(
-        other_user, build_entry_dict(category_dict["Web"], url="https://a.spindo.com"),
+        other_user, build_entry_dict(category_dict["Web"], title="Portal a", url="https://a.spindo.com"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "a.png")],
     )
     public_entry = create_entry_as_is(
-        other_user, build_entry_dict(category_dict["Web"], url="https://b.spindo.com", visibility=VISIBILITY_PUBLIC),
+        other_user, build_entry_dict(category_dict["Web"], title="Portal b", url="https://b.spindo.com", visibility=VISIBILITY_PUBLIC),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "b.png")],
     )
     assert get_visible_attachment(registered_user, private_entry.attachment_list[0].id) is None

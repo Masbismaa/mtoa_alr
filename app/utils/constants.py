@@ -63,7 +63,7 @@ AUDIT_ACTION_LIST = [
 ENTITY_HISTORY_LIMIT = 50
 
 # field yg isinya rahasia, di audit log diganti bintang-bintang
-SENSITIVE_FIELD_SET = {"password", "password_hash", "access_note", "encrypted_access_note", "otp_code"}
+SENSITIVE_FIELD_SET = {"password", "password_hash", "otp_code"}
 MASKED_VALUE = "********"
 
 # Keamanan input
@@ -159,15 +159,15 @@ CATEGORY_NAME_GENERAL = "General"
 
 # field khusus per kategori
 CATEGORY_SPECIFIC_FIELD_LIST = ["url", "address", "port"]
-CREDENTIAL_FIELD_LIST = ["username", "access_note"]
+ACCESS_FIELD_LIST = ["username", "access_note"]
 CATEGORY_FIELD_RULE_DICT = {
-    CATEGORY_NAME_WEB: {"field_list": ["url"], "required_field_list": ["url"], "has_custom_field": False, "has_credential_field": True},
-    CATEGORY_NAME_APPLICATION: {"field_list": ["url", "address"], "required_field_list": [], "has_custom_field": False, "has_credential_field": True},
-    CATEGORY_NAME_NETWORK: {"field_list": ["address", "port"], "required_field_list": ["address"], "has_custom_field": False, "has_credential_field": True},
-    CATEGORY_NAME_GENERAL: {"field_list": [], "required_field_list": [], "has_custom_field": True, "has_credential_field": False},
+    CATEGORY_NAME_WEB: {"field_list": ["url"], "required_field_list": ["url"], "has_custom_field": False, "has_access_field": True},
+    CATEGORY_NAME_APPLICATION: {"field_list": ["url", "address"], "required_field_list": [], "has_custom_field": False, "has_access_field": True},
+    CATEGORY_NAME_NETWORK: {"field_list": ["address", "port"], "required_field_list": ["address"], "has_custom_field": False, "has_access_field": True},
+    CATEGORY_NAME_GENERAL: {"field_list": [], "required_field_list": [], "has_custom_field": True, "has_access_field": False},
 }
 # kategori baru bikinan admin (nanti) pake aturan ini
-DEFAULT_CATEGORY_FIELD_RULE = {"field_list": ["url", "address", "port"], "required_field_list": [], "has_custom_field": False, "has_credential_field": True}
+DEFAULT_CATEGORY_FIELD_RULE = {"field_list": ["url", "address", "port"], "required_field_list": [], "has_custom_field": False, "has_access_field": True}
 
 # field tambahan kategori General (tambah 1 per klik)
 CUSTOM_FIELD_MAX_COUNT = 10
@@ -221,8 +221,9 @@ PER_PAGE = 10
 # notifikasi lonceng
 MAX_NOTIFICATION_MESSAGE_LENGTH = 255
 NOTIFICATION_MENU_LIMIT = 8
-# notifikasi yg udah dibaca & lebih tua dari ini dibuang perintah cleanup-old-data
-NOTIFICATION_RETENTION_DAYS = 90
+# notifikasi lebih tua dari ini dihapus otomatis sama monitor-worker, dibaca atau belum
+NOTIFICATION_RETENTION_DAYS = 7
+NOTIFICATION_CLEANUP_INTERVAL_SECONDS = 3600
 MAX_SEARCH_KEYWORD_LENGTH = 100
 
 # Select Screen ala SAP: * = wildcard, tiap isian maksimal sekian nilai (Multi Selection)
