@@ -145,6 +145,20 @@ def test_duplicate_inside_file_and_against_database(logged_in_client, registered
     assert count_entry() == 1
 
 
+
+def test_duplicate_title_inside_file_and_against_database(logged_in_client, registered_user, category_dict):
+    """Negative: judul kembar di kategori yg sama (antar baris & ke database) ditolak, URL beda pun."""
+    create_access_entry(registered_user, build_service_dict(category_dict["Web"], title="Lama", url="https://lama.spindo.com"))
+    content = build_xlsx([
+        web_row("Baru", "https://a.spindo.com"),
+        web_row("baru", "https://b.spindo.com"),
+        web_row("LAMA", "https://c.spindo.com"),
+    ])
+    html_text = post_import(logged_in_client, content).get_data(as_text=True)
+    assert "Row 3: Same Title as row 2" in html_text
+    assert "Row 4: Title already used by another link in this category" in html_text
+    assert count_entry() == 1
+
 def test_unknown_category_and_bad_visibility(admin_client, category_dict):
     """Negative: kategori ga dikenal / visibilitas aneh (template admin) -> error jelas."""
     content = build_xlsx([web_row("A", "https://a.spindo.com", Category="Ngasal"),
