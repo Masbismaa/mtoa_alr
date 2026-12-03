@@ -131,19 +131,16 @@ def test_one_bad_row_imports_nothing(logged_in_client, category_dict):
     assert count_entry() == 0
 
 
-def test_duplicate_inside_file_and_against_database(logged_in_client, registered_user, category_dict):
-    """Negative: URL kembar antar baris & URL yg udah ada di database ditolak, per baris."""
-    create_access_entry(registered_user, build_service_dict(category_dict["Web"], url="https://lama.spindo.com"))
+def test_same_url_inside_file_and_database_allowed(logged_in_client, registered_user, category_dict):
+    """Positive: URL kembar antar baris & sama dgn database boleh, asal Title beda."""
+    create_access_entry(registered_user, build_service_dict(category_dict["Web"], title="Lama", url="https://lama.spindo.com"))
     content = build_xlsx([
         web_row("A", "https://baru.spindo.com"),
         web_row("B", "https://baru.spindo.com"),
         web_row("C", "https://lama.spindo.com"),
     ])
-    html_text = post_import(logged_in_client, content).get_data(as_text=True)
-    assert "Row 3: Same URL as row 2" in html_text
-    assert "Row 4: Already registered in link" in html_text
-    assert count_entry() == 1
-
+    post_import(logged_in_client, content)
+    assert count_entry() == 4
 
 
 def test_duplicate_title_inside_file_and_against_database(logged_in_client, registered_user, category_dict):
