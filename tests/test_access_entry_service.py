@@ -101,19 +101,22 @@ def test_fields_outside_category_are_cleared(app, registered_user, category_dict
 
 # duplikat
 
-def test_duplicate_url_of_own_entry_rejected(app, registered_user, category_dict):
-    """Negative: URL sama (beda huruf besar & garis miring) dianggap duplikat."""
+def test_same_url_and_address_with_other_title_allowed(app, registered_user, category_dict):
+    """Positive: URL / Address+Port sama di kategori yg sama boleh, asal Title-nya beda."""
     create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
-    with pytest.raises(ValidationError) as error_info:
-        create_access_entry(registered_user, build_entry_dict(category_dict["Web"], title="HR 2", url="https://HR.spindo.com/"))
-    assert "url" in get_error_field_list(error_info)
+    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], title="HR 2", url="https://HR.spindo.com/"))
+    assert entry.url == "https://hr.spindo.com"
+    network_dict = build_entry_dict(category_dict["Network"], url="", address="10.0.0.1", port="22")
+    create_access_entry(registered_user, network_dict)
+    assert create_access_entry(registered_user, {**network_dict, "title": "Router lain"}).id is not None
 
 
-def test_duplicate_of_public_entry_from_other_user_rejected(app, registered_user, other_user, category_dict):
-    """Negative: URL yg udah ada di data public orang lain juga duplikat."""
+def test_duplicate_title_of_public_entry_from_other_user_rejected(app, registered_user, other_user, category_dict):
+    """Negative: Title yg udah dipake data public orang lain di kategori yg sama juga duplikat."""
     create_entry_as_is(other_user, build_entry_dict(category_dict["Web"], visibility=VISIBILITY_PUBLIC))
-    with pytest.raises(ValidationError):
-        create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    with pytest.raises(ValidationError) as error_info:
+        create_access_entry(registered_user, build_entry_dict(category_dict["Web"], url="https://lain.spindo.com"))
+    assert "title" in get_error_field_list(error_info)
 
 
 def test_private_entry_of_other_user_not_counted_as_duplicate(app, registered_user, other_user, category_dict):
@@ -121,26 +124,6 @@ def test_private_entry_of_other_user_not_counted_as_duplicate(app, registered_us
     create_access_entry(other_user, build_entry_dict(category_dict["Web"], visibility=VISIBILITY_PRIVATE))
     entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
     assert entry.id is not None
-
-
-def test_same_url_in_other_sub_category_allowed(app, registered_user, category_dict):
-    """Positive: URL sama boleh kalau beda kategori/sub."""
-    from app.services.category_service import create_sub_category
-
-    sub_category = create_sub_category(registered_user, category_dict["Web"], {"name": "Intranet"})
-    create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
-    entry = create_access_entry(registered_user, build_entry_dict(sub_category, title="HR Intranet"))
-    assert entry.category_id == sub_category.id
-
-
-def test_duplicate_address_and_port_rejected(app, registered_user, category_dict):
-    """Negative: kombinasi Address + Port yg sama ditolak."""
-    network_dict = build_entry_dict(category_dict["Network"], address="10.0.0.1", port="22")
-    create_access_entry(registered_user, network_dict)
-    with pytest.raises(ValidationError) as error_info:
-        create_access_entry(registered_user, {**network_dict, "title": "Router lain"})
-    assert "address" in get_error_field_list(error_info)
-
 
 
 def test_duplicate_title_in_same_category_rejected(app, registered_user, category_dict):
