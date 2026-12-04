@@ -19,11 +19,12 @@
     {% if backup_list %}
       <div class="table-responsive">
         <table class="table table-vcenter card-table">
-          <thead><tr><th>File</th><th>Size</th><th class="w-1"></th></tr></thead>
+          <thead><tr><th>File</th><th>Date</th><th>Size</th><th class="w-1"></th></tr></thead>
           <tbody>
             {% for backup_path in backup_list %}
               <tr>
                 <td>{{ backup_path.name }}</td>
+                <td class="text-secondary">{{ backup_path.name | backup_time | local_datetime("%d %b %Y, %H:%M:%S") }}</td>
                 <td class="text-secondary">{{ backup_path.stat().st_size | filesizeformat }}</td>
                 <td>
                   <div class="d-flex gap-2">

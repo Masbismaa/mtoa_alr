@@ -126,6 +126,13 @@ def test_private_entry_of_other_user_not_counted_as_duplicate(app, registered_us
     assert entry.id is not None
 
 
+def test_admin_private_title_same_as_other_user_private_allowed(app, admin_user, other_user, category_dict):
+    """Positive: admin keliatan semua data, tapi judul private user lain ga bikin admin ditolak."""
+    create_access_entry(other_user, build_entry_dict(category_dict["Web"], visibility=VISIBILITY_PRIVATE))
+    entry = create_access_entry(admin_user, build_entry_dict(category_dict["Web"], visibility=VISIBILITY_PRIVATE))
+    assert entry.id is not None
+
+
 def test_duplicate_title_in_same_category_rejected(app, registered_user, category_dict):
     """Negative: judul sama (beda huruf besar/kecil) di kategori yg sama ditolak, walau URL-nya beda."""
     create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
