@@ -62,10 +62,6 @@ class PinnedHTTPSConnection(http.client.HTTPSConnection):
             raw_socket.close()
             raise
 
-def build_check_target(entry):
-    """Ambil data yg perlu dicek aja dari satu link."""
-    return LinkCheckTarget(entry.id, entry.url, entry.address, entry.port)
-
 def describe_connection_error(error):
     """Error koneksi jadi teks yg gampang dibaca."""
     if isinstance(error, TimeoutError):

@@ -184,7 +184,7 @@ def test_save_result_keeps_updated_at(app, registered_user, category_dict):
     """Positive: hasil cek kesimpen, tapi 'Terakhir Diubah' ga ikut berubah."""
     entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
     old_updated_at = entry.updated_at
-    assert save_check_result(link_check_service.build_check_target(entry), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
+    assert save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
     db.session.refresh(entry)
     assert (entry.status, entry.status_note) == (LINK_STATUS_UP, "HTTP 200")
@@ -194,7 +194,7 @@ def test_save_result_keeps_updated_at(app, registered_user, category_dict):
 def test_result_for_old_address_not_saved_after_edit(app, registered_user, category_dict):
     """Negative: link diedit pas pengecekan lagi jalan -> hasil buat URL lama ga nempel ke URL baru."""
     entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr-lama.spindo.com"))
-    old_target = link_check_service.build_check_target(entry)
+    old_target = link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port)
     update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr-baru.spindo.com"))
     assert save_check_result(old_target, LinkCheckResult(LINK_STATUS_UP, "HTTP 200")) is False
     db.session.commit()
@@ -204,7 +204,7 @@ def test_result_for_old_address_not_saved_after_edit(app, registered_user, categ
 def test_edit_target_resets_status(app, registered_user, category_dict):
     """Positive: URL diganti -> status lama dihapus (balik "belum dicek"), soalnya hasilnya punya alamat lama."""
     entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
-    save_check_result(link_check_service.build_check_target(entry), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
+    save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
     update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr2.spindo.com"))
     assert (entry.status, entry.status_note, entry.status_checked_at) == (LINK_STATUS_UNKNOWN, None, None)
@@ -212,7 +212,7 @@ def test_edit_target_resets_status(app, registered_user, category_dict):
 def test_edit_without_target_change_keeps_status(app, registered_user, category_dict):
     """Positive: yg diganti cuma judul -> status cek tetep (alamatnya sama)."""
     entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
-    save_check_result(link_check_service.build_check_target(entry), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
+    save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
     update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR Baru", "https://hr.spindo.com"))
     assert (entry.status, entry.status_note) == (LINK_STATUS_UP, "HTTP 200")
