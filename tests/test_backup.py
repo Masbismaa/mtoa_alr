@@ -8,6 +8,7 @@ import pytest
 
 from app.models import AuditLog
 from app.services import backup_service
+from app.utils.datetime_helper import format_local_datetime
 from app.utils.exceptions import ValidationError
 
 DB_NAME = "alr-db-20260101-000000.zip"
@@ -133,6 +134,9 @@ def test_admin_creates_downloads_and_restores_per_kind(admin_client, fake_pg):
         response = admin_client.post(f"/backups/{kind}/create", follow_redirects=True)
         name = backup_service.list_backup(kind)[0].name
         assert name in response.get_data(as_text=True)
+        # kolom Date: waktu UTC di nama file tampil sebagai WIB
+        backup_time = format_local_datetime(backup_service.read_backup_time(name), "%d %b %Y, %H:%M:%S")
+        assert backup_time.endswith("WIB") and backup_time in response.get_data(as_text=True)
         download = admin_client.get(f"/backups/{kind}/{name}/download")
         assert download.status_code == 200 and download.headers["Content-Disposition"].startswith("attachment")
     web_name = backup_service.list_backup("website")[0].name
