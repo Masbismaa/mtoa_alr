@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import current_app
@@ -60,6 +61,11 @@ def list_backup(kind):
         (path for path in get_backup_folder(kind).iterdir() if path.is_file() and pattern.match(path.name)),
         key=lambda path: path.name, reverse=True,
     )
+
+
+def read_backup_time(name):
+    """Waktu bikin backup (UTC) dari nama filenya, misal alr-db-20261204-013000.zip."""
+    return datetime.strptime(name[-19:-4], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
 
 
 def get_backup_path(kind, name):

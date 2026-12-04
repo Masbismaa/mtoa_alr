@@ -228,6 +228,8 @@ def register_template_helpers(app):
     )
     app.add_template_filter(format_time_ago, "time_ago")
     app.add_template_filter(get_user_status_label, "user_status_label")
+    from app.services.backup_service import read_backup_time
+    app.add_template_filter(read_backup_time, "backup_time")
     # pilihan toolbar editor teks (components/rich_text_editor.html)
     from app.utils.constants import RICH_TEXT_BLOCK_LIST, RICH_TEXT_COLOR_LIST, RICH_TEXT_FONT_LIST, RICH_TEXT_SIZE_LIST
     app.add_template_global({"block_list": RICH_TEXT_BLOCK_LIST, "font_list": RICH_TEXT_FONT_LIST,
