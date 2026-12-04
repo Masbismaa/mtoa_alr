@@ -4,7 +4,9 @@ from sqlalchemy.orm import joinedload, selectinload, undefer
 
 from app.extensions import db
 from app.models import AccessEntry, AccessEntryField, Category, GroupEntry, User, UserFavorite
-from app.security.access_policy import build_visible_entry_filter, can_edit_entry, is_admin, is_entry_owner
+from app.security.access_policy import (
+    build_shareable_entry_filter, build_visible_entry_filter, can_edit_entry, is_admin, is_entry_owner,
+)
 from app.services.attachment_service import (
     pick_entry_attachment_list,
     prepare_upload_list,
@@ -192,11 +194,12 @@ def validate_custom_field_list(category, custom_field_pair_list):
 
 DUPLICATE_TITLE_MESSAGE = "Title already used by another link in this category"
 
-def find_duplicate_entry(user, clean_dict, exclude_entry_id=None):
-    """Cari link lain dgn Title sama di kategori/sub yg sama (data sendiri + Public). URL/Address boleh sama."""
+def find_duplicate_entry(owner, clean_dict, exclude_entry_id=None):
+    """Cari link lain dgn Title sama di kategori/sub yg sama (data pemilik + Public). URL/Address boleh sama."""
     # judul ga bedain huruf besar/kecil: "Portal HR" = "portal hr"
     query = db.select(AccessEntry).where(
-        build_visible_entry_filter(user), AccessEntry.category_id == clean_dict["category_id"],
+        # private orang lain (walau keliatan admin / dibagi lewat group) ga ikut: judul private per user
+        build_shareable_entry_filter(owner), AccessEntry.category_id == clean_dict["category_id"],
         db.func.lower(AccessEntry.title) == clean_dict["title"].lower(),
     )
     if exclude_entry_id is not None:
@@ -209,7 +212,7 @@ def find_duplicate_entry_dict(user, clean_dict_list):
         return {}
     found_set = set(db.session.execute(
         db.select(AccessEntry.category_id, db.func.lower(AccessEntry.title)).where(
-            build_visible_entry_filter(user),
+            build_shareable_entry_filter(user),
             AccessEntry.category_id.in_({clean_dict["category_id"] for clean_dict in clean_dict_list}),
             db.func.lower(AccessEntry.title).in_({clean_dict["title"].lower() for clean_dict in clean_dict_list}),
         )
@@ -220,8 +223,9 @@ def find_duplicate_entry_dict(user, clean_dict_list):
     }
 
 def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list=None,
-                       existing_attachment_count=0, exclude_entry_id=None, current_category_id=None, check_duplicate=True):
-    """Semua validasi create & update: (clean_dict, custom_list, upload_list)."""
+                       existing_attachment_count=0, exclude_entry_id=None, current_category_id=None, check_duplicate=True,
+                       owner=None):
+    """Semua validasi create & update: (clean_dict, custom_list, upload_list). owner = pemilik link (default user)."""
     clean_dict, category, error_list = validate_entry_data(user, data_dict, current_category_id)
     # link Public cuma admin yg boleh bikin; punya user biasa (form, import, request ngakal) otomatis Private
     if clean_dict.get("visibility") == VISIBILITY_PUBLIC and not is_admin(user):
@@ -238,7 +242,7 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
 
     # cek duplikat kalau yg lain udah beres aja (hemat query)
     if check_duplicate and not error_list:
-        if find_duplicate_entry(user, clean_dict, exclude_entry_id) is not None:
+        if find_duplicate_entry(owner or user, clean_dict, exclude_entry_id) is not None:
             error_list.append(build_error("title", DUPLICATE_TITLE_MESSAGE))
 
     if error_list:
@@ -314,7 +318,7 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
     clean_dict, clean_custom_field_list, prepared_upload_list = prepare_entry_data(
         user, data_dict, custom_field_pair_list, upload_file_list,
         existing_attachment_count=existing_attachment_count, exclude_entry_id=entry.id,
-        current_category_id=entry.category_id,
+        current_category_id=entry.category_id, owner=entry.owner,
     )
     # dicek ulang setelah link dikunci (upload barengan ke link yg sama ga boleh lewat batas)
     enforce_entry_attachment_limit(entry, prepared_upload_list, [attachment.id for attachment in delete_attachment_list])
