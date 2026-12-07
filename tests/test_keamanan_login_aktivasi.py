@@ -53,7 +53,7 @@ def test_wrong_password_locks_account_until_admin_unlock(client, registered_user
     unlock_user(admin_user, find_user(registered_user.email))
     owner_response = post_login(client, registered_user.email, user_password, OWNER_IP)
     assert owner_response.status_code == 302
-    assert "/auth/otp" in owner_response.location
+    assert owner_response.location.endswith("/")
 
 def test_unknown_email_blocked_with_same_message(client, registered_user):
     """Negative (security): email ga terdaftar dapet pesan blokir yg sama."""
@@ -75,17 +75,16 @@ def test_owner_notified_once_with_attacker_ip(client, registered_user):
     assert len(message_list) == 1
     assert ATTACKER_IP in message_list[0]
 
-def test_success_clears_failure_count(client, registered_user, user_password, fixed_otp_code):
-    """Positive: login sampe OTP bener ngereset hitungan, jadi salah ketik sesekali ga numpuk sampe kekunci."""
+def test_success_clears_failure_count(client, registered_user, user_password):
+    """Positive: login bener ngereset hitungan, jadi salah ketik sesekali ga numpuk sampe kekunci."""
     for _ in range(LOGIN_MAX_FAILED_COUNT - 1):
         post_login(client, registered_user.email, WRONG_PASSWORD, OWNER_IP)
     assert post_login(client, registered_user.email, user_password, OWNER_IP).status_code == 302
-    client.post("/auth/otp", data={"otp_code": fixed_otp_code})
     user = find_user(registered_user.email)
     assert user.failed_login_count == 0 and user.locked_until is None
 
-def test_otp_lock_message_needs_correct_password(client, registered_user, user_password):
-    """Negative (security): akun kekunci (salah OTP) cuma ketauan sama yg tau password-nya."""
+def test_lock_message_needs_correct_password(client, registered_user, user_password):
+    """Negative (security): akun kekunci cuma ketauan sama yg tau password-nya."""
     registered_user.locked_until = utc_now() + timedelta(minutes=10)
     db.session.commit()
     wrong_text = post_login(client, registered_user.email, WRONG_PASSWORD, ATTACKER_IP).get_data(as_text=True)
@@ -163,7 +162,7 @@ def test_admin_creates_user_then_owner_activates_and_logs_in(app, admin_client, 
     assert user.is_active and get_user_status(user) != USER_STATUS_PENDING
     assert db.session.scalar(db.select(db.func.count(AuditLog.id)).filter_by(
         action=AUDIT_ACTION_PASSWORD_CHANGE, entity_id=user.id)) == 1
-    assert "/auth/otp" in post_login(as_client(owner_client), NEW_EMAIL, ACTIVATION_PASSWORD, OWNER_IP).location
+    assert post_login(as_client(owner_client), NEW_EMAIL, ACTIVATION_PASSWORD, OWNER_IP).location.endswith("/")
 
 
 def test_activation_link_works_once_and_new_link_replaces_old(app, admin_client, capsys, monkeypatch):

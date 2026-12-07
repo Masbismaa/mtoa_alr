@@ -10,7 +10,7 @@ const rowCount = `document.querySelectorAll("#daftar_link tbody tr[data-row-url]
 // error 401 dari langkah "sesi habis" emang disengaja
 await runScenario("table", async ({ info }) => {
   await login("e2e.user");
-  check("login password + OTP", true);
+  check("login password", true);
 
   await navigate(BASE + "/entries/?run=1");
   check("React render 10 baris dari data awal", await waitFor(`${rowCount} === 10`), String(await evaluate(rowCount)));

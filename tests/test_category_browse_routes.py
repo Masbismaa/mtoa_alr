@@ -29,11 +29,10 @@ def test_user_can_create_sub_via_form(logged_in_client, category_dict):
     assert response.status_code == 302
     assert get_category_by_name("SAP").parent_id == category_dict["Web"].id
 
-def test_other_user_cannot_edit_sub(client, registered_user, other_user, user_password, fixed_otp_code, category_dict):
+def test_other_user_cannot_edit_sub(client, registered_user, other_user, user_password, category_dict):
     """Negative (RBAC): sub bikinan orang lain -> 403."""
     sap = create_sub_category(registered_user, category_dict["Web"], {"name": "SAP", "description": ""})
     client.post("/auth/login", data={"email": other_user.email, "password": user_password})
-    client.post("/auth/otp", data={"otp_code": fixed_otp_code})
     assert client.post(f"/categories/{sap.id}/edit", data={"name": "Hack"}).status_code == 403
     assert client.post(f"/categories/{sap.id}/delete").status_code == 403
     assert sap.name == "SAP"

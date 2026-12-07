@@ -133,8 +133,8 @@ def test_cleanup_old_data_only_removes_expired_rows(app, registered_user):
 
     now = utc_now()
     db.session.add_all([
-        OtpCode(user_id=registered_user.id, code_hash="a" * 64, expires_at=now - timedelta(days=2)),
-        OtpCode(user_id=registered_user.id, code_hash="b" * 64, expires_at=now + timedelta(minutes=5)),
+        OtpCode(user_id=registered_user.id, code_hash="a" * 64, purpose="reset", expires_at=now - timedelta(days=2)),
+        OtpCode(user_id=registered_user.id, code_hash="b" * 64, purpose="reset", expires_at=now + timedelta(minutes=5)),
         UserNotification(user_id=registered_user.id, message="lama dibaca", is_read=True, created_at=now - timedelta(days=8)),
         UserNotification(user_id=registered_user.id, message="lama belum dibaca", is_read=False, created_at=now - timedelta(days=8)),
         UserNotification(user_id=registered_user.id, message="baru dibaca", is_read=True, created_at=now),

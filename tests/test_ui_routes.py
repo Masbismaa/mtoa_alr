@@ -6,10 +6,9 @@ from app.config import TestingConfig
 from app.services.auth_service import register_user
 from app.utils.constants import ROLE_ADMIN
 
-def login_as(client, email, password, otp_code):
-    """Helper: login 2 langkah."""
+def login_as(client, email, password):
+    """Helper: login email + password."""
     client.post("/auth/login", data={"email": email, "password": password})
-    client.post("/auth/otp", data={"otp_code": otp_code})
 
 def test_dashboard_shows_topbar_profile(logged_in_client):
     """Positive: topbar nampilin nama, jabatan, departemen + preferensi dari server."""
@@ -43,13 +42,13 @@ def test_user_entry_sees_locked_admin_menu(logged_in_client):
     assert "Audit Logs" in html_text and 'href="/audit-logs/"' not in html_text
     assert 'href="/categories/"' in html_text
 
-def test_admin_sees_admin_menu(client, user_password, fixed_otp_code):
+def test_admin_sees_admin_menu(client, user_password):
     """Positive (RBAC): admin liat menu Categories & Audit Logs."""
     register_user(
         email="admin.ui@spindo.com", password=user_password, full_name="Admin UI",
         department="ICT", job_title="Manager", role=ROLE_ADMIN,
     )
-    login_as(client, "admin.ui@spindo.com", user_password, fixed_otp_code)
+    login_as(client, "admin.ui@spindo.com", user_password)
     html_text = client.get("/").get_data(as_text=True)
     assert "Audit Logs" in html_text
     assert "Categories" in html_text
@@ -81,9 +80,9 @@ def test_user_entry_dashboard_has_no_extra_access(logged_in_client):
     assert logged_in_client.get("/users/").status_code == 403
 
 
-def test_admin_dashboard_shows_system_overview_and_admin_todo(client, admin_user, user_password, fixed_otp_code):
+def test_admin_dashboard_shows_system_overview_and_admin_todo(client, admin_user, user_password):
     """Positive: admin -> ringkasan sistem (user, monitoring) & tugas admin, bukan angka pribadi / panel akses."""
-    login_as(client, admin_user.email, user_password, fixed_otp_code)
+    login_as(client, admin_user.email, user_password)
     html_text = client.get("/dashboard/").get_data(as_text=True)
     assert 'data-access-level="admin"' in html_text
     assert "System Overview" in html_text and "Admin To-Do" in html_text

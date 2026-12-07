@@ -26,7 +26,7 @@ sebelumnya tersebar. Link hanya disimpan sebagai teks (tidak dibuka otomatis).
 | ID | Nama | Deskripsi |
 |---|---|---|
 | SR-01 | Master Category | 4 kategori utama bawaan: Web, Application, Network, General (sama untuk semua akun, terkunci, deskripsinya dikelola Admin). Kategori utama lain dan sub-kategori milik pribadi tiap akun: hanya terlihat, dipakai, dan bisa diubah oleh pembuatnya. |
-| SR-02 | Master User | Email, nama lengkap, departemen, jabatan, role, status aktif. Tidak ada registrasi mandiri: Admin membuat user (email, nama, role) dengan status Pending Activation, lalu menekan Send Activation Link; user membuka link di email, mengisi password 2 kali, lalu login (password + OTP). |
+| SR-02 | Master User | Email, nama lengkap, departemen, jabatan, role, status aktif. Tidak ada registrasi mandiri: Admin membuat user (email, nama, role) dengan status Pending Activation, lalu menekan Send Activation Link; user membuka link di email, mengisi password 2 kali, lalu login (email + password). |
 | SR-03 | Data Transaksi Access | Title, category, URL, address, port, username, access note (petunjuk akses, bukan password), description, attachment, created by, visibility (Public/Private), status, created at, last changed. |
 | SR-04 | RBAC Public/Private | Aturan hak akses sesuai bagian 5. |
 | SR-05 | Form Input Dinamis | Field menyesuaikan kategori (Web: URL; Network: Address & Port). Kategori General: tombol "Add field" untuk menambah field satu per satu, isi field memakai editor teks dengan toolbar format. Attachment maks 5 file. |
@@ -67,7 +67,7 @@ Data **Private** hanya dapat dilihat oleh pemiliknya dan Admin (data link tidak 
 1. Aplikasi tidak menyimpan kredensial: access note cuma petunjuk akses (teks biasa); password login di-hash (Argon2/Bcrypt).
 2. OWASP Top 10: SQLAlchemy ORM (anti SQL Injection), sanitasi input & auto-escape Jinja2 (anti XSS), CSRF token, CORS ketat.
 3. Upload hardening sesuai SR-07.
-4. Rate limiting pada Login dan OTP Intramail.
+4. Rate limiting pada Login dan kode reset password Intramail.
 5. Audit log immutable sesuai SR-15.
 6. Secret (DB password, SECRET_KEY) disimpan di environment variable, tidak di repositori.
 
@@ -80,5 +80,5 @@ Data **Private** hanya dapat dilihat oleh pemiliknya dan Admin (data link tidak 
 ## 9. Asumsi (Perlu Konfirmasi)
 - Framework Flask dipilih karena kebutuhan Jinja2 dan CSRF form.
 - Isi SR-14, SR-16, SR-17 disusun ulang dari kebutuhan terbaru.
-- Login menggunakan password + OTP via Intramail.
+- Login menggunakan email + password. OTP via Intramail cuma dipakai untuk reset password.
 - Link Private yang dimasukkan ke group dapat dilihat anggota group tersebut.

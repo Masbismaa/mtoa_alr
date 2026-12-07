@@ -14,10 +14,10 @@ from app.security.login_loader import load_user
 from app.services import auth_service, notification_service
 from app.services.attachment_service import enforce_upload_quota
 from app.services.user_service import toggle_user_active
-from app.utils.exceptions import AuthError, ValidationError
+from app.utils.exceptions import ValidationError
 
 
-def test_replayed_cookie_rejected_after_logout(tmp_path, fixed_otp_code):
+def test_replayed_cookie_rejected_after_logout(tmp_path):
     # Tidak memakai fixture app yang menahan context: tiap request harus memuat ulang user.
     app = create_app("testing")
     app.config["UPLOAD_FOLDER"] = str(tmp_path / "uploads")
@@ -27,7 +27,6 @@ def test_replayed_cookie_rejected_after_logout(tmp_path, fixed_otp_code):
     try:
         original = app.test_client()
         original.post("/auth/login", data={"email": "replay@spindo.com", "password": "PasswordKuat123"})
-        original.post("/auth/otp", data={"otp_code": fixed_otp_code})
         stolen = app.test_client()
         stolen.set_cookie("session", original.get_cookie("session").value)
         assert stolen.get("/").status_code == 200
@@ -48,13 +47,13 @@ def test_old_session_not_revived_by_reactivation(app, admin_user, registered_use
     assert load_user(str(registered_user.id)) is None
 
 
-def test_failed_delivery_invalidates_otp(app, registered_user, monkeypatch):
+def test_failed_reset_code_delivery_stays_silent(app, registered_user, monkeypatch):
+    """Negative (security): kode reset gagal kekirim cuma dicatat, layarnya tetep sama biar ga bocor."""
     def fail_delivery(*args):
         raise OSError("smtp secret should not appear")
     monkeypatch.setattr(auth_service, "send_otp_code", fail_delivery)
-    with pytest.raises(AuthError, match="could not be sent"):
-        auth_service.start_otp_challenge(registered_user)
-    assert db.session.scalar(db.select(OtpCode).order_by(OtpCode.id.desc()).limit(1)).is_used
+    assert auth_service.start_password_reset(registered_user.email)["email"] == registered_user.email
+    assert db.session.scalar(db.select(OtpCode).order_by(OtpCode.id.desc()).limit(1)).purpose == "reset"
 
 
 def test_smtp_encrypts_before_authentication(app, registered_user, monkeypatch):
@@ -72,7 +71,7 @@ def test_smtp_encrypts_before_authentication(app, registered_user, monkeypatch):
 
 
 def test_otp_email_has_autofill_link(app, registered_user, monkeypatch):
-    """Positive: email OTP punya tombol yg buka halaman OTP dgn kode di #fragment (ga kekirim ke server)."""
+    """Positive: email kode reset punya tombol yg buka halaman reset dgn kode di #fragment (ga kekirim ke server)."""
     app.config.update(OTP_DELIVERY_MODE="smtp", SMTP_HOST="mail.test", SMTP_FROM="otp@test.local")
     connection = MagicMock()
     connection.__enter__.return_value = connection
@@ -80,7 +79,7 @@ def test_otp_email_has_autofill_link(app, registered_user, monkeypatch):
     with app.test_request_context():
         notification_service.send_otp_code(registered_user, "123456")
     html = connection.send_message.call_args.args[0].get_body(("html",)).get_content()
-    assert "/auth/otp#code=123456" in html and "Isi Kode Otomatis" in html
+    assert "/auth/reset#code=123456" in html and "Isi Kode Otomatis" in html
 
 
 @pytest.mark.parametrize("pin, sent",[(hashlib.sha256(b"cert-der").hexdigest(), True), ("0" * 64, False)])
