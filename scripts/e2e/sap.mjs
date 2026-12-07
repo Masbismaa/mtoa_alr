@@ -13,6 +13,11 @@ await runScenario("monitor", async () => {
   await navigate(BASE + "/entries/?run=1");
   await waitFor(`${rowCount} === 10`);
   check("admin dapet kolom centang", await evaluate(`document.querySelectorAll("#daftar_link tbody .cell-select input").length`) === 10);
+  const offsetList = await evaluate(`Array.from(document.querySelectorAll("#daftar_link .cell-select:has(input)")).map((cell) => {
+    const cellBox = cell.getBoundingClientRect(), inputBox = cell.querySelector("input").getBoundingClientRect();
+    return Math.round(Math.abs((inputBox.left + inputBox.width / 2) - (cellBox.left + cellBox.width / 2)));
+  })`);
+  check("centang di tengah kolom", offsetList.every((offset) => offset <= 1), offsetList.join());
   check("tombol Delete selected awalnya mati", await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).disabled`));
   await clickSelector(`#daftar_link thead .cell-select input`);
   const buttonText = await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).textContent`);
