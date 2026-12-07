@@ -30,8 +30,8 @@ def test_create_user_other_domain_rejected(admin_client):
     assert "Email must use the @spindo.com domain" in response.get_data(as_text=True)
     assert db.session.execute(db.select(User).filter_by(email="budi@gmail.com")).scalar_one_or_none() is None
 
-def test_login_with_local_part(client, registered_user, user_password, fixed_otp_code):
-    """Positive: login cukup isi nama depan -> lanjut ke halaman OTP."""
+def test_login_with_local_part(client, registered_user, user_password):
+    """Positive: login cukup isi nama depan -> langsung masuk beranda."""
     response = client.post("/auth/login", data={"email": "user.login", "password": user_password})
     assert response.status_code == 302
-    assert "/auth/otp" in response.location
+    assert response.location.endswith("/")

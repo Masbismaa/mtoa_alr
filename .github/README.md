@@ -96,9 +96,9 @@ Select a group to expand it. Images adapt to the active GitHub theme.
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="assets/login-dark.png">
-        <img src="assets/login-light.png" alt="Sign In: Step 1 of 2: password verification before the one-time code" width="100%">
+        <img src="assets/login-light.png" alt="Sign In: corporate email and password" width="100%">
       </picture>
-      <p align="center"><b>Sign In</b><br><sub>Step 1 of 2: password verification before the one-time code</sub></p>
+      <p align="center"><b>Sign In</b><br><sub>Corporate email and password</sub></p>
     </td>
   </tr>
 </table>
@@ -292,7 +292,7 @@ Every role includes a **team activity feed**. Repeated actions are consolidated 
 <br>
 
 - Accounts created by administrators for the corporate email domain and activated by their owner through an emailed link
-- Two-step sign-in: password followed by a one-time code delivered by email
+- Sign-in with email and password; a one-time code delivered by email is used only for password recovery
 - Password recovery, password change, and profile maintenance
 - In-app notifications for group invitations and membership changes, blocked sign-in attempts, and password changes
 - Light and dark themes, font selection, and a compact layout
@@ -486,14 +486,9 @@ Sending a new link invalidates the previous one. There is no self-registration p
 sequenceDiagram
     actor U as User
     participant A as ALR
-    participant E as Email
     U->>A: Email and password
     A->>A: Verify Argon2id hash<br/>lock account after 3 failures
-    A->>E: One-time code
-    A-->>U: Code entry (identical response for unknown emails)
-    U->>A: Six-digit code
-    A->>A: Validate hash, attempt count, and expiry
-    A-->>U: Versioned session established
+    A-->>U: Versioned session established (identical error for unknown emails)
 ```
 
 </details>
@@ -572,7 +567,7 @@ flowchart LR
 |---|---|
 | Database disclosure | No credentials stored (access notes are hints only); passwords hashed with Argon2id; one-time codes stored as hashes |
 | Account enumeration | Sign-in and password recovery return identical responses for known and unknown emails; there is no self-registration page |
-| Credential brute force | Rate limiting per IP and per email; three failed password or code attempts lock the account for 15 minutes, and an administrator can unlock it earlier |
+| Credential brute force | Rate limiting per IP and per email; three failed password attempts lock the account for 15 minutes, and an administrator can unlock it earlier |
 | Session hijacking | Versioned sessions; a password change or reset revokes all other sessions |
 | Unauthorized data access | One shared visibility predicate for all queries; inaccessible data returns 404 |
 | Cross-site scripting | Input sanitization and a Content Security Policy restricted to first-party scripts |

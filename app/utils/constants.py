@@ -70,7 +70,7 @@ MASKED_VALUE = "********"
 MAX_TEXT_LENGTH = 1000
 MIN_PASSWORD_LENGTH = 8
 
-# Login & OTP: salah password/OTP sekian kali -> akun dikunci
+# Login: salah password sekian kali -> akun dikunci
 LOGIN_MAX_FAILED_COUNT = 3
 LOGIN_LOCK_MINUTES = 15
 # kode lupa password ke satu email maksimal sekian kali per sekian menit (anti spam kotak masuk orang)
@@ -83,7 +83,7 @@ RESET_CODE_DAILY_MAX_COUNT = 10
 # link aktivasi akun dari admin berlaku sekian jam
 ACTIVATION_LINK_EXPIRE_HOURS = 24
 
-# aturan OTP
+# aturan OTP (kode lupa password)
 OTP_LENGTH = 6
 OTP_EXPIRE_MINUTES = 5
 OTP_MAX_ATTEMPT_COUNT = 5
@@ -93,16 +93,13 @@ OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_DELIVERY_CONSOLE = "console"
 OTP_DELIVERY_SMTP = "smtp"
 
-# isi tabel otp_codes dibedain lewat kolom purpose: OTP login, kode lupa password, token link aktivasi akun
-OTP_PURPOSE_LOGIN = "login"
+# isi tabel otp_codes dibedain lewat kolom purpose: kode lupa password, token link aktivasi akun
 OTP_PURPOSE_RESET = "reset"
 OTP_PURPOSE_ACTIVATION = "activation"
 
 # batas panjang password (argon2 lemot kalau inputnya kepanjangan)
 MAX_PASSWORD_LENGTH = 128
 
-# nama key di session buat nyimpen user yg lagi nunggu isi OTP
-SESSION_PENDING_USER_KEY = "pending_user_id"
 # lupa password yg lagi nunggu kode: {"email", "sent_at", "attempt_count"}
 SESSION_PASSWORD_RESET_KEY = "password_reset"
 

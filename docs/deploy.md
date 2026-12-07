@@ -228,7 +228,7 @@ Isi `.env` server disimpan di GitLab, jadi ganti isinya di GitLab lalu deploy ul
 
    | Key | Isi |
    |---|---|
-   | `ENV_FILE` | isi `.env` server yang sekarang, `ENCRYPTION_KEY` wajib sama |
+   | `ENV_FILE` | isi `.env` server yang sekarang |
    | `SSH_PRIVATE_KEY` | isi `cat ~/alr_deploy`, akhiri baris kosong. Habis itu `rm ~/alr_deploy` |
    | `SSH_KNOWN_HOSTS` | hasil `ssh-keyscan 192.168.0.57`, cocokkan fingerprint-nya dengan server |
 

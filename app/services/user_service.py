@@ -200,7 +200,7 @@ def toggle_user_active(actor, target):
     return save_user_change(actor, target, old_data_dict)
 
 def unlock_user(actor, target):
-    """Buka kunci akun yg kekunci gara-gara kebanyakan salah password/OTP."""
+    """Buka kunci akun yg kekunci gara-gara kebanyakan salah password."""
     ensure_not_admin(target)
     if get_user_status(target) != USER_STATUS_LOCKED:
         raise ValidationError([build_error("user", "This account is not locked")])

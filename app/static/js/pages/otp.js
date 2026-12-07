@@ -1,4 +1,4 @@
-// halaman OTP: input cuma boleh angka + tombol kirim ulang ada hitung mundurnya
+// halaman kode reset password: input cuma boleh angka + tombol kirim ulang ada hitung mundurnya
 (function () {
   "use strict";
 

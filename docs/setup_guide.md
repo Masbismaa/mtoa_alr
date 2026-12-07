@@ -27,7 +27,7 @@ Isi **tiga** nilai wajib berikut. Aplikasi menolak jalan kalau salah satunya kos
 
 Access note disimpan sebagai teks biasa (isinya petunjuk akses, bukan password), jadi ga ada kunci enkripsi.
 Database lama yang masih terenkripsi: isi `ENCRYPTION_KEY` lama selama `flask --app run db upgrade`, abis itu hapus.
-Isian lain boleh dibiarkan sesuai `.env.example` untuk development (OTP dicetak ke terminal, rate limit di memori).
+Isian lain boleh dibiarkan sesuai `.env.example` untuk development (email & kode reset dicetak ke terminal, rate limit di memori).
 
 **Backup & Restore** (menu admin, atau `flask --app run backup` / `flask --app run restore FILE`) butuh `pg_dump` dan `pg_restore`
 dengan versi minimal sama dengan server PostgreSQL. Kalau belum masuk PATH, isi `PG_BIN_DIR` (misal `C:\Program Files\PostgreSQL\17\bin`).
@@ -70,7 +70,7 @@ Buka http://127.0.0.1:5000. Cek kesehatan:
 - http://127.0.0.1:5000/health: proses web hidup
 - http://127.0.0.1:5000/health/ready: database, penyimpanan rate limit, dan folder lampiran siap
 
-Kode OTP login muncul di terminal 1 (mode `OTP_DELIVERY_MODE=console`).
+Email (link aktivasi & kode reset password) muncul di terminal 1 (mode `OTP_DELIVERY_MODE=console`).
 
 ## 5. Test
 

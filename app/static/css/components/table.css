@@ -413,6 +413,14 @@
   text-align: center;
 }
 
+/* padding kiri 1.25rem bawaan Tabler di sel pertama bikin centang kedorong ke kanan */
+@media (min-width: 768px) {
+  .card-table tr td.cell-select,
+  .card-table tr th.cell-select {
+    padding-inline: 0;
+  }
+}
+
 /* TOOLBAR ALV: baris ikon di antara judul list & tabel, kayak toolbar ALV di SAP GUI */
 .alv-toolbar {
   display: flex;

@@ -59,9 +59,9 @@ def test_private_deleted_public_kept(app, admin_user, registered_user, category_
     assert not stored_path.exists()
     assert db.session.get(AccessEntry, public_entry.id).owner.full_name == DELETED_USER_NAME
 
-def test_account_anonymized_and_cannot_login(app, admin_user, registered_user, fixed_otp_code):
+def test_account_anonymized_and_cannot_login(app, admin_user, registered_user):
     """Positive + security: data diri dianonimkan, password ga kepake, OTP dibuang, login ditolak."""
-    auth_service.start_otp_challenge(registered_user)
+    auth_service.issue_password_reset_code(registered_user)
     user_id = registered_user.id
     delete_user_account(admin_user, registered_user, " USER.LOGIN@spindo.com ")
 
@@ -228,7 +228,6 @@ def test_delete_rate_limited(monkeypatch):
         target = register("target.limit@spindo.com", "Target Limit")
         limited_client = limited_app.test_client()
         limited_client.post("/auth/login", data={"email": admin.email, "password": PASSWORD})
-        limited_client.post("/auth/otp", data={"otp_code": "123456"})
         status_code_list = [
             limited_client.post(f"/users/{target.id}/delete", data={"confirm_email": "salah@spindo.com"}).status_code
             for _ in range(6)

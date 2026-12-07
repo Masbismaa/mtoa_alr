@@ -61,20 +61,19 @@ def registered_user(app):
 
 @pytest.fixture()
 def fixed_otp_code(monkeypatch):
-    """OTP selalu 123456 biar gampang dites."""
+    """Kode reset password selalu 123456 biar gampang dites."""
     monkeypatch.setattr(auth_service, "generate_otp_code", lambda: FIXED_OTP_CODE)
     return FIXED_OTP_CODE
 
-def login_client(client, email, otp_code):
-    """Helper: login 2 langkah (password + OTP)."""
+def login_client(client, email):
+    """Helper: login pake email + password."""
     client.post("/auth/login", data={"email": email, "password": USER_PASSWORD})
-    client.post("/auth/otp", data={"otp_code": otp_code})
     return client
 
 @pytest.fixture()
-def logged_in_client(client, registered_user, fixed_otp_code):
+def logged_in_client(client, registered_user):
     """Client yg udah login sebagai registered_user."""
-    return login_client(client, registered_user.email, fixed_otp_code)
+    return login_client(client, registered_user.email)
 
 @pytest.fixture()
 def category_dict(app):
@@ -171,6 +170,6 @@ def read_entry_table():
     return read
 
 @pytest.fixture()
-def admin_client(client, admin_user, fixed_otp_code):
+def admin_client(client, admin_user):
     """Client yg udah login sebagai admin_user."""
-    return login_client(client, admin_user.email, fixed_otp_code)
+    return login_client(client, admin_user.email)

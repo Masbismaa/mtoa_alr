@@ -128,10 +128,8 @@ deploy_qas:
     - chmod 400 "$SSH_PRIVATE_KEY"
   script:
     - ssh -i "$SSH_PRIVATE_KEY" "$DEPLOY_HOST" "umask 077 && cat > ~/alr/.env.new" < "$ENV_FILE"
-    # grep: ENCRYPTION_KEY baru harus sama dgn yg lama, kalau beda data terenkripsi ga bisa dibaca lagi
     - >-
       ssh -i "$SSH_PRIVATE_KEY" "$DEPLOY_HOST" "cd ~/alr
-      && (grep ^ENCRYPTION_KEY= .env.new | grep -qxFf - .env || (echo ENCRYPTION_KEY beda dengan .env server; exit 1))
       && .venv/bin/flask --app run backup --only database
       && git fetch origin
       && git checkout --detach $CI_COMMIT_SHA
