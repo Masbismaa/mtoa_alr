@@ -26,7 +26,7 @@ def get_screen_title(html_text):
 def test_access_link_screen_titles(logged_in_client, registered_user, category_dict):
     """Positive: layar Data Link judulnya Access Link + Display/Create/Change sesuai aksinya."""
     entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
-    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display Access Link"
+    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display All Links"
     assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Display Access Link: Portal HR"
     assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Link"
     assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Change Access Link: Portal HR"
@@ -46,7 +46,39 @@ def test_page_header_remarked(logged_in_client):
     """Positive: kepala halaman lama udah ga tampil."""
     html_text = get_html(logged_in_client, "/entries/")
     assert 'class="page-header' not in html_text and 'class="page-pretitle"' not in html_text
-    assert '<div class="app-toolbar-title d-lg-none">Display Access Link</div>' in html_text
+    assert '<div class="app-toolbar-title d-lg-none">Display All Links</div>' in html_text
+
+
+def get_nav_path(html_text):
+    """Helper: jalur menu di title bar atas (kosong kalau ga ada)."""
+    match = re.search(r'<ol class="app-titlebar-path">(.*?)</ol>', html_text)
+    return re.findall(r"<li>([^<]*)</li>", match.group(1)) if match else []
+
+def test_screen_identity_follows_menu(logged_in_client, registered_user, category_dict):
+    """Positive: tiap layar nunjukin jalur menu + judulnya, submenu Links ga ketuker satu sama lain."""
+    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    for url, nav_path, screen_title in [
+        ("/entries/", ["Data", "Links", "All Links"], "Display All Links"),
+        ("/entries/?favorite=1", ["Data", "Links", "Favorites"], "Display Favorites"),
+        ("/entries/?visibility=public", ["Data", "Links", "Public Links"], "Display Public Links"),
+        (f"/entries/{entry.id}", ["Data", "Links"], "Display Access Link: Portal HR"),
+        ("/groups/", ["Data", "Groups"], "Display Group"),
+        ("/categories/", ["Manage", "Categories"], "Display Categories"),
+        ("/dashboard/", ["Overview", "Dashboard"], "Dashboard"),
+    ]:
+        html_text = get_html(logged_in_client, url)
+        assert get_nav_path(html_text) == nav_path, url
+        assert get_screen_title(html_text) == screen_title, url
+        assert f'app-menubar-item is-current" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">{nav_path[0]}<' in html_text, url
+    favorite_html = get_html(logged_in_client, "/entries/?favorite=1")
+    assert "<title>Favorites - ALR</title>" in favorite_html
+    assert '<div class="app-toolbar-path d-lg-none">Data › Links › Favorites</div>' in favorite_html
+
+def test_home_and_settings_have_no_guessed_path(logged_in_client):
+    """Negative: Home & Settings ga ada di menu bar, jadi jalurnya ga ditebak (judul layar tetep ada)."""
+    for url in ("/", "/settings/"):
+        html_text = get_html(logged_in_client, url)
+        assert get_nav_path(html_text) == [] and "is-current" not in html_text
 
 # DAFTAR LINK: TABEL ABIS JALANKAN
 def test_entry_list_hides_table_before_run(logged_in_client, registered_user, category_dict):
@@ -145,7 +177,7 @@ def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
     html_text = get_html(logged_in_client, "/entries/new")
     assert 'aria-label="Menu bar"' in html_text
     for title in ("Overview", "Data", "Manage"):
-        assert f'aria-expanded="false">{title}</button>' in html_text
+        assert f'aria-expanded="false">{title}' in html_text
     # isi Administration dikunci semua buat user biasa -> ga nongol di menu bar, Account udah dihapus
     assert 'aria-expanded="false">Administration</button>' not in html_text
     assert 'aria-expanded="false">Account</button>' not in html_text

@@ -14,6 +14,7 @@
 <div class="app-toolbar d-print-none" role="toolbar" aria-label="Screen toolbar">
   <div class="container-xl app-toolbar-inner">
     {# HP: title bar atas ga ada, jadi judul layar tampil di sini #}
+    {% if nav_path %}<div class="app-toolbar-path d-lg-none">{{ nav_path | join(" › ") }}</div>{% endif %}
     <div class="app-toolbar-title d-lg-none">{{ shell_title }}</div>
     {# tombol standar: layar besar udah ada di toolbar sistem atas (topbar.html), jadi di sini cuma tampil di HP #}
     <span class="app-toolbar-std">

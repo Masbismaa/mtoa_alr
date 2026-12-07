@@ -8,8 +8,6 @@
 
 {% block screen_title %}Display Category: {{ category.name }}{% endblock %}
 
-{% block page_pretitle %}Categories{% endblock %}
-
 {# Kembali: ke kategori induk, kalau udah paling atas ke daftar kategori di Dashboard #}
 {% block toolbar_back %}{% if path_list | length > 1 %}{{ url_for('categories.browse', category_id=path_list[-2].id) }}{% else %}{{ url_for('main.dashboard', _anchor='kategori') }}{% endif %}{% endblock %}
 

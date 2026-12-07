@@ -73,3 +73,18 @@ def build_sidebar_section_list(user, active_endpoint):
             "is_open": any(item.get("is_active") or item.get("is_open") for item in item_list),
         })
     return section_list
+
+def build_nav_path(section_list, endpoint):
+    """Jalur menu halaman ini (Bagian > Menu > Submenu) buat penanda posisi; halaman di luar menu ikut menu blueprint-nya."""
+    blueprint = (endpoint or "").split(".")[0]
+    fallback_path = []
+    for section in section_list:
+        for item in section["item_list"]:
+            for child in item.get("child_list") or [item]:
+                path = [section["title"], item["label"]] if child is item else [section["title"], item["label"], child["label"]]
+                if child.get("is_active"):
+                    return path
+                # halaman detail/edit: cukup bagian + menu induknya. Blueprint main (Home & Dashboard) ga bisa ditebak
+                if not fallback_path and blueprint != "main" and not item.get("is_locked") and child["endpoint"].split(".")[0] == blueprint:
+                    fallback_path = path[:2]
+    return fallback_path

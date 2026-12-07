@@ -9,7 +9,6 @@
 
 {% set is_owner = group.user_id == current_user.id %}
 
-{% block page_pretitle %}Workspace › Group{% endblock %}
 
 {% block toolbar_back %}{{ url_for('groups.index') }}{% endblock %}
 

@@ -6,8 +6,6 @@
 
 {% block screen_title %}Display Group{% endblock %}
 
-{% block page_pretitle %}Workspace{% endblock %}
-
 {% block page_actions %}
   {{ selection_toolbar(url_for("groups.index")) }}
   <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Create Group</a>

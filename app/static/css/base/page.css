@@ -22,14 +22,6 @@ body {
   border-bottom: 1px solid var(--tblr-border-color);
 }
 
-.page-wrapper > .page-header .page-pretitle {
-  font-size: 0.8125rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--app-label-color);
-}
-
 .page-wrapper > .page-header .page-title {
   font-size: 1.125rem;
   font-weight: 600;

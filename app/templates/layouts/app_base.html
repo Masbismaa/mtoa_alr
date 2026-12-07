@@ -19,7 +19,7 @@
   {# keterangan halaman (badge, deskripsi, catatan) tetep tampil di atas konten walau kepala halaman di-remark #}
   {% set page_info_html = self.page_subtitle() | trim %}
   {% if false %}{% block toolbar_back %}{% endblock %}{% block toolbar_cancel %}{% endblock %}{% block toolbar_save %}{% endblock %}{% block page_help %}{% endblock %}{% block page_actions %}{% endblock %}{% block screen_title %}{% endblock %}
-    {% block page_pretitle %}ALR{% endblock %}{% block page_heading %}{{ page_title or "ALR" }}{% endblock %}{% block page_subtitle %}{% endblock %}
+    {% block page_heading %}{{ page_title or "ALR" }}{% endblock %}{% block page_subtitle %}{% endblock %}
   {% endif %}
   <a href="#main_content" class="visually-hidden-focusable skip-link">Skip to content</a>
 
@@ -29,14 +29,18 @@
 
     <div class="page-wrapper">
       {# judul layar: panel di atas toolbar aplikasi, garis merah Spindo di kiri (HP: judulnya di toolbar) #}
-      <div class="app-titlebar d-none d-lg-block d-print-none"><h1 class="app-titlebar-text">{{ shell_title }}</h1></div>
+      <div class="app-titlebar d-none d-lg-block d-print-none">
+        {% if nav_path %}
+          <nav aria-label="Breadcrumb"><ol class="app-titlebar-path">{% for label in nav_path %}<li>{{ label }}</li>{% endfor %}</ol></nav>
+        {% endif %}
+        <h1 class="app-titlebar-text">{{ shell_title }}</h1>
+      </div>
       {% include "components/app_toolbar.html" %}
-      {# kepala halaman (judul kecil + judul + keterangan) di-remark dulu, judul layar udah ada di title bar atas.
-         buat nyalain lagi: buka komentar ini & pindahin block page_pretitle/page_heading/page_subtitle dari {% if false %} di atas ke sini.
+      {# kepala halaman (judul + keterangan) di-remark dulu, judul layar udah ada di title bar atas & jalur menu gantiin judul kecilnya.
+         buat nyalain lagi: buka komentar ini & pindahin block page_heading/page_subtitle dari {% if false %} di atas ke sini.
          isi page_subtitle (keterangan halaman) sementara tampil di atas konten (page-info)
       <div class="page-header d-print-none">
         <div class="container-xl">
-          <div class="page-pretitle">block page_pretitle</div>
           <h2 class="page-title">block page_heading</h2>
           block page_subtitle
         </div>

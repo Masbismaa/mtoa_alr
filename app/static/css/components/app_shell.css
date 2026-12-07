@@ -19,6 +19,17 @@
   padding-bottom: 0.3rem;
 }
 
+/* jalur menu di atas judul layar versi HP */
+.app-toolbar-path {
+  flex-basis: 100%;
+  padding: 0 0.25rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--tblr-secondary);
+}
+
 /* judul layar di toolbar, cuma di HP (layar besar judulnya di title bar atas) */
 .app-toolbar-title {
   flex-basis: 100%;

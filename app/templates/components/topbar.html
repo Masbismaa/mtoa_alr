@@ -31,7 +31,9 @@
     {# isinya sama persis dgn sidebar (sidebar_section_list), menu yg dikunci ga ikut. Bagian yg isinya dikunci semua ga ditampilin #}
     {% for section in sidebar_section_list if section.item_list | rejectattr("is_locked") | list %}
       <div class="dropdown">
-        <button type="button" class="app-menubar-item" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">{{ section.title }}</button>
+        {# bagian menu tempat halaman ini berada ditandain, biar user tau lagi di mana #}
+        {% set is_current_section = nav_path and nav_path[0] == section.title %}
+        <button type="button" class="app-menubar-item{% if is_current_section %} is-current{% endif %}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">{{ section.title }}{% if is_current_section %}<span class="visually-hidden"> (current section)</span>{% endif %}</button>
         <div class="dropdown-menu">
           {% for nav_item in section.item_list if not nav_item.is_locked %}
             {% if nav_item.child_list %}
