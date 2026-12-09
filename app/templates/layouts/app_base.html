@@ -6,7 +6,7 @@
      diisi lewat block screen_title tiap halaman, kalau kosong pake judul halaman biasa #}
   {% set shell_title = (self.screen_title() | striptags | trim) or (self.page_heading() | striptags | trim) %}
   {# toolbar aplikasi: tiap halaman boleh ngisi block toolbar_back / toolbar_cancel (URL) & toolbar_save (id form).
-     yg kosong tombolnya dinonaktifin. Kembali defaultnya ke tujuan Batal, kalau ga ada ke Home #}
+     yg kosong tombolnya dinonaktifin. Kembali diarahin app_shell.js ke layar sebelumnya; alamat di sini cadangannya (Batal, kalau ga ada Home) #}
   {% set is_home = request.endpoint == "main.home" %}
   {% set toolbar_save_form = self.toolbar_save() | trim %}
   {% set toolbar_cancel_url = self.toolbar_cancel() | trim %}

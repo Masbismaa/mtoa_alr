@@ -117,10 +117,44 @@ RestartSec=3
 WantedBy=multi-user.target
 ```
 
+Backup otomatis (database + lampiran) setiap hari jam 08:00, 12:00, dan 16:30 WIB.
+`sudo nano /etc/systemd/system/alr-backup.service`:
+
+```ini
+[Unit]
+Description=ALR backup database dan lampiran
+After=network.target postgresql.service
+
+[Service]
+Type=oneshot
+User=bisma
+WorkingDirectory=/home/bisma/alr
+EnvironmentFile=/home/bisma/alr/.env
+ExecStart=/home/bisma/alr/.venv/bin/flask --app run backup
+```
+
+`sudo nano /etc/systemd/system/alr-backup.timer`:
+
+```ini
+[Unit]
+Description=Jadwal backup ALR 08:00, 12:00, 16:30 WIB
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 Asia/Jakarta
+OnCalendar=*-*-* 12:00:00 Asia/Jakarta
+OnCalendar=*-*-* 16:30:00 Asia/Jakarta
+# jadwal yg kelewat (server mati) dijalanin begitu server nyala lagi
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now alr alr-monitor
-systemctl is-active alr alr-monitor
+sudo systemctl enable --now alr alr-monitor alr-backup.timer
+systemctl is-active alr alr-monitor alr-backup.timer
+systemctl list-timers alr-backup.timer   # kolom NEXT = jadwal backup berikutnya
 curl -s http://127.0.0.1:8010/health/ready   # semua harus "ok"
 ```
 
@@ -226,5 +260,6 @@ sudo systemctl restart alr alr-monitor
 ```bash
 sudo journalctl -u alr -n 100          # log aplikasi
 sudo journalctl -u alr-monitor -n 100  # log worker
+sudo journalctl -u alr-backup -n 50    # log backup terjadwal
 sudo tail -50 /var/log/nginx/alr-error.log
 ```

@@ -90,4 +90,13 @@ await runScenario("monitor", async () => {
   check("status bar ada jam HH:MM", /^\d{2}:\d{2}$/.test(clockText), clockText);
   check("status bar ada user", (await evaluate(`document.querySelector(".app-statusbar").textContent`)).includes("e2e.admin"));
   await screenshot("sap_3_statusbar.png");
+
+  // 8. Back balik ke layar yg tadi dibuka, bukan ke Home (keluhan user: Dashboard > kartu Users > Back)
+  await navigate(BASE + "/dashboard/");
+  await waitLoad(() => evaluate(`[...document.querySelectorAll("a.dashboard-stat")].find((el) => el.textContent.includes("Users")).click()`));
+  check("kartu Users di Dashboard -> layar Users", (await path()) === "/users/", await path());
+  await waitLoad(() => clickSelector('.app-systembar a[aria-label="Back"]'));
+  check("Back dari Users -> balik ke Dashboard", (await path()) === "/dashboard/", await path());
+  await waitLoad(() => clickSelector('.app-systembar a[aria-label="Back"]'));
+  check("Back dari Dashboard -> Home", (await path()) === "/", await path());
 });

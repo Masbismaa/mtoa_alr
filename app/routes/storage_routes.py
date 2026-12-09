@@ -16,7 +16,7 @@ storage_bp = Blueprint("storage", __name__, url_prefix="/manage")
 def index():
     return render_template(
         "pages/storage/index.html",
-        page_title="Manage",
+        page_title="Change Path Backup",
         folder_dict={name: str(get_storage_folder(name)) for name in STORAGE_NAME_LIST},
     )
 

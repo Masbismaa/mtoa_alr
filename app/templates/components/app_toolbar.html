@@ -5,7 +5,7 @@
    variabel dari layouts/app_base.html: toolbar_back_url, toolbar_exit_url, toolbar_cancel_url, toolbar_save_form, page_action_html #}
 {% macro toolbar_link(url, icon_name, label, title) %}
   {% if url %}
-    <a href="{{ url }}" class="btn btn-sm app-toolbar-btn" title="{{ title }}">{{ icon(icon_name) }}<span>{{ label }}</span></a>
+    <a href="{{ url }}" class="btn btn-sm app-toolbar-btn" title="{{ title }}"{% if label == "Back" %} data-screen-back{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
   {% else %}
     <span class="btn btn-sm app-toolbar-btn disabled" aria-disabled="true" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}<span>{{ label }}</span></span>
   {% endif %}

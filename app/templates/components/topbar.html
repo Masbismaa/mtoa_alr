@@ -16,7 +16,7 @@
 {# tombol ikon toolbar sistem #}
 {% macro system_link(url, icon_name, label, title, tone) %}
   {% if url %}
-    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}">{{ icon(icon_name) }}</a>
+    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}"{% if label == "Back" %} data-screen-back{% endif %}>{{ icon(icon_name) }}</a>
   {% else %}
     <span class="btn btn-icon app-system-btn app-tone-{{ tone }} disabled" aria-disabled="true" aria-label="{{ label }}" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}</span>
   {% endif %}
