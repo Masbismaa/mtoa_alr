@@ -13,24 +13,27 @@ SIDEBAR_SECTION_LIST = [
     ]},
     # link selalu ada di folder; Add Link lewat tombol "Add Link here" di tiap folder
     {"title": "Folders", "item_list": [
-        {"label": "Public Folder", "endpoint": "categories.public", "icon": "globe"},
-        {"label": "Private Folder", "endpoint": "categories.index", "icon": "lock"},
+        {"label": "Public", "endpoint": "categories.public", "icon": "globe"},
+        {"label": "My Folders", "endpoint": "categories.index", "icon": "lock"},
     ]},
     {"title": "Data", "item_list": [
-        {"label": "Search Links", "endpoint": "entries.index", "icon": "search"},
+        {"label": "Search Data", "endpoint": "entries.index", "icon": "search"},
         {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}, "icon": "star"},
-        {"label": "Import Links", "endpoint": "entries.import_page", "icon": "upload"},
-        {"label": "Groups", "endpoint": "groups.index", "icon": "group"},
+        {"label": "Import Data", "endpoint": "entries.import_page", "icon": "upload"},
     ]},
+    # shortcut: Manage Folders & Data Monitoring belum punya halaman sendiri, numpang halaman yg mirip; ganti endpoint-nya pas halamannya ada
     {"title": "Manage", "item_list": [
-        {"label": "Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
-        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
+        {"label": "Manage Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
+        {"label": "Manage Groups", "endpoint": "groups.index", "icon": "group"},
+        {"label": "Manage Folders", "endpoint": "categories.index", "icon": "folder"},
     ]},
     # Settings & Logout ada di menu profil kanan atas
     {"title": "Administration", "item_list": [
+        {"label": "Data Monitoring", "endpoint": "main.dashboard", "icon": "dashboard", "is_admin_only": True},
         {"label": "Link Monitoring", "endpoint": "link_monitor.index", "icon": "refresh", "is_admin_only": True},
         {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit", "is_admin_only": True},
-        {"label": "Manage", "endpoint": "storage.index", "icon": "settings", "is_admin_only": True},
+        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
+        {"label": "Change Path Backup", "endpoint": "storage.index", "icon": "settings", "is_admin_only": True},
     ]},
 ]
 

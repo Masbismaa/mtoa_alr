@@ -40,10 +40,10 @@ def test_user_entry_sees_admin_menu_locked(app, admin_user, registered_user):
             item for section in build_sidebar_section_list(registered_user, "main.home")
             for item in section["item_list"] if item.get("is_locked")
         ]
-    for label in ("Audit Logs", "Users"):
+    for label in ("Audit Logs", "Manage Users"):
         assert label not in user_label_list
         assert label in admin_label_list
-    assert {"Public Folder", "Private Folder", "Search Links", "Import Links", "Groups"} <= set(user_label_list)
+    assert {"Public", "My Folders", "Search Data", "Import Data", "Manage Groups"} <= set(user_label_list)
     assert "Folders" not in user_label_list
     assert {item["lock_reason"] for item in locked_item_list} == {"Admins only"}
 

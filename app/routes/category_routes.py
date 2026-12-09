@@ -75,7 +75,7 @@ def index():
     """Private Folder: pohon folder pribadi user (folder Public punya menu sendiri)."""
     return render_template(
         "pages/categories/index.html",
-        page_title="Private Folder",
+        page_title="My Folders",
         category_summary_list=[node for node in list_category_summary(get_current_user()) if not node["is_default"]],
         max_category_depth=MAX_CATEGORY_DEPTH,
     )

@@ -26,7 +26,7 @@ def get_screen_title(html_text):
 def test_access_link_screen_titles(logged_in_client, registered_user, category_dict):
     """Positive: layar Data Link judulnya Access Link + Display/Create/Change sesuai aksinya."""
     entry = create_entry(registered_user, "Web", "Portal HR")
-    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display Search Links"
+    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display Search Data"
     assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Display Access Link: Portal HR"
     assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Link"
     assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Change Access Link: Portal HR"
@@ -46,7 +46,7 @@ def test_page_header_remarked(logged_in_client):
     """Positive: kepala halaman lama udah ga tampil."""
     html_text = get_html(logged_in_client, "/entries/")
     assert 'class="page-header' not in html_text and 'class="page-pretitle"' not in html_text
-    assert '<div class="app-toolbar-title d-lg-none">Display Search Links</div>' in html_text
+    assert '<div class="app-toolbar-title d-lg-none">Display Search Data</div>' in html_text
 
 
 def get_nav_path(html_text):
@@ -58,13 +58,13 @@ def test_screen_identity_follows_menu(logged_in_client, registered_user, categor
     """Positive: tiap layar nunjukin jalur menu + judulnya, submenu Folders ga ketuker satu sama lain."""
     entry = create_entry(registered_user, "Web", "Portal HR")
     for url, nav_path, screen_title in [
-        ("/entries/", ["Data", "Search Links"], "Display Search Links"),
+        ("/entries/", ["Data", "Search Data"], "Display Search Data"),
         ("/entries/?favorite=1", ["Data", "Favorites"], "Display Favorites"),
-        ("/categories/public", ["Folders", "Public Folder"], "Display Folder: Public"),
-        (f"/entries/{entry.id}", ["Data", "Search Links"], "Display Access Link: Portal HR"),
-        ("/entries/import", ["Data", "Import Links"], "Import Access Links"),
-        ("/groups/", ["Data", "Groups"], "Display Group"),
-        ("/categories/", ["Folders", "Private Folder"], "Display Folder: Private"),
+        ("/categories/public", ["Folders", "Public"], "Display Folder: Public"),
+        (f"/entries/{entry.id}", ["Data", "Search Data"], "Display Access Link: Portal HR"),
+        ("/entries/import", ["Data", "Import Data"], "Import Access Links"),
+        ("/groups/", ["Manage", "Manage Groups"], "Display Group"),
+        ("/categories/", ["Folders", "My Folders"], "Display Folder: Private"),
         ("/dashboard/", ["Overview", "Dashboard"], "Dashboard"),
     ]:
         html_text = get_html(logged_in_client, url)
@@ -163,16 +163,16 @@ def test_menu_lists_only_allowed_menu_without_code(logged_in_client):
     """Positive + security: user biasa dapet menu biasa, menu khusus admin ga ikut; kolom kode menu udah ga ada."""
     html_text = get_html(logged_in_client, "/")
     label_list = get_menu_label_list(html_text)
-    assert {"Dashboard", "Public Folder", "Private Folder", "Search Links", "Favorites", "Import Links", "Groups"} <= set(label_list)
+    assert {"Dashboard", "Public", "My Folders", "Search Data", "Favorites", "Import Data", "Manage Groups", "Manage Folders"} <= set(label_list)
     # menu Links lama (All Links / Add Link) udah diganti Folders
     assert not {"All Links", "Add Link"} & set(label_list)
-    assert not {"Users", "Link Monitoring", "Backup & Restore", "Audit Logs"} & set(label_list)
+    assert not {"Manage Users", "Data Monitoring", "Link Monitoring", "Backup & Restore", "Audit Logs", "Change Path Backup"} & set(label_list)
     assert "data-command-input" not in html_text and "Menu code" not in html_text
 
 def test_menu_admin_gets_admin_menu(admin_client):
     """Positive: admin dapet menu kelola juga."""
     html_text = get_html(admin_client, "/")
-    assert {"Users", "Link Monitoring", "Backup & Restore", "Private Folder", "Audit Logs"} <= set(get_menu_label_list(html_text))
+    assert {"Manage Users", "Data Monitoring", "Link Monitoring", "Backup & Restore", "Change Path Backup", "My Folders", "Audit Logs"} <= set(get_menu_label_list(html_text))
     assert 'aria-expanded="false">Administration</button>' in html_text
 
 def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
@@ -181,8 +181,8 @@ def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
     assert 'aria-label="Menu bar"' in html_text
     for title in ("Overview", "Data"):
         assert f'aria-expanded="false">{title}' in html_text
-    # isi Manage & Administration dikunci semua buat user biasa -> ga nongol di menu bar, Account udah dihapus
-    assert 'aria-expanded="false">Manage</button>' not in html_text
+    # Manage masih ada Manage Groups/Folders buat user biasa; isi Administration dikunci semua -> ga nongol, Account udah dihapus
+    assert 'aria-expanded="false">Manage</button>' in html_text
     assert 'aria-expanded="false">Administration</button>' not in html_text
     assert 'aria-expanded="false">Account</button>' not in html_text
     assert 'aria-expanded="false">Tools</button>' not in html_text
@@ -208,16 +208,16 @@ def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_i
     assert "Portal Orang" not in tree_html
     # lebar pohon paten: ga ada garis geser
     assert "data-easy-access-splitter" not in html_text
-    assert "<span>Search Links</span>" in tree_html and "ea-code" not in tree_html
-    for label in ("Users", "Link Monitoring", "Backup &amp; Restore", "Audit Logs", "Manage"):
+    assert "<span>Search Data</span>" in tree_html and "ea-code" not in tree_html
+    for label in ("Manage Users", "Data Monitoring", "Link Monitoring", "Audit Logs", "Backup &amp; Restore", "Change Path Backup"):
         assert f'data-locked-message="You are not authorized to open the {label} menu. Admins only."' in tree_html
-    assert tree_html.count("ea-leaf-locked") == 5
+    assert tree_html.count("ea-leaf-locked") == 6
     assert not any(f'href="{url}"' in tree_html for url in ("/users/", "/link-monitoring/", "/backups/", "/audit-logs/", "/manage/"))
 
 def test_easy_access_admin_tree_has_admin_transactions(admin_client):
     """Positive: admin dapet folder Manage lengkap di pohon."""
     tree_html = get_html(admin_client, "/").split('aria-label="ALR menu tree"')[1].split("</nav>")[0]
-    assert "<span>Users</span>" in tree_html and "<span>Audit Logs</span>" in tree_html
+    assert "<span>Manage Users</span>" in tree_html and "<span>Audit Logs</span>" in tree_html
     assert "data-locked-message" not in tree_html
 
 def test_dashboard_is_transaction_db(logged_in_client):
@@ -232,4 +232,6 @@ def test_easy_access_has_no_duplicate_folders_node(logged_in_client, category_di
     """Negative: Folders cuma ada sekali di pohon Easy Access (di dalem ALR Menu), ga dobel."""
     tree_html = get_html(logged_in_client, "/").split('aria-label="ALR menu tree"')[1].split("</nav>")[0]
     assert tree_html.count("<span>Folders</span>") == 1
-    assert "<span>Public Folder</span>" in tree_html and "<span>Private Folder</span>" in tree_html
+    assert "<span>Public</span>" in tree_html and "<span>My Folders</span>" in tree_html
+    # Dashboard langsung di bawah ALR Menu, ga dibungkus folder Overview
+    assert "<span>Overview</span>" not in tree_html and 'href="/dashboard/"' in tree_html

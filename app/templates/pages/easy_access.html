@@ -25,6 +25,26 @@
   </li>
 {% endmacro %}
 
+{% macro nav_node(nav_item) %}
+  {% if nav_item.is_locked %}
+    {{ locked_leaf(nav_item) }}
+  {% elif nav_item.child_list %}
+    <li role="none">
+      <details class="ea-folder">
+        <summary role="treeitem" aria-expanded="false">
+          {{ icon("chevron_right", "ea-chevron") }}{{ icon("folder", "ea-icon ea-icon-folder") }}{{ icon("folder_open", "ea-icon ea-icon-folder-open") }}
+          <span>{{ nav_item.label }}</span>
+        </summary>
+        <ul role="group">
+          {% for child_item in nav_item.child_list if child_item.is_available %}{{ transaction_leaf(child_item) }}{% endfor %}
+        </ul>
+      </details>
+    </li>
+  {% elif nav_item.is_available %}
+    {{ transaction_leaf(nav_item) }}
+  {% endif %}
+{% endmacro %}
+
 {% block title %}ALR Home{% endblock %}
 {% block screen_title %}Access Link Register{% endblock %}
 
@@ -65,6 +85,8 @@
             </summary>
             <ul role="group">
               {% for section in sidebar_section_list %}
+                {# bagian yg isinya cuma 1 menu (Overview > Dashboard) langsung jadi menu, ga dibungkus folder #}
+                {% if section.item_list | length == 1 %}{{ nav_node(section.item_list[0]) }}{% else %}
                 <li role="none">
                   <details class="ea-folder">
                     <summary role="treeitem" aria-expanded="false">
@@ -72,28 +94,11 @@
                       <span>{{ section.title }}</span>
                     </summary>
                     <ul role="group">
-                      {% for nav_item in section.item_list %}
-                        {% if nav_item.is_locked %}
-                          {{ locked_leaf(nav_item) }}
-                        {% elif nav_item.child_list %}
-                          <li role="none">
-                            <details class="ea-folder">
-                              <summary role="treeitem" aria-expanded="false">
-                                {{ icon("chevron_right", "ea-chevron") }}{{ icon("folder", "ea-icon ea-icon-folder") }}{{ icon("folder_open", "ea-icon ea-icon-folder-open") }}
-                                <span>{{ nav_item.label }}</span>
-                              </summary>
-                              <ul role="group">
-                                {% for child_item in nav_item.child_list if child_item.is_available %}{{ transaction_leaf(child_item) }}{% endfor %}
-                              </ul>
-                            </details>
-                          </li>
-                        {% elif nav_item.is_available %}
-                          {{ transaction_leaf(nav_item) }}
-                        {% endif %}
-                      {% endfor %}
+                      {% for nav_item in section.item_list %}{{ nav_node(nav_item) }}{% endfor %}
                     </ul>
                   </details>
                 </li>
+                {% endif %}
               {% endfor %}
             </ul>
           </details>

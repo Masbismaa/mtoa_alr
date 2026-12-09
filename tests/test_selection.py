@@ -149,7 +149,7 @@ def test_locked_menu_visible_but_not_clickable(logged_in_client):
     assert "Audit Logs" in html_text and "Users" in html_text
     assert 'href="/audit-logs/"' not in html_text and 'href="/users/"' not in html_text
     assert "nav-link-locked" in html_text
-    assert 'data-locked-message="You are not authorized to open the Users menu. Admins only."' in html_text
+    assert 'data-locked-message="You are not authorized to open the Manage Users menu. Admins only."' in html_text
     assert logged_in_client.get("/users/").status_code == 403
 
 def test_selection_panel_closes_after_execute(logged_in_client):

@@ -118,7 +118,7 @@ def index():
     is_run = bool(build_selection_query_dict(request.args, field_list))
     return render_template(
         "pages/entries/index.html",
-        page_title="Search Links",
+        page_title="Search Data",
         selection_field_list=field_list,
         entry_table_payload=build_entry_table_payload(user, request.args, scope) if is_run else None,
     )
@@ -220,7 +220,7 @@ def import_page():
                 return redirect(url_for("entries.index", run=1))
     return render_template(
         "pages/entries/import.html",
-        page_title="Import Links",
+        page_title="Import Data",
         error_list=error_list,
         is_create_category=is_create_category,
         import_max_row_count=IMPORT_MAX_ROW_COUNT,
