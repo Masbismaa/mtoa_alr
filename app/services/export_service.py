@@ -5,16 +5,15 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from app.services.category_service import build_category_label, get_root_category
+from app.services.category_service import build_category_label
 from app.utils.constants import (
     EXPORT_FORMULA_PREFIX_TUPLE,
     LINK_STATUS_DOWN,
     LINK_STATUS_UNKNOWN,
     LINK_STATUS_UP,
-    VISIBILITY_LIST,
 )
 from app.utils.datetime_helper import format_local_datetime, to_local_time, utc_now
-from app.utils.text_helper import get_link_status_label, get_visibility_label
+from app.utils.text_helper import get_link_status_label
 
 LOGO_PATH = Path(__file__).resolve().parent.parent / "static" / "images" / "spindo_logo.png"
 LOGO_HEIGHT_PX = 38
@@ -27,21 +26,22 @@ NOTE_TEXT = "Note: times are in WIB."
 DETAIL_COLUMN_LIST = [
     ("No", 6, True),
     ("Title", 30, False),
-    ("Category", 26, False),
+    # urutan Title, Type, Folder sama kayak template import
+    ("Type", 12, True),
+    ("Folder", 26, False),
     ("URL", 36, False),
     ("Address", 18, False),
     ("Port", 8, True),
     ("Username", 18, False),
     ("Access Note", 30, False),
     ("Description", 40, False),
-    ("Visibility", 12, True),
     ("Link Status", 13, True),
     ("Attachments", 10, True),
     ("Created By", 22, False),
     ("Created", 18, True),
     ("Changed", 18, True),
 ]
-DETAIL_URL_COLUMN = 4
+DETAIL_URL_COLUMN = 5
 DETAIL_STATUS_COLUMN = 11
 DETAIL_DATETIME_COLUMN_SET = {14, 15}
 DETAIL_HEADER_ROW = 6
@@ -71,7 +71,6 @@ BAND_FILL = PatternFill("solid", fgColor=COLOR_BAND)
 TILE_FILL = PatternFill("solid", fgColor=COLOR_TILE)
 # [$-421] = locale Indonesia, jadi bulannya tampil "Okt", "Des", dst
 DATETIME_FORMAT = "[$-409]dd mmm yyyy hh:mm"
-PERCENT_FORMAT = '0"%"'
 DETAIL_CENTER_ALIGNMENT = Alignment(horizontal="center", vertical="top", wrap_text=False, indent=0)
 DETAIL_TEXT_ALIGNMENT = Alignment(horizontal="left", vertical="top", wrap_text=True, indent=1)
 
@@ -171,20 +170,17 @@ def setup_print(sheet, last_column, last_row, orientation, title_row=None):
     sheet.oddFooter.right.size = 8
 
 def build_summary_dict(entry_list):
-    """Hitung angka buat Ringkasan: per status, per kategori utama (+ status), per visibilitas."""
+    """Hitung angka buat Ringkasan: per status, per type (+ status)."""
     status_counter = Counter(entry.status for entry in entry_list)
-    visibility_counter = Counter(entry.visibility for entry in entry_list)
     category_status_dict = {}
     for entry in entry_list:
-        root_name = get_root_category(entry.category).name if entry.category else "-"
-        category_status_dict.setdefault(root_name, Counter())[entry.status] += 1
+        category_status_dict.setdefault(entry.entry_type, Counter())[entry.status] += 1
     category_row_list = sorted(
         category_status_dict.items(), key=lambda item: (-sum(item[1].values()), item[0].lower()),
     )
     return {
         "total": len(entry_list),
         "status_counter": status_counter,
-        "visibility_counter": visibility_counter,
         "category_row_list": category_row_list,
     }
 
@@ -231,9 +227,9 @@ def write_kpi_tiles(sheet, row, summary_dict):
     return row + 2
 
 def write_category_table(sheet, row, summary_dict):
-    """Tabel per kategori utama: jumlah + rincian status, ditutup baris Total."""
+    """Tabel per type: jumlah + rincian status, ditutup baris Total."""
     status_order_list = [LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN]
-    write_table_header(sheet, row, 2, ["Main Category", "Count"] + [get_link_status_label(status) for status in status_order_list])
+    write_table_header(sheet, row, 2, ["Type", "Count"] + [get_link_status_label(status) for status in status_order_list])
     for offset, (category_name, status_counter) in enumerate(summary_dict["category_row_list"]):
         current_row = row + 1 + offset
         fill = BAND_FILL if offset % 2 == 1 else None
@@ -252,21 +248,6 @@ def write_category_table(sheet, row, summary_dict):
         )
     return total_row + 1
 
-def write_visibility_table(sheet, row, summary_dict):
-    """Tabel per visibilitas: jumlah + persen."""
-    write_table_header(sheet, row, 2, ["Visibility", "Count", "Percentage"])
-    total = summary_dict["total"]
-    for offset, visibility in enumerate(VISIBILITY_LIST):
-        current_row = row + 1 + offset
-        count = summary_dict["visibility_counter"][visibility]
-        write_cell(sheet, current_row, 2, get_visibility_label(visibility), font=make_font(10), border=CELL_BORDER,
-                   alignment=Alignment(horizontal="left", indent=1))
-        write_cell(sheet, current_row, 3, count, font=make_font(10), border=CELL_BORDER,
-                   alignment=Alignment(horizontal="center"))
-        write_cell(sheet, current_row, 4, calculate_percent(count, total), font=make_font(10), border=CELL_BORDER,
-                   alignment=Alignment(horizontal="center"), number_format=PERCENT_FORMAT)
-    return row + 1 + len(VISIBILITY_LIST)
-
 def build_summary_sheet(sheet, entry_list, user, filter_text_list):
     """Sheet pertama yg dibuka: ringkasan buat dibaca sekilas (pimpinan), detailnya di sheet sebelah."""
     sheet.title = "Summary"
@@ -280,10 +261,8 @@ def build_summary_sheet(sheet, entry_list, user, filter_text_list):
     row = write_meta_block(sheet, SUMMARY_META_START_ROW, user, filter_text_list, summary_dict["total"]) + 1
     write_section_title(sheet, row, 2, "Link Status")
     row = write_kpi_tiles(sheet, row + 1, summary_dict) + 1
-    write_section_title(sheet, row, 2, "By Main Category")
+    write_section_title(sheet, row, 2, "By Type")
     row = write_category_table(sheet, row + 1, summary_dict) + 1
-    write_section_title(sheet, row, 2, "By Visibility")
-    row = write_visibility_table(sheet, row + 1, summary_dict) + 1
     write_cell(sheet, row, 2, "Full details for each link are in the \"Detail\" sheet.", font=make_font(9, is_italic=True, color=COLOR_GRAY_TEXT))
     write_cell(sheet, row + 1, 2, NOTE_TEXT, font=make_font(9, is_italic=True, color=COLOR_GRAY_TEXT))
     setup_print(sheet, last_column, row + 1, "portrait")
@@ -293,6 +272,7 @@ def build_detail_row(row_number, entry, user):
     return [
         row_number,
         entry.title,
+        entry.entry_type,
         build_category_label(entry.category, user),
         entry.url,
         entry.address,
@@ -300,7 +280,6 @@ def build_detail_row(row_number, entry, user):
         entry.username,
         entry.access_note,
         entry.description,
-        get_visibility_label(entry.visibility),
         get_link_status_label(entry.status),
         entry.attachment_count,
         entry.owner.full_name,

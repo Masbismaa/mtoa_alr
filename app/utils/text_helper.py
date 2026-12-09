@@ -5,7 +5,6 @@ from app.utils.constants import (
     LINK_STATUS_LABEL_DICT,
     ROLE_LABEL_DICT,
     USER_STATUS_LABEL_DICT,
-    VISIBILITY_LABEL_DICT,
 )
 
 def normalize_email(value):
@@ -38,9 +37,6 @@ def get_role_label(role):
     """Ubah kode role jadi label yg enak dibaca, misal 'user_entry' -> 'User Entry'."""
     return ROLE_LABEL_DICT.get(role, role)
 
-def get_visibility_label(visibility):
-    """Ubah kode visibilitas jadi label, misal 'public' -> 'Public'."""
-    return VISIBILITY_LABEL_DICT.get(visibility, visibility)
 
 def get_link_status_label(status):
     """Ubah kode status link jadi label, misal 'unknown' -> 'Not checked'."""

@@ -129,9 +129,9 @@ describe("ngambil data baru", () => {
 
   it("filter pilihan: ganti pilihan langsung diterapin, kosongin = filternya dibuang", async () => {
     const { pendingList } = mockFetchSequence();
-    render(<EntryTable initialPayload={makePayload({ query: { run: ["1"], visibility: ["public"] } })} />);
+    render(<EntryTable initialPayload={makePayload({ query: { run: ["1"], entry_type: ["Web"] } })} />);
 
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Filter Visibility" }), "");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Filter Type" }), "");
     expect(pendingList[0].url).toBe("/entries/table-data?run=1");
   });
 
@@ -336,7 +336,7 @@ describe("baris & menu klik kanan", () => {
     render(<EntryTable initialPayload={makePayload()} />);
     fireEvent.contextMenu(getRowList()[0].querySelector('td[data-column="title"]'), { clientX: 10, clientY: 10 });
     await userEvent.click(screen.getByRole("menuitem", { name: "Copy row" }));
-    expect(copyText).toHaveBeenCalledWith("Link 1\tWeb › SAP\thttps://link1.spindo.com\tPublic\tUser Login");
+    expect(copyText).toHaveBeenCalledWith("Link 1\tWeb › SAP\thttps://link1.spindo.com\tWeb\tUser Login");
   });
 
   it("menu React ga pake class .dropdown-menu (Bootstrap nyegat panah/Esc-nya di fase capture -> TypeError)", async () => {

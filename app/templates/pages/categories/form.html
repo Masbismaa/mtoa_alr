@@ -15,7 +15,7 @@
       <form id="category_form" method="post" action="{{ form_action }}" class="card" novalidate data-form-guard{% if request.method == "POST" %} data-form-guard-dirty{% endif %}>
         {{ form.hidden_tag() }}
         <div class="card-header">
-          <h3 class="card-title">{{ icon("category") }} {{ page_title }}</h3>
+          <h3 class="card-title">{{ icon("folder") }} {{ page_title }}</h3>
         </div>
         <div class="card-body">
           {% if parent_label %}
@@ -26,14 +26,11 @@
           {% endif %}
           {% if is_name_locked %}
             {{ render_field(form.name, readonly=true) }}
-            <div class="form-hint mt-n2 mb-3">{{ icon("lock") }} Built-in category names are locked because their link form rules are tied to the name.</div>
+            <div class="form-hint mt-n2 mb-3">{{ icon("lock") }} The Public folder name is locked because everyone uses it to find shared links.</div>
           {% else %}
             {{ render_field(form.name, placeholder="Example: SAP", autocomplete="off") }}
           {% endif %}
-          {{ render_field(form.description, placeholder="What kind of links this category is for (optional)", rows=3) }}
-          {% if not is_name_locked %}
-            <div class="text-secondary small">{{ icon("info") }} Link form fields (URL, Address, Port) follow the main category.</div>
-          {% endif %}
+          {{ render_field(form.description, placeholder="What kind of links this folder is for (optional)", rows=3) }}
         </div>
       </form>
     </div>

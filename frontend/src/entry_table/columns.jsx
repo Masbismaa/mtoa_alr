@@ -9,7 +9,6 @@ import Icon from "../shared/Icon.jsx";
 import CopyButton from "./CopyButton.jsx";
 
 // warna badge, samain dgn app/templates/components/badge.html
-const VISIBILITY_BADGE_CLASS = { public: "bg-green-lt", private: "bg-orange-lt" };
 const STATUS_BADGE_CLASS = { up: "bg-green-lt", down: "bg-red-lt" };
 
 // potong teks kepanjangan, sama kayak filter Jinja truncate(length, true, "…", 0)
@@ -31,11 +30,11 @@ export const COLUMN_RENDERER_DICT = {
     copyValue: (row) => row.title,
   },
   category: {
-    render: (row) => (
+    render: (row) => (row.category_url ? (
       <a href={row.category_url} className="badge bg-secondary-lt text-wrap text-start" title={row.category_label}>
         {row.category_label}
       </a>
-    ),
+    ) : EMPTY_CELL),
     copyValue: (row) => row.category_label,
   },
   access: {
@@ -54,11 +53,9 @@ export const COLUMN_RENDERER_DICT = {
       : "-"),
     copyValue: (row) => row.description,
   },
-  visibility: {
-    render: (row) => (
-      <span className={"badge " + (VISIBILITY_BADGE_CLASS[row.visibility] || "bg-secondary-lt")}>{row.visibility_label}</span>
-    ),
-    copyValue: (row) => row.visibility_label,
+  entry_type: {
+    render: (row) => <span className="badge bg-secondary-lt">{row.entry_type}</span>,
+    copyValue: (row) => row.entry_type,
   },
   status: {
     render: (row) => (

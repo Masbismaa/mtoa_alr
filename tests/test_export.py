@@ -6,13 +6,13 @@ from app.extensions import db
 from app.models import AuditLog
 from app.services.access_entry_service import create_access_entry, list_visible_entries_for_export
 from app.services.audit_service import log_audit
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.utils.constants import AUDIT_ACTION_EXPORT, VISIBILITY_PRIVATE, VISIBILITY_PUBLIC, XLSX_MIMETYPE
 
 def build_entry_dict(category, title, url, **override_dict):
     """Helper: data link contoh."""
     entry_dict = {
-        "category_id": category.id, "title": title, "url": url,
+        **entry_place(category), "title": title, "url": url,
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     }
@@ -55,7 +55,7 @@ def test_export_requires_login(client):
 
 def test_export_returns_xlsx_file(logged_in_client, registered_user, category_dict):
     """Positive: file kekirim sebagai xlsx dengan nama ALR_<initials>_<date>.xlsx + 2 sheet."""
-    create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     response = logged_in_client.get("/export")
     assert response.status_code == 200
     assert response.mimetype == XLSX_MIMETYPE
@@ -75,7 +75,7 @@ def test_export_filename_version_goes_up_per_export(logged_in_client, other_user
 
 def test_export_only_visible_entries(logged_in_client, registered_user, other_user, category_dict):
     """Positive/Negative: private orang lain ga ikut, private sendiri & public orang lain ikut."""
-    web = category_dict["Web"]
+    web = "Web"
     create_access_entry(registered_user, build_entry_dict(web, "Private Saya", "https://saya.spindo.com"))
     create_access_entry(other_user, build_entry_dict(web, "Private Orang", "https://orang.spindo.com"))
     create_entry_as_is(other_user, build_entry_dict(
@@ -88,45 +88,45 @@ def test_export_only_visible_entries(logged_in_client, registered_user, other_us
 
 def test_export_follows_filter(logged_in_client, registered_user, category_dict):
     """Positive: filter yg sama kayak di Home ikut kepake."""
-    create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     create_access_entry(registered_user, build_entry_dict(
-        category_dict["Network"], "Switch Core", "", address="10.0.0.2", port="22",
+        "Network", "Switch Core", "", address="10.0.0.2", port="22",
     ))
-    response = logged_in_client.get(f"/export?category_id={category_dict['Network'].id}&q=switch")
+    response = logged_in_client.get("/export?entry_type=Network&q=switch")
     assert read_title_list(response) == ["Switch Core"]
     report_text = read_report_text(response)
     assert 'Keyword "switch"' in report_text
-    assert "Category Network" in report_text
+    assert "Type Network" in report_text
 
 def test_export_contains_access_note(logged_in_client, registered_user, category_dict):
     """Positive: access note (petunjuk akses, bukan password) ikut ke kolom Access Note."""
     note_text = "Login via SSO"
     create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], "Portal HR", "https://hr.spindo.com", access_note=note_text,
+        "Web", "Portal HR", "https://hr.spindo.com", access_note=note_text,
     ))
     header_row, data_row = read_table_row_list(logged_in_client.get("/export"))
-    assert header_row[7] == "Access Note"
-    assert data_row[7] == note_text
+    assert header_row[8] == "Access Note"
+    assert data_row[8] == note_text
 
 def test_export_escapes_formula(logged_in_client, registered_user, category_dict):
     """Negative: teks yg mirip rumus Excel disimpen sebagai teks biasa, bukan rumus."""
     create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], "=1+1", "https://hr.spindo.com", description="+cmd",
+        "Web", "=1+1", "https://hr.spindo.com", description="+cmd",
     ))
     sheet = load_report(logged_in_client.get("/export"))["Detail"]
     header_row = next(row[0].row for row in sheet.iter_rows() if row[0].value == "No")
     title_cell = sheet.cell(row=header_row + 1, column=2)
-    description_cell = sheet.cell(row=header_row + 1, column=9)
+    description_cell = sheet.cell(row=header_row + 1, column=10)
     assert title_cell.value == "=1+1"
     assert title_cell.data_type == "s"
     assert description_cell.data_type == "s"
 
 def test_export_summary_counts(logged_in_client, registered_user, other_user, category_dict):
     """Positive: angka di Ringkasan sesuai data yg boleh diliat (private orang lain ga kehitung)."""
-    web = category_dict["Web"]
+    web = "Web"
     create_access_entry(registered_user, build_entry_dict(web, "Portal HR", "https://hr.spindo.com"))
     create_entry_as_is(registered_user, build_entry_dict(
-        category_dict["Network"], "Switch Core", "", address="10.0.0.2", port="22", visibility=VISIBILITY_PUBLIC,
+        "Network", "Switch Core", "", address="10.0.0.2", port="22", visibility=VISIBILITY_PUBLIC,
     ))
     create_access_entry(other_user, build_entry_dict(web, "Private Orang", "https://orang.spindo.com"))
     value_list = read_sheet_value_list(logged_in_client.get("/export"), "Summary")
@@ -135,7 +135,7 @@ def test_export_summary_counts(logged_in_client, registered_user, other_user, ca
 
 def test_export_is_audited(logged_in_client, registered_user, category_dict):
     """Positive: tiap export kecatat di audit log + jumlah datanya."""
-    create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     logged_in_client.get("/export")
     audit_log = db.session.execute(
         db.select(AuditLog).where(AuditLog.action == AUDIT_ACTION_EXPORT)
@@ -145,7 +145,7 @@ def test_export_is_audited(logged_in_client, registered_user, category_dict):
 
 def test_export_list_is_truncated(registered_user, category_dict):
     """Edge: data lebih dari batas dipotong + ditandain kepotong."""
-    web = category_dict["Web"]
+    web = "Web"
     create_access_entry(registered_user, build_entry_dict(web, "Link Satu", "https://satu.spindo.com"))
     create_access_entry(registered_user, build_entry_dict(web, "Link Dua", "https://dua.spindo.com"))
     entry_list, is_truncated = list_visible_entries_for_export(registered_user, max_count=1)
@@ -157,7 +157,7 @@ def test_export_list_is_truncated(registered_user, category_dict):
 
 def test_home_shows_export_button(logged_in_client, registered_user, category_dict, read_entry_table):
     """Positive: tombol Export Excel muncul kalau ada data, link-nya bawa filter."""
-    create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     payload = read_entry_table(logged_in_client, "/entries/?q=portal")
     assert payload["export_url"] == "/export?run=1&q=portal"
 

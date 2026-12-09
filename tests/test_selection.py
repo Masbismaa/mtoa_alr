@@ -1,7 +1,8 @@
 """Test Select Screen."""
 from werkzeug.datastructures import MultiDict
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.audit_service import log_audit
+from app.services.category_service import create_category
 from app.services.group_service import create_group
 from app.utils.constants import AUDIT_ACTION_LOGIN_FAILED, SELECTION_MAX_VALUE_COUNT, VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
 from app.utils.query_helper import build_like_pattern
@@ -10,7 +11,7 @@ from app.utils.selection import describe_selection, read_text_selection, text_fi
 def create_entry(user, category, title, url="", address="", visibility=VISIBILITY_PRIVATE):
     """Helper: bikin link contoh."""
     return create_entry_as_is(user, {
-        "category_id": category.id, "title": title, "url": url,
+        **entry_place(category, visibility), "title": title, "url": url,
         "address": address, "port": "22" if address else "", "username": "", "access_note": "", "description": "",
         "visibility": visibility,
     })
@@ -52,7 +53,7 @@ def test_describe_selection_text():
 
 def test_dashboard_wildcard_prefix_suffix(logged_in_client, registered_user, category_dict):
     """Positive: portal* = diawali portal, *hr = diakhiri hr."""
-    web = category_dict["Web"]
+    web = "Web"
     create_entry(registered_user, web, "Portal HR", "https://hr.spindo.com")
     create_entry(registered_user, web, "Portal VPN", "https://vpn.spindo.com")
     create_entry(registered_user, web, "Router Portal", "https://router.spindo.com")
@@ -63,7 +64,7 @@ def test_dashboard_wildcard_prefix_suffix(logged_in_client, registered_user, cat
 
 def test_dashboard_multi_include_exclude(logged_in_client, registered_user, category_dict):
     """Positive: Multi Selection: sertakan banyak nilai (atau), kecualikan buang yg cocok."""
-    web = category_dict["Web"]
+    web = "Web"
     create_entry(registered_user, web, "Portal HR", "https://hr.spindo.com")
     create_entry(registered_user, web, "Portal VPN", "https://vpn.spindo.com")
     create_entry(registered_user, web, "Router Lantai", "https://router.spindo.com")
@@ -74,27 +75,26 @@ def test_dashboard_multi_include_exclude(logged_in_client, registered_user, cate
 
 def test_dashboard_percent_is_literal(logged_in_client, registered_user, category_dict):
     """Negative (security): ngetik % ga bikin semua data ikut."""
-    create_entry(registered_user, category_dict["Web"], "Diskon 100%", "https://a.spindo.com")
-    create_entry(registered_user, category_dict["Web"], "Portal Lain", "https://b.spindo.com")
+    create_entry(registered_user, "Web", "Diskon 100%", "https://a.spindo.com")
+    create_entry(registered_user, "Web", "Portal Lain", "https://b.spindo.com")
     html_text = get_table_html(logged_in_client, "/entries/?title=100%25")
     assert "Diskon 100%" in html_text and "Portal Lain" not in html_text
 
 def test_dashboard_access_owner_and_choice(logged_in_client, registered_user, other_user, category_dict):
     """Positive: URL/Address (url atau address), Dibuat Oleh, kategori & visibilitas lebih dari satu."""
-    create_entry(registered_user, category_dict["Web"], "Portal HR", "https://hr.spindo.com")
-    create_entry(registered_user, category_dict["Network"], "Switch Core", address="10.0.0.2")
-    create_entry(other_user, category_dict["Web"], "Public Orang", "https://lain.spindo.com", visibility=VISIBILITY_PUBLIC)
+    create_entry(registered_user, "Web", "Portal HR", "https://hr.spindo.com")
+    create_entry(registered_user, "Network", "Switch Core", address="10.0.0.2")
+    create_entry(other_user, "Web", "Public Orang", "https://lain.spindo.com", visibility=VISIBILITY_PUBLIC)
     html_text = get_table_html(logged_in_client, "/entries/?access=10.0.*")
     assert "Switch Core" in html_text and "Portal HR" not in html_text
     html_text = get_table_html(logged_in_client, "/entries/?owner=user.lain*")
     assert "Public Orang" in html_text and "Portal HR" not in html_text
-    network_id, web_id = category_dict["Network"].id, category_dict["Web"].id
-    html_text = get_table_html(logged_in_client, f"/entries/?category_id={network_id}&category_id={web_id}&visibility=private")
-    assert "Switch Core" in html_text and "Portal HR" in html_text and "Public Orang" not in html_text
+    html_text = get_table_html(logged_in_client, "/entries/?entry_type=Network")
+    assert "Switch Core" in html_text and "Portal HR" not in html_text and "Public Orang" not in html_text
 
 def test_dashboard_date_range(logged_in_client, registered_user, category_dict):
     """Negative: rentang tanggal sebelum data dibuat -> kosong."""
-    create_entry(registered_user, category_dict["Web"], "Portal HR", "https://hr.spindo.com")
+    create_entry(registered_user, "Web", "Portal HR", "https://hr.spindo.com")
     assert "Portal HR" not in get_table_html(logged_in_client, "/entries/?created_to=2000-01-01")
     assert "Portal HR" in get_table_html(logged_in_client, "/entries/?created_from=2000-01-01")
 
@@ -105,18 +105,18 @@ def test_dashboard_bad_values_ignored(logged_in_client):
 
 def test_export_follows_selection(logged_in_client, registered_user, category_dict):
     """Positive: export ikut kriteria Select Screen + kriterianya kecatat."""
-    create_entry(registered_user, category_dict["Web"], "Portal HR", "https://hr.spindo.com")
-    create_entry(registered_user, category_dict["Web"], "Router Lantai", "https://router.spindo.com")
+    create_entry(registered_user, "Web", "Portal HR", "https://hr.spindo.com")
+    create_entry(registered_user, "Web", "Router Lantai", "https://router.spindo.com")
     response = logged_in_client.get("/export?title=portal*")
     assert response.status_code == 200
     assert response.data[:2] == b"PK"
 
 def test_category_browse_selection(logged_in_client, registered_user, category_dict):
     """Positive: halaman kategori juga punya Select Screen."""
-    web = category_dict["Web"]
-    create_entry(registered_user, web, "Portal HR", "https://hr.spindo.com")
-    create_entry(registered_user, web, "Router Lantai", "https://router.spindo.com")
-    html_text = get_html(logged_in_client, f"/categories/{web.id}?title=*hr")
+    folder = create_category(registered_user, {"name": "Kantor", "description": ""})
+    create_entry(registered_user, folder, "Portal HR", "https://hr.spindo.com")
+    create_entry(registered_user, folder, "Router Lantai", "https://router.spindo.com")
+    html_text = get_html(logged_in_client, f"/categories/{folder.id}?title=*hr")
     assert "Selection Criteria" in html_text
     assert "Portal HR" in html_text and "Router Lantai" not in html_text
 

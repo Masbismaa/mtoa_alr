@@ -5,7 +5,7 @@ from app.config import TestingConfig
 from app.extensions import db
 from app.models import AccessEntry, Attachment, AuditLog, Group, GroupEntry, GroupMember, OtpCode, User
 from app.services import auth_service
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.attachment_service import get_stored_file_path
 from app.services.group_service import accept_invitation, add_group_entry, create_group, invite_member, set_member_can_add_entry
 from app.services.user_service import build_delete_preview, build_user_summary, delete_user_account, search_users
@@ -25,7 +25,7 @@ PASSWORD = "PasswordKuat123"
 def create_entry(user, category, title, visibility, upload_file_list=None):
     """Helper: bikin link contoh."""
     return create_entry_as_is(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category, visibility), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": visibility,
     }, upload_file_list=upload_file_list)
@@ -44,10 +44,10 @@ def join_group(owner, group, member_user, can_add_entry=False):
 def test_private_deleted_public_kept(app, admin_user, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Positive: link Private + file lampirannya ilang, link Public tetep ada dgn pemilik anonim."""
     private_entry = create_entry(
-        registered_user, category_dict["Web"], "Private Satu", VISIBILITY_PRIVATE,
+        registered_user, "Web", "Private Satu", VISIBILITY_PRIVATE,
         upload_file_list=[make_file_storage(sample_file_dict["png"], "foto.png")],
     )
-    public_entry = create_entry(registered_user, category_dict["Web"], "Public Satu", VISIBILITY_PUBLIC)
+    public_entry = create_entry(registered_user, "Web", "Public Satu", VISIBILITY_PUBLIC)
     stored_path = get_stored_file_path(private_entry.attachment_list[0].stored_filename)
     private_entry_id = private_entry.id
     assert stored_path.exists()
@@ -116,7 +116,7 @@ def test_removed_from_other_group(app, admin_user, registered_user, other_user, 
     """Positive: keluar dari group orang lain + link-nya dicabut dari group itu."""
     group = create_group(other_user, {"name": "Group Orang"})
     join_group(other_user, group, registered_user, can_add_entry=True)
-    public_entry = create_entry(registered_user, category_dict["Web"], "Public Dua", VISIBILITY_PUBLIC)
+    public_entry = create_entry(registered_user, "Web", "Public Dua", VISIBILITY_PUBLIC)
     add_group_entry(registered_user, group, public_entry.id)
     user_id = registered_user.id
 
@@ -147,7 +147,7 @@ def test_deleted_user_hidden_from_list(app, admin_user, registered_user):
 @pytest.mark.parametrize("confirm_email", ["", "user.lain@spindo.com", None])
 def test_wrong_confirmation_rejected(app, admin_user, registered_user, category_dict, confirm_email):
     """Negative: email konfirmasi salah/kosong -> ditolak, ga ada yg berubah."""
-    entry = create_entry(registered_user, category_dict["Web"], "Private Tiga", VISIBILITY_PRIVATE)
+    entry = create_entry(registered_user, "Web", "Private Tiga", VISIBILITY_PRIVATE)
     with pytest.raises(ValidationError):
         delete_user_account(admin_user, registered_user, confirm_email)
     assert registered_user.deleted_at is None

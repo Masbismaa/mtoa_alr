@@ -10,6 +10,7 @@ from app.services import link_check_service, link_monitor_service
 from app.services.access_entry_service import create_access_entry, update_access_entry
 from app.services.link_check_service import LinkCheckResult, LinkCheckTarget, save_check_result
 from app.utils.constants import LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN, LINK_STATUS_UP, VISIBILITY_PRIVATE
+from tests.conftest import entry_place
 
 def check_target(target):
     """Kasus intranet ini memakai izin jaringan private yang diberikan operator."""
@@ -18,7 +19,7 @@ def check_target(target):
 def build_entry_dict(category, title, url, **override_dict):
     """Helper: data link contoh."""
     entry_dict = {
-        "category_id": category.id, "title": title, "url": url,
+        **entry_place(category), "title": title, "url": url,
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     }
@@ -182,7 +183,7 @@ def test_address_without_port_not_checked():
 
 def test_save_result_keeps_updated_at(app, registered_user, category_dict):
     """Positive: hasil cek kesimpen, tapi 'Terakhir Diubah' ga ikut berubah."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     old_updated_at = entry.updated_at
     assert save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
@@ -193,9 +194,9 @@ def test_save_result_keeps_updated_at(app, registered_user, category_dict):
 
 def test_result_for_old_address_not_saved_after_edit(app, registered_user, category_dict):
     """Negative: link diedit pas pengecekan lagi jalan -> hasil buat URL lama ga nempel ke URL baru."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr-lama.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr-lama.spindo.com"))
     old_target = link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port)
-    update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr-baru.spindo.com"))
+    update_access_entry(registered_user, entry, build_entry_dict("Web", "Portal HR", "https://hr-baru.spindo.com"))
     assert save_check_result(old_target, LinkCheckResult(LINK_STATUS_UP, "HTTP 200")) is False
     db.session.commit()
     db.session.refresh(entry)
@@ -203,23 +204,23 @@ def test_result_for_old_address_not_saved_after_edit(app, registered_user, categ
 
 def test_edit_target_resets_status(app, registered_user, category_dict):
     """Positive: URL diganti -> status lama dihapus (balik "belum dicek"), soalnya hasilnya punya alamat lama."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
-    update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr2.spindo.com"))
+    update_access_entry(registered_user, entry, build_entry_dict("Web", "Portal HR", "https://hr2.spindo.com"))
     assert (entry.status, entry.status_note, entry.status_checked_at) == (LINK_STATUS_UNKNOWN, None, None)
 
 def test_edit_without_target_change_keeps_status(app, registered_user, category_dict):
     """Positive: yg diganti cuma judul -> status cek tetep (alamatnya sama)."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     save_check_result(link_check_service.LinkCheckTarget(entry.id, entry.url, entry.address, entry.port), LinkCheckResult(LINK_STATUS_UP, "HTTP 200"))
     db.session.commit()
-    update_access_entry(registered_user, entry, build_entry_dict(category_dict["Web"], "Portal HR Baru", "https://hr.spindo.com"))
+    update_access_entry(registered_user, entry, build_entry_dict("Web", "Portal HR Baru", "https://hr.spindo.com"))
     assert (entry.status, entry.status_note) == (LINK_STATUS_UP, "HTTP 200")
 
 def test_user_cannot_trigger_check(logged_in_client, registered_user, category_dict):
     """Negative: ga ada tombol/route cek manual, user ga bisa memicu cek lewat URL langsung."""
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Portal HR", "https://hr.spindo.com"))
+    entry = create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
     assert logged_in_client.post(f"/entries/{entry.id}/check-status").status_code == 404
     assert "Cek Status" not in logged_in_client.get(f"/entries/{entry.id}").get_data(as_text=True)
 
@@ -236,8 +237,8 @@ def test_stuck_target_does_not_hold_whole_check(app, registered_user, category_d
     import time
 
     stuck_event = threading.Event()
-    stuck_entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Lemot", "https://lemot.spindo.com"))
-    normal_entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Normal", "https://normal.spindo.com"))
+    stuck_entry = create_access_entry(registered_user, build_entry_dict("Web", "Lemot", "https://lemot.spindo.com"))
+    normal_entry = create_access_entry(registered_user, build_entry_dict("Web", "Normal", "https://normal.spindo.com"))
     # id diambil di luar thread (objek ORM ga boleh dibaca dari thread pemeriksa)
     stuck_id = stuck_entry.id
 
@@ -263,8 +264,8 @@ def test_stuck_target_does_not_hold_whole_check(app, registered_user, category_d
 
 def test_unexpected_error_on_one_target_does_not_stop_check(app, registered_user, category_dict, monkeypatch):
     """Negative: error tak terduga di 1 link -> link itu "belum dicek", link lain tetep dicek & kesimpen."""
-    broken_entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Rusak", "https://rusak.spindo.com"))
-    normal_entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"], "Normal", "https://normal.spindo.com"))
+    broken_entry = create_access_entry(registered_user, build_entry_dict("Web", "Rusak", "https://rusak.spindo.com"))
+    normal_entry = create_access_entry(registered_user, build_entry_dict("Web", "Normal", "https://normal.spindo.com"))
     broken_id = broken_entry.id
 
     def fake_check(target, **kwargs):
@@ -283,7 +284,7 @@ def test_slow_links_do_not_hold_other_links(app, registered_user, category_dict,
     import time
 
     entry_id_list = [
-        create_access_entry(registered_user, build_entry_dict(category_dict["Web"], f"Link {number}", f"https://l{number}.spindo.com")).id
+        create_access_entry(registered_user, build_entry_dict("Web", f"Link {number}", f"https://l{number}.spindo.com")).id
         for number in range(40)
     ]
     slow_id_set = {entry_id_list[0], entry_id_list[20]}
@@ -325,7 +326,7 @@ def make_concurrency_probe(slow_seconds_by_id, release_event=None):
 def test_overdue_threads_still_count_toward_worker_limit(app, registered_user, category_dict, monkeypatch):
     """Negative: thread lewat batas tetep ngisi slot."""
     entry_id_list = [create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(9)]
+        "Web", f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(9)]
     fake_check, state = make_concurrency_probe({entry_id: 0.6 for entry_id in entry_id_list[:3]})
     monkeypatch.setattr(link_check_service, "check_target", fake_check)
     monkeypatch.setattr(link_check_service, "LINK_CHECK_TARGET_DEADLINE_SECONDS", 0.2)
@@ -341,7 +342,7 @@ def test_all_workers_stuck_stops_check_instead_of_hanging(app, registered_user, 
 
     release_event = threading.Event()
     entry_id_list = [create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(6)]
+        "Web", f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(6)]
     fake_check, state = make_concurrency_probe({entry_id: 10 for entry_id in entry_id_list}, release_event)
     monkeypatch.setattr(link_check_service, "check_target", fake_check)
     monkeypatch.setattr(link_check_service, "LINK_CHECK_TARGET_DEADLINE_SECONDS", 0.2)
@@ -363,7 +364,7 @@ def test_stuck_threads_still_count_in_next_check(app, registered_user, category_
 
     release_event = threading.Event()
     entry_id_list = [create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(2)]
+        "Web", f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(2)]
     fake_check, state = make_concurrency_probe({entry_id: 10 for entry_id in entry_id_list}, release_event)
     monkeypatch.setattr(link_check_service, "check_target", fake_check)
     monkeypatch.setattr(link_check_service, "LINK_CHECK_TARGET_DEADLINE_SECONDS", 0.2)
@@ -382,7 +383,7 @@ def test_running_threads_recorded_when_check_fails_midway(app, registered_user, 
 
     release_event = threading.Event()
     fast_id, slow_id = [create_access_entry(registered_user, build_entry_dict(
-        category_dict["Web"], f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(2)]
+        "Web", f"Link {number}", f"https://l{number}.spindo.com")).id for number in range(2)]
     fake_check, _ = make_concurrency_probe({slow_id: 10}, release_event)
     monkeypatch.setattr(link_check_service, "check_target", fake_check)
 

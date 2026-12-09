@@ -5,12 +5,12 @@
 
 {% block screen_title %}Import Access Links{% endblock %}
 
-{% block toolbar_cancel %}{{ url_for('entries.index') }}{% endblock %}
+{% block toolbar_cancel %}{{ url_for('main.home') }}{% endblock %}
 
 {% block page_help %}
   <p>Download the template, fill one link per row, then upload it here. Every row is checked with the same rules as <b>Add Link</b>.</p>
   <p>If any row has an error, <b>nothing</b> is imported; fix the rows listed and upload again.</p>
-  <p>To use a category that doesn't exist yet, type its path (e.g. <code>Web &gt; Attendance</code>) and tick <b>Create categories that don't exist yet</b>. It is created as your own category.</p>
+  <p>To use a folder that doesn't exist yet, type its path (e.g. <code>HR &gt; Attendance</code>) and tick <b>Create folders that don't exist yet</b>. It is created as your own folder.</p>
 {% endblock %}
 
 {% block content %}
@@ -35,12 +35,9 @@
               Download the template and fill one link per row (up to {{ import_max_row_count }} rows).
               <div class="mt-2"><a href="{{ url_for('entries.import_template') }}" class="btn btn-sm">{{ icon("download") }} Download template</a></div>
             </li>
-            <li class="mb-2">Write the <b>Category</b> as its full path, e.g. <code>Web &gt; SAP</code> for SAP under Web. The template's <b>Categories</b> sheet lists every path you can use. For a new category, type its path and tick <b>Create categories that don't exist yet</b> below.</li>
-            {% if is_admin(current_user) %}
-              <li><b>Visibility</b> is <code>Private</code> or <code>Public</code> (empty = Private). You become the owner of every imported link.</li>
-            {% else %}
-              <li>Every imported link is saved as <b>Private</b> (only you can see it). You become the owner of every imported link.</li>
-            {% endif %}
+            <li class="mb-2">Write the <b>Folder</b> as its full path, e.g. <code>HR &gt; Payroll</code> for Payroll under HR, or leave it empty for no folder. The template's <b>Folders</b> sheet lists every path you can use. For a new folder, type its path and tick <b>Create folders that don't exist yet</b> below.</li>
+            <li class="mb-2">Fill the <b>Type</b> (Web, Application, Network or General); the template's <b>Types</b> sheet shows which fields each type uses.</li>
+            <li>Links in the <b>Public</b> folder can be viewed by every account; only admins can import into it. You become the owner of every imported link.</li>
           </ol>
 
 
@@ -51,8 +48,8 @@
                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
             <label class="form-check mb-3">
               <input class="form-check-input" type="checkbox" name="create_category" value="1"{% if is_create_category %} checked{% endif %}>
-              <span class="form-check-label">Create categories that don't exist yet</span>
-              <span class="form-check-description">New category paths in the file are created as your own categories. Leave it off to catch typos.</span>
+              <span class="form-check-label">Create folders that don't exist yet</span>
+              <span class="form-check-description">New folder paths in the file are created as your own folders. Leave it off to catch typos.</span>
             </label>
             <button type="submit" class="btn btn-primary">{{ icon("upload") }} Import</button>
           </form>

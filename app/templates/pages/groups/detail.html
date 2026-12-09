@@ -71,7 +71,7 @@
               <button type="submit" class="btn">{{ icon("plus") }} Add</button>
             </div>
           </form>
-          <div class="form-text">{{ icon("info") }} Only your own links or Public links can be added. Your Private links become visible to group members, unless the group owner restricts them.</div>
+          <div class="form-text">{{ icon("info") }} Only your own links or links in the Public folder can be added. Your other links become visible to group members, unless the group owner restricts them.</div>
         </div>
         {% else %}
         <div class="card-body border-bottom">
@@ -85,7 +85,7 @@
               <thead>
                 <tr>
                   <th>Title</th>
-                  <th>Category</th>
+                  <th>Folder</th>
                   <th>URL / Address</th>
                   <th>Added By</th>
                   <th class="w-1"><span class="visually-hidden">Actions</span></th>
@@ -102,7 +102,7 @@
                         <span class="badge bg-yellow-lt ms-1" title="Only selected members can see it">{{ icon("lock") }} Restricted · {{ group_entry.viewer_list | length }} members</span>
                       {% endif %}
                     </td>
-                    <td data-label="Category"><span class="badge bg-secondary-lt">{{ entry.category | category_label }}</span></td>
+                    <td data-label="Folder"><span class="badge bg-secondary-lt">{{ entry.category | category_label }}</span></td>
                     <td data-label="URL / Address">
                       {% if access_text %}
                         <div class="cell-copy">

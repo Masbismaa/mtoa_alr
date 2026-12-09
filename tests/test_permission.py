@@ -2,7 +2,7 @@
 import pytest
 from app.extensions import db
 from app.models import AuditLog
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.user_service import toggle_user_active, unlock_user
 from app.utils.constants import ROLE_ADMIN, VISIBILITY_PUBLIC
 from app.utils.exceptions import ValidationError
@@ -43,7 +43,8 @@ def test_user_entry_sees_admin_menu_locked(app, admin_user, registered_user):
     for label in ("Audit Logs", "Users"):
         assert label not in user_label_list
         assert label in admin_label_list
-    assert "Categories" in user_label_list
+    assert {"Public Folder", "Private Folder", "Search Links", "Import Links", "Groups"} <= set(user_label_list)
+    assert "Folders" not in user_label_list
     assert {item["lock_reason"] for item in locked_item_list} == {"Admins only"}
 
 def test_user_entry_cannot_open_admin_page(logged_in_client):
@@ -60,18 +61,18 @@ def test_admin_can_open_admin_page(admin_client):
 def create_public_entry_of(user, category):
     """Helper: link Public punya user lain."""
     return create_entry_as_is(user, {
-        "category_id": category.id, "title": "Portal Orang", "url": "https://orang.spindo.com",
+        **entry_place(category), "title": "Portal Orang", "url": "https://orang.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PUBLIC,
     })
 
 def test_user_entry_cannot_edit_public_entry_of_other_user(logged_in_client, other_user, category_dict):
     """Negative: user biasa ga bisa edit link Public orang lain."""
-    entry = create_public_entry_of(other_user, category_dict["Web"])
+    entry = create_public_entry_of(other_user, "Web")
     assert logged_in_client.get(f"/entries/{entry.id}/edit").status_code == 403
 
 def test_admin_can_edit_public_entry_of_other_user(admin_client, other_user, category_dict):
     """Positive: admin bisa edit link Public orang lain."""
-    entry = create_public_entry_of(other_user, category_dict["Web"])
+    entry = create_public_entry_of(other_user, "Web")
     assert admin_client.get(f"/entries/{entry.id}/edit").status_code == 200
 
 def test_cli_set_and_unset_admin(app, admin_user, registered_user):

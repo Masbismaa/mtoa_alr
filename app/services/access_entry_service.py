@@ -20,9 +20,9 @@ from app.services.audit_service import log_audit
 from app.services.category_service import (
     build_category_label,
     get_category,
-    get_root_category,
     is_category_usable,
     is_category_visible,
+    is_public_category,
     list_scope_category_id,
     list_usable_category,
 )
@@ -30,16 +30,16 @@ from app.utils.constants import (
     AUDIT_ACTION_CREATE,
     AUDIT_ACTION_DELETE,
     AUDIT_ACTION_UPDATE,
-    CATEGORY_FIELD_RULE_DICT,
     CATEGORY_SPECIFIC_FIELD_LIST,
     CUSTOM_FIELD_MAX_COUNT,
-    DEFAULT_CATEGORY_FIELD_RULE,
     MAX_ACCESS_NOTE_LENGTH,
     MAX_FIELD_LABEL_LENGTH,
     MAX_RICH_TEXT_LENGTH,
     MAX_TITLE_LENGTH,
     MAX_USERNAME_LENGTH,
-    VISIBILITY_LIST,
+    TYPE_DESCRIPTION_DICT,
+    TYPE_FIELD_RULE_DICT,
+    TYPE_LIST,
     VISIBILITY_PRIVATE,
     VISIBILITY_PUBLIC,
     PER_PAGE,
@@ -65,15 +65,29 @@ DELETE_LOAD_OPTION_LIST = [
 ]
 
 # kolom yg langsung disalin dari data bersih ke model
-ENTRY_COLUMN_FIELD_LIST = ["category_id", "title", "url", "address", "port", "username", "description", "visibility"]
+ENTRY_COLUMN_FIELD_LIST = ["category_id", "entry_type", "title", "url", "address", "port", "username", "description", "visibility"]
 
-# fungsi validasi tiap field khusus kategori
+# fungsi validasi tiap field khusus type
 FIELD_NORMALIZER_DICT = {"url": normalize_url, "address": normalize_address, "port": parse_port}
 
-# KATEGORI
-def get_category_rule(category):
-    """Aturan field ngikut kategori utamanya (Web › SAP tetep wajib URL kayak Web)."""
-    return CATEGORY_FIELD_RULE_DICT.get(get_root_category(category).name, DEFAULT_CATEGORY_FIELD_RULE)
+# TYPE & FOLDER
+def get_type_rule(entry_type):
+    """Aturan field form ngikut type link."""
+    return TYPE_FIELD_RULE_DICT[entry_type]
+
+def build_type_option_list():
+    """Data dropdown type + aturan field-nya (dipake JS form)."""
+    return [
+        {
+            "name": entry_type,
+            "description": TYPE_DESCRIPTION_DICT[entry_type],
+            "field_list": ",".join(rule["field_list"]),
+            "required_field_list": ",".join(rule["required_field_list"]),
+            "has_custom_field": "true" if rule["has_custom_field"] else "false",
+            "has_access_field": "true" if rule["has_access_field"] else "false",
+        }
+        for entry_type, rule in ((entry_type, get_type_rule(entry_type)) for entry_type in TYPE_LIST)
+    ]
 
 def list_active_category_option(user):
     """Pilihan kategori aktif buat isian Kriteria Pencarian Daftar Link: [(id, label lengkap)]."""
@@ -100,39 +114,44 @@ def get_category_from_id(user, raw_category_id, current_category_id=None):
     return category
 
 def build_category_option_list(category_list):
-    """Data dropdown kategori + aturan field-nya (dipake JS)."""
-    option_list = []
-    for category in category_list:
-        rule = get_category_rule(category)
-        option_list.append({
+    """Data dropdown folder (dipake JS buat dropdown bertingkat)."""
+    return [
+        {
             "id": category.id,
             "name": build_category_label(category),
             # buat dropdown bertingkat (entry_form.js): induk + nama tanpa jalur
             "parent_id": category.parent_id or "",
             "short_name": category.name,
-            "field_list": ",".join(rule["field_list"]),
-            "required_field_list": ",".join(rule["required_field_list"]),
-            "has_custom_field": "true" if rule["has_custom_field"] else "false",
-            "has_access_field": "true" if rule["has_access_field"] else "false",
-        })
-    return option_list
+        }
+        for category in category_list
+    ]
 
 # VALIDASI
 def validate_entry_data(user, data_dict, current_category_id=None):
-    """Cek & bersihin data utama. Return (clean_dict, category, error_list)."""
-    category = get_category_from_id(user, data_dict.get("category_id"), current_category_id)
-    if category is None:
-        return {}, None, [build_error("category_id", "Invalid category")]
+    """Cek & bersihin data utama. Return (clean_dict, error_list). Folder boleh kosong."""
+    category = None
+    if data_dict.get("category_id") not in (None, ""):
+        category = get_category_from_id(user, data_dict.get("category_id"), current_category_id)
+        if category is None:
+            return {}, [build_error("category_id", "Invalid folder")]
+    entry_type = data_dict.get("entry_type")
+    if entry_type not in TYPE_LIST:
+        return {}, [build_error("entry_type", "Choose a type")]
 
-    rule = get_category_rule(category)
+    rule = get_type_rule(entry_type)
     error_list = []
-    clean_dict = {"category_id": category.id}
+    # ga dipilih user: link di folder Public keliatan semua akun
+    clean_dict = {
+        "category_id": category.id if category is not None else None,
+        "entry_type": entry_type,
+        "visibility": VISIBILITY_PUBLIC if is_public_category(category) else VISIBILITY_PRIVATE,
+    }
 
     clean_dict["title"] = sanitize_text(data_dict.get("title"), max_length=MAX_TITLE_LENGTH)
     if not clean_dict["title"]:
         error_list.append(build_error("title", "Title is required"))
 
-    # field yg ga dipake kategori ini dikosongin
+    # field yg ga dipake type ini dikosongin
     for field_name in CATEGORY_SPECIFIC_FIELD_LIST:
         clean_dict[field_name] = None
         if field_name not in rule["field_list"]:
@@ -146,7 +165,7 @@ def validate_entry_data(user, data_dict, current_category_id=None):
         except ValueError as error:
             error_list.append(build_error(field_name, str(error)))
 
-    # username & access note cuma dipake kategori yg punya petunjuk akses (General ngga)
+    # username & access note cuma dipake type yg punya petunjuk akses (General ngga)
     clean_dict["username"] = None
     clean_dict["access_note"] = None
     if rule["has_access_field"]:
@@ -158,17 +177,11 @@ def validate_entry_data(user, data_dict, current_category_id=None):
         clean_dict["access_note"] = raw_access_note if raw_access_note.strip() else None
 
     clean_dict["description"] = sanitize_text(data_dict.get("description")) or None
+    return clean_dict, error_list
 
-    visibility = data_dict.get("visibility")
-    if visibility not in VISIBILITY_LIST:
-        error_list.append(build_error("visibility", "Choose Public or Private"))
-    clean_dict["visibility"] = visibility
-
-    return clean_dict, category, error_list
-
-def validate_custom_field_list(category, custom_field_pair_list):
-    """Cek field tambahan (khusus kategori General). Return (clean_list, error_list)."""
-    rule = get_category_rule(category)
+def validate_custom_field_list(entry_type, custom_field_pair_list):
+    """Cek field tambahan (khusus type General). Return (clean_list, error_list)."""
+    rule = get_type_rule(entry_type)
     if not rule["has_custom_field"]:
         return [], []
 
@@ -192,14 +205,21 @@ def validate_custom_field_list(category, custom_field_pair_list):
         clean_list.append({"field_label": clean_label, "field_content": clean_content, "sort_order": field_number})
     return clean_list, error_list
 
-DUPLICATE_TITLE_MESSAGE = "Title already used by another link in this category"
+DUPLICATE_TITLE_MESSAGE = "Title already used by another link in this folder"
+
+def build_same_folder_filter(category_id_set):
+    """Link di salah satu folder ini; None = link tanpa folder."""
+    condition_list = [AccessEntry.category_id.in_(category_id_set - {None})]
+    if None in category_id_set:
+        condition_list.append(AccessEntry.category_id.is_(None))
+    return db.or_(*condition_list)
 
 def find_duplicate_entry(owner, clean_dict, exclude_entry_id=None):
-    """Cari link lain dgn Title sama di kategori/sub yg sama (data pemilik + Public). URL/Address boleh sama."""
+    """Cari link lain dgn Title sama di folder yg sama (data pemilik + Public). URL/Address boleh sama."""
     # judul ga bedain huruf besar/kecil: "Portal HR" = "portal hr"
     query = db.select(AccessEntry).where(
         # private orang lain (walau keliatan admin / dibagi lewat group) ga ikut: judul private per user
-        build_shareable_entry_filter(owner), AccessEntry.category_id == clean_dict["category_id"],
+        build_shareable_entry_filter(owner), build_same_folder_filter({clean_dict["category_id"]}),
         db.func.lower(AccessEntry.title) == clean_dict["title"].lower(),
     )
     if exclude_entry_id is not None:
@@ -207,13 +227,13 @@ def find_duplicate_entry(owner, clean_dict, exclude_entry_id=None):
     return db.session.execute(query.limit(1)).scalar_one_or_none()
 
 def find_duplicate_entry_dict(user, clean_dict_list):
-    """Cek Title dobel semua baris import (per kategori/sub) dalam 1 query: {index baris: pesan}."""
+    """Cek Title dobel semua baris import (per folder) dalam 1 query: {index baris: pesan}."""
     if not clean_dict_list:
         return {}
     found_set = set(db.session.execute(
         db.select(AccessEntry.category_id, db.func.lower(AccessEntry.title)).where(
             build_shareable_entry_filter(user),
-            AccessEntry.category_id.in_({clean_dict["category_id"] for clean_dict in clean_dict_list}),
+            build_same_folder_filter({clean_dict["category_id"] for clean_dict in clean_dict_list}),
             db.func.lower(AccessEntry.title).in_({clean_dict["title"].lower() for clean_dict in clean_dict_list}),
         )
     ).tuples())
@@ -226,14 +246,15 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
                        existing_attachment_count=0, exclude_entry_id=None, current_category_id=None, check_duplicate=True,
                        owner=None):
     """Semua validasi create & update: (clean_dict, custom_list, upload_list). owner = pemilik link (default user)."""
-    clean_dict, category, error_list = validate_entry_data(user, data_dict, current_category_id)
-    # link Public cuma admin yg boleh bikin; punya user biasa (form, import, request ngakal) otomatis Private
-    if clean_dict.get("visibility") == VISIBILITY_PUBLIC and not is_admin(user):
-        clean_dict["visibility"] = VISIBILITY_PRIVATE
+    clean_dict, error_list = validate_entry_data(user, data_dict, current_category_id)
+    # naruh link di folder Public cuma admin; link Public lama punya user biasa boleh tetep di foldernya
+    if (clean_dict.get("visibility") == VISIBILITY_PUBLIC and not is_admin(user)
+            and clean_dict["category_id"] != current_category_id):
+        error_list.append(build_error("category_id", "Only admins can put links in the Public folder"))
 
     clean_custom_field_list = []
-    if category is not None:
-        clean_custom_field_list, custom_error_list = validate_custom_field_list(category, custom_field_pair_list)
+    if clean_dict:
+        clean_custom_field_list, custom_error_list = validate_custom_field_list(clean_dict["entry_type"], custom_field_pair_list)
         error_list.extend(custom_error_list)
 
     # lampiran dicek sekalian biar semua error keluar barengan
@@ -264,6 +285,7 @@ def build_entry_audit_dict(entry):
     return {
         "title": entry.title,
         "category_id": entry.category_id,
+        "entry_type": entry.entry_type,
         "url": entry.url,
         "address": entry.address,
         "port": entry.port,
@@ -322,9 +344,9 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
     )
     # dicek ulang setelah link dikunci (upload barengan ke link yg sama ga boleh lewat batas)
     enforce_entry_attachment_limit(entry, prepared_upload_list, [attachment.id for attachment in delete_attachment_list])
-    # visibilitas cuma boleh diganti pemiliknya
-    if not is_entry_owner(user, entry) or data_dict.get("visibility") == entry.visibility:
-        clean_dict["visibility"] = entry.visibility
+    # keluar-masuk folder Public (= ganti siapa yg bisa liat) cuma boleh pemiliknya
+    if not is_entry_owner(user, entry) and clean_dict["visibility"] != entry.visibility:
+        raise ValidationError([build_error("category_id", "Only the owner can move this link in or out of the Public folder")])
 
     old_data_dict = build_entry_audit_dict(entry)
     old_target = (entry.url, entry.address, entry.port)
@@ -420,7 +442,7 @@ def apply_entry_selection(user, query, selection, is_include_sub=True):
         build_text_selection_filter([AccessEntry.url, AccessEntry.address], selection["access"]),
         AccessEntry.user_id.in_(db.select(User.id).where(owner_condition)) if owner_condition is not None else None,
         AccessEntry.category_id.in_(list_scope_category_id(user, category_id_list, is_include_sub)) if category_id_list else None,
-        AccessEntry.visibility.in_(selection["visibility_list"]) if selection["visibility_list"] else None,
+        AccessEntry.entry_type.in_(selection["type_list"]) if selection["type_list"] else None,
         AccessEntry.status.in_(selection["status_list"]) if selection["status_list"] else None,
         build_date_range_filter(AccessEntry.created_at, *selection["created_range"]),
     ])
@@ -429,14 +451,14 @@ def apply_entry_selection(user, query, selection, is_include_sub=True):
 ENTRY_SORT_COLUMN_DICT = {
     "title": db.func.lower(AccessEntry.title),
     "category": db.select(db.func.lower(Category.name)).where(Category.id == AccessEntry.category_id).scalar_subquery(),
+    "entry_type": AccessEntry.entry_type,
     "access": db.func.lower(db.func.coalesce(db.func.nullif(AccessEntry.url, ""), AccessEntry.address)),
-    "visibility": AccessEntry.visibility,
     "status": AccessEntry.status,
     "owner": db.select(db.func.lower(User.full_name)).where(User.id == AccessEntry.user_id).scalar_subquery(),
     "created": AccessEntry.created_at,
 }
 
-def build_visible_entry_query(user, keyword=None, category_id=None, visibility=None, is_include_sub=True, selection=None,
+def build_visible_entry_query(user, keyword=None, category_id=None, is_include_sub=True, selection=None,
                               sort=None):
     """Query link yg boleh diliat user + filter + urutan (tabel & export)."""
     query = (
@@ -454,8 +476,6 @@ def build_visible_entry_query(user, keyword=None, category_id=None, visibility=N
         query = query.where(build_keyword_filter(search_column_list, clean_keyword))
     if category_id:
         query = query.where(AccessEntry.category_id.in_(list_scope_category_id(user, [category_id], is_include_sub)))
-    if visibility in VISIBILITY_LIST:
-        query = query.where(AccessEntry.visibility == visibility)
     if selection:
         query = apply_entry_selection(user, query, selection, is_include_sub)
         if selection.get("is_favorite_only"):
@@ -469,16 +489,16 @@ def build_visible_entry_query(user, keyword=None, category_id=None, visibility=N
         *build_order_list(sort, ENTRY_SORT_COLUMN_DICT, default_order_list, AccessEntry.id),
     )
 
-def search_visible_entries(user, keyword=None, category_id=None, visibility=None, page=1, per_page=PER_PAGE,
+def search_visible_entries(user, keyword=None, category_id=None, page=1, per_page=PER_PAGE,
                            is_include_sub=True, selection=None, sort=None):
     """Cari data yg boleh diliat user, hasilnya per halaman. Filter kategori ikut ngambil isi sub-nya."""
-    query = build_visible_entry_query(user, keyword, category_id, visibility, is_include_sub, selection, sort)
+    query = build_visible_entry_query(user, keyword, category_id, is_include_sub, selection, sort)
     return db.paginate(query, page=page, per_page=per_page, error_out=False)
 
-def list_visible_entries_for_export(user, keyword=None, category_id=None, visibility=None, max_count=EXPORT_MAX_ROW_COUNT,
+def list_visible_entries_for_export(user, keyword=None, category_id=None, max_count=EXPORT_MAX_ROW_COUNT,
                                     selection=None, sort=None):
     """Link hasil filter buat export, dibatesin. Return (entry_list, is_truncated)."""
-    query = build_visible_entry_query(user, keyword, category_id, visibility, selection=selection, sort=sort).limit(max_count + 1)
+    query = build_visible_entry_query(user, keyword, category_id, selection=selection, sort=sort).limit(max_count + 1)
     entry_list = db.session.execute(query).unique().scalars().all()
     return entry_list[:max_count], len(entry_list) > max_count
 

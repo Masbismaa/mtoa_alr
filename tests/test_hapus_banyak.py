@@ -23,7 +23,7 @@ def remaining_title_list():
 def test_admin_deletes_selected_links_and_each_is_audited(admin_client, admin_user, registered_user, category_dict,
                                                           make_file_storage, sample_file_dict):
     """Positive: admin hapus banyak link, tiap link kecatat di audit."""
-    web = category_dict["Web"]
+    web = "Web"
     own = create_access_entry(admin_user, build_service_dict(web, title="Punya Admin", url="https://admin.spindo.com"),
                               upload_file_list=[make_file_storage(sample_file_dict["png"], "foto.png")])
     other_public = make_entry(registered_user, web, "Public Orang", visibility=VISIBILITY_PUBLIC)
@@ -43,7 +43,7 @@ def test_admin_deletes_selected_links_and_each_is_audited(admin_client, admin_us
 
 def test_private_link_of_other_user_is_skipped(admin_client, registered_user, category_dict):
     """Negative (security): link Private orang lain ga ikut kehapus walau id-nya dikirim (admin cuma boleh liat)."""
-    private_entry = make_entry(registered_user, category_dict["Web"], "Private Orang")
+    private_entry = make_entry(registered_user, "Web", "Private Orang")
     response = admin_client.post(API_URL, json={"entry_id_list": [private_entry.id]})
     assert response.get_json()["data"]["deleted_count"] == 0
     assert remaining_title_list() == ["Private Orang"]
@@ -51,7 +51,7 @@ def test_private_link_of_other_user_is_skipped(admin_client, registered_user, ca
 
 def test_non_admin_cannot_bulk_delete(logged_in_client, registered_user, category_dict):
     """Negative (security): user biasa ditolak, walau link-nya punya sendiri."""
-    entry = make_entry(registered_user, category_dict["Web"], "Punya Sendiri")
+    entry = make_entry(registered_user, "Web", "Punya Sendiri")
     response = logged_in_client.post(API_URL, json={"entry_id_list": [entry.id]})
     assert response.status_code == 403
     assert remaining_title_list() == ["Punya Sendiri"]
@@ -71,7 +71,7 @@ def test_bulk_delete_requires_login(client):
 
 def test_table_payload_marks_deletable_rows_for_admin(admin_client, admin_user, category_dict, read_entry_table):
     """Positive: admin dapet URL hapus banyak & tanda baris yg boleh dicentang."""
-    make_entry(admin_user, category_dict["Web"], "Punya Admin")
+    make_entry(admin_user, "Web", "Punya Admin")
     payload = read_entry_table(admin_client, "/entries/?run=1")
     assert payload["bulk_delete_url"] == API_URL
     assert [row["can_delete"] for row in payload["rows"]] == [True]
@@ -79,7 +79,7 @@ def test_table_payload_marks_deletable_rows_for_admin(admin_client, admin_user, 
 
 def test_table_payload_has_no_bulk_delete_for_regular_user(logged_in_client, registered_user, category_dict, read_entry_table):
     """Negative: user biasa ga dapet kolom centang sama sekali, walau link-nya punya sendiri."""
-    make_entry(registered_user, category_dict["Web"], "Punya Sendiri")
+    make_entry(registered_user, "Web", "Punya Sendiri")
     payload = read_entry_table(logged_in_client, "/entries/?run=1")
     assert payload["bulk_delete_url"] is None
     assert [row["can_delete"] for row in payload["rows"]] == [False]

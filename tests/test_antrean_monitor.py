@@ -56,7 +56,7 @@ def test_old_worker_cannot_write_after_recovery(app, monkeypatch):
 
 def test_monitor_saves_batches_without_loading_secrets(app, registered_user, category_dict, monkeypatch):
     for number in range(25):
-        db.session.add(AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id,
+        db.session.add(AccessEntry(user_id=registered_user.id, entry_type="Web",
                                   title=f"Link {number}", url="https://example.test"))
     db.session.commit()
     monkeypatch.setattr(link_check_service, "check_target", lambda target, **kwargs:

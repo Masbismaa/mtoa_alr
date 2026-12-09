@@ -14,10 +14,10 @@ TableColumn = namedtuple(
 
 ENTRY_COLUMN_LIST = [
     TableColumn("title", "Title", 180, is_hideable=False, filter_key="title"),
-    TableColumn("category", "Category", 110, filter_key="category_id"),
+    TableColumn("category", "Folder", 110, filter_key="category_id"),
     TableColumn("access", "URL / Address", 170, filter_key="access"),
     TableColumn("description", "Description", 180, is_sortable=False, is_default_hidden=True),
-    TableColumn("visibility", "Visibility", 90, filter_key="visibility"),
+    TableColumn("entry_type", "Type", 90, filter_key="entry_type"),
     TableColumn("status", "Link Status", 110, filter_key="status"),
     TableColumn("attachment", "Attachments", 80, is_sortable=False, is_default_hidden=True),
     TableColumn("owner", "Created By", 110, filter_key="owner"),

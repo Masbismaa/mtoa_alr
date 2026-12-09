@@ -111,7 +111,7 @@ def test_cgnat_blocked_even_in_intranet_mode():
 
 def test_quota_counts_previously_stored_files(app, registered_user, category_dict):
     from app.models import AccessEntry
-    entry = AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id, title="Quota")
+    entry = AccessEntry(user_id=registered_user.id, entry_type="Web", title="Quota")
     entry.attachment_list.append(Attachment(user_id=registered_user.id, original_filename="old.txt",
                                            stored_filename="old.txt", content_type="text/plain", file_size=8))
     db.session.add(entry)

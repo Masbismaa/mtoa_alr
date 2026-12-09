@@ -77,3 +77,85 @@
     padding-left: 0;
   }
 }
+/* pohon folder ala file explorer di panel kiri halaman isi folder */
+.folder-tree-list {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+}
+
+.folder-tree-list .folder-tree-list {
+  padding-left: 1rem;
+}
+
+.folder-tree-item {
+  position: relative;
+}
+
+.folder-tree-link {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.3rem 0.5rem 0.3rem 1.6rem;
+  border-radius: var(--tblr-border-radius);
+  color: var(--tblr-body-color);
+}
+
+.folder-tree-link:hover {
+  background: var(--tblr-bg-surface-secondary);
+  text-decoration: none;
+}
+
+.folder-tree-link.active {
+  background: var(--tblr-primary-lt);
+  color: var(--tblr-primary);
+  font-weight: 600;
+}
+
+.folder-tree-count {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--tblr-secondary);
+}
+
+/* panah buka-tutup nempel di kiri nama folder */
+.folder-tree-toggle {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--tblr-border-radius);
+  color: var(--tblr-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.folder-tree-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.folder-tree-toggle:hover {
+  background: var(--tblr-bg-surface-secondary);
+}
+
+.folder-tree-toggle .icon {
+  transition: transform 0.15s;
+}
+
+details[open] > .folder-tree-toggle .icon {
+  transform: rotate(90deg);
+}
+
+@media (min-width: 992px) {
+  .folder-tree-panel {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}

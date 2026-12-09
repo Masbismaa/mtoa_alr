@@ -7,12 +7,12 @@ from app.extensions import db
 from app.models import AccessEntry, AuditLog, Category
 from app.services import import_service
 from app.services.access_entry_service import create_access_entry
-from app.services.category_service import build_category_label
+from app.services.category_service import build_category_label, create_category, create_sub_category
 from app.utils.constants import AUDIT_ACTION_CREATE, AUDIT_ACTION_IMPORT
 from tests.conftest import build_office_zip_bytes
 from tests.test_entry_routes import build_service_dict
 
-HEADER_LIST = ["Title", "Category", "URL", "Address", "Port", "Username", "Access Note", "Description", "Visibility"]
+HEADER_LIST = ["Title", "Type", "Folder", "URL", "Address", "Port", "Username", "Access Note", "Description"]
 
 
 def build_xlsx(row_list, header_list=HEADER_LIST):
@@ -38,48 +38,49 @@ def count_entry():
 
 
 def web_row(title, url, **override):
-    row = {"Title": title, "Category": "Web", "URL": url, "Address": "", "Port": "", "Username": "",
-           "Access Note": "", "Description": "", "Visibility": ""}
+    row = {"Title": title, "Type": "Web", "Folder": "", "URL": url, "Address": "", "Port": "", "Username": "",
+           "Access Note": "", "Description": ""}
     row.update(override)
     return [row[header] for header in HEADER_LIST]
 
 
-def test_template_download_has_columns_and_categories(logged_in_client, registered_user, category_dict):
-    """Positive: template berisi judul kolom yg dipake import + daftar kategori aktif."""
-    sap = Category(parent_id=category_dict["Web"].id, user_id=registered_user.id, name="SAP", is_active=True)
-    db.session.add(sap)
-    db.session.commit()
+def make_office_folder(user):
+    """Helper: folder Kantor › SAP punya user."""
+    office = create_category(user, {"name": "Kantor", "description": ""})
+    return create_sub_category(user, office, {"name": "SAP", "description": ""})
+
+
+def test_template_download_has_columns_types_and_folders(logged_in_client, registered_user, category_dict):
+    """Positive: template berisi judul kolom yg dipake import + daftar type + folder yg bisa dipake (Public ga, user biasa)."""
+    make_office_folder(registered_user)
     response = logged_in_client.get("/entries/import/template")
     assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
     workbook = load_workbook(io.BytesIO(response.data))
-    assert workbook.sheetnames == ["Links", "Guide", "Categories"]
+    assert workbook.sheetnames == ["Links", "Guide", "Types", "Folders"]
     header_list = [cell.value for cell in workbook["Links"][5]]
-    # user biasa selalu Private -> template-nya tanpa kolom Visibility
-    assert header_list == ["Title *", "Category *"] + HEADER_LIST[2:-1]
-    category_list = [row[0] for row in workbook["Categories"].iter_rows(min_row=6, values_only=True)]
-    assert "Web" in category_list and "Web › SAP" in category_list
+    assert header_list == ["Title *", "Type *"] + HEADER_LIST[2:]
+    type_list = [row[0] for row in workbook["Types"].iter_rows(min_row=6, values_only=True)]
+    assert type_list == ["Web", "Application", "Network", "General"]
+    folder_list = [row[0] for row in workbook["Folders"].iter_rows(min_row=6, values_only=True)]
+    assert folder_list == ["Kantor", "Kantor › SAP"]
     validation_range_list = [str(validation.sqref) for validation in workbook["Links"].data_validations.dataValidation]
-    assert "B6:B505" in validation_range_list and "I6:I505" not in validation_range_list
+    assert "B6:B505" in validation_range_list and "C6:C505" in validation_range_list
     guide_text = " ".join(str(cell) for row in workbook["Guide"].iter_rows(values_only=True) for cell in row if cell)
-    assert "Every imported link is saved as Private" in guide_text
+    assert "only admins can import into it" in guide_text
 
 
-def test_admin_template_has_visibility_column(admin_client, category_dict):
-    """Positive: template admin punya kolom Visibility + dropdown Private/Public."""
+def test_admin_template_lists_public_folder(admin_client, category_dict):
+    """Positive: template admin bisa milih folder Public."""
     workbook = load_workbook(io.BytesIO(admin_client.get("/entries/import/template").data))
-    assert [cell.value for cell in workbook["Links"][5]][-1] == "Visibility"
-    validation_range_list = [str(validation.sqref) for validation in workbook["Links"].data_validations.dataValidation]
-    assert "I6:I505" in validation_range_list
+    assert "Public" in [row[0] for row in workbook["Folders"].iter_rows(min_row=6, values_only=True)]
 
 
 def test_filled_official_template_imports(logged_in_client, registered_user, category_dict):
     """Positive: template resmi (header di bawah kop) diisi pake nilai dropdown -> ke-import sebagai Private."""
-    sap = Category(parent_id=category_dict["Web"].id, user_id=registered_user.id, name="SAP", is_active=True)
-    db.session.add(sap)
-    db.session.commit()
+    sap = make_office_folder(registered_user)
     workbook = load_workbook(io.BytesIO(logged_in_client.get("/entries/import/template").data))
     sheet = workbook["Links"]
-    for column_index, value in enumerate(["SAP Prod", "Web › SAP", "https://sap.spindo.com", "", None, "", "", ""], start=1):
+    for column_index, value in enumerate(["SAP Prod", "Web", "Kantor › SAP", "https://sap.spindo.com", "", None, "", "", ""], start=1):
         sheet.cell(row=6, column=column_index, value=value)
     buffer = io.BytesIO()
     workbook.save(buffer)
@@ -98,13 +99,11 @@ def test_empty_official_template_has_nothing_to_import(logged_in_client, categor
 
 def test_import_creates_all_rows_with_access_note(logged_in_client, registered_user, category_dict):
     """Positive: semua baris bener -> kesimpen semua (milik yg upload), access note kesimpen, kecatat audit."""
-    sap = Category(parent_id=category_dict["Web"].id, user_id=registered_user.id, name="SAP", is_active=True)
-    db.session.add(sap)
-    db.session.commit()
+    sap = make_office_folder(registered_user)
     content = build_xlsx([
-        web_row("Portal HR", "https://hr.spindo.com", **{"Access Note": "Login via SSO", "Visibility": "Public"}),
-        web_row("SAP Prod", "https://sap.spindo.com", Category="web > sap"),
-        ["Switch Core", "Network", "", "10.0.0.2", 22, "admin", "", "", "private"],
+        web_row("Portal HR", "https://hr.spindo.com", **{"Access Note": "Login via SSO"}),
+        web_row("SAP Prod", "https://sap.spindo.com", Folder="kantor > sap"),
+        ["Switch Core", "network", "", "", "10.0.0.2", 22, "admin", "", ""],
     ])
     response = post_import(logged_in_client, content)
     assert response.status_code == 302 and "/entries/" in response.location
@@ -112,9 +111,9 @@ def test_import_creates_all_rows_with_access_note(logged_in_client, registered_u
     assert [(entry.title, entry.user_id) for entry in entry_list] == [
         ("Portal HR", registered_user.id), ("SAP Prod", registered_user.id), ("Switch Core", registered_user.id),
     ]
-    # baris Public dari user biasa ikut Private (Public cuma admin)
-    assert entry_list[0].visibility == "private" and entry_list[2].visibility == "private"
-    assert entry_list[1].category_id == sap.id and entry_list[2].port == 22
+    assert {entry.visibility for entry in entry_list} == {"private"}
+    assert entry_list[0].category_id is None and entry_list[1].category_id == sap.id
+    assert entry_list[2].entry_type == "Network" and entry_list[2].port == 22
     assert entry_list[0].access_note == "Login via SSO"
     import_log = db.session.execute(db.select(AuditLog).filter_by(action=AUDIT_ACTION_IMPORT)).scalar_one()
     assert import_log.new_data == {"row_count": 3, "filename": "links.xlsx"}
@@ -133,7 +132,7 @@ def test_one_bad_row_imports_nothing(logged_in_client, category_dict):
 
 def test_same_url_inside_file_and_database_allowed(logged_in_client, registered_user, category_dict):
     """Positive: URL kembar antar baris & sama dgn database boleh, asal Title beda."""
-    create_access_entry(registered_user, build_service_dict(category_dict["Web"], title="Lama", url="https://lama.spindo.com"))
+    create_access_entry(registered_user, build_service_dict("Web", title="Lama", url="https://lama.spindo.com"))
     content = build_xlsx([
         web_row("A", "https://baru.spindo.com"),
         web_row("B", "https://baru.spindo.com"),
@@ -144,8 +143,8 @@ def test_same_url_inside_file_and_database_allowed(logged_in_client, registered_
 
 
 def test_duplicate_title_inside_file_and_against_database(logged_in_client, registered_user, category_dict):
-    """Negative: judul kembar di kategori yg sama (antar baris & ke database) ditolak, URL beda pun."""
-    create_access_entry(registered_user, build_service_dict(category_dict["Web"], title="Lama", url="https://lama.spindo.com"))
+    """Negative: judul kembar di folder yg sama (antar baris & ke database) ditolak, URL beda pun."""
+    create_access_entry(registered_user, build_service_dict("Web", title="Lama", url="https://lama.spindo.com"))
     content = build_xlsx([
         web_row("Baru", "https://a.spindo.com"),
         web_row("baru", "https://b.spindo.com"),
@@ -153,25 +152,32 @@ def test_duplicate_title_inside_file_and_against_database(logged_in_client, regi
     ])
     html_text = post_import(logged_in_client, content).get_data(as_text=True)
     assert "Row 3: Same Title as row 2" in html_text
-    assert "Row 4: Title already used by another link in this category" in html_text
+    assert "Row 4: Title already used by another link in this folder" in html_text
     assert count_entry() == 1
 
-def test_unknown_category_and_bad_visibility(admin_client, category_dict):
-    """Negative: kategori ga dikenal / visibilitas aneh (template admin) -> error jelas."""
-    content = build_xlsx([web_row("A", "https://a.spindo.com", Category="Ngasal"),
-                          web_row("B", "https://b.spindo.com", Visibility="Rahasia")])
+def test_unknown_folder_and_bad_type(admin_client, category_dict):
+    """Negative: folder ga dikenal / type aneh -> error jelas."""
+    content = build_xlsx([web_row("A", "https://a.spindo.com", Folder="Ngasal"),
+                          web_row("B", "https://b.spindo.com", Type="Rahasia")])
     html_text = post_import(admin_client, content).get_data(as_text=True)
-    assert "Row 2: Unknown or inactive category" in html_text and "tick &#34;Create categories" in html_text
-    assert "Row 3: Visibility must be Public or Private" in html_text
+    assert "Row 2: Unknown or inactive folder" in html_text and "tick &#34;Create folders" in html_text
+    assert "Row 3: Unknown type &#34;Rahasia&#34;" in html_text
 
 
-def test_inactive_category_rejected(logged_in_client, category_dict):
-    """Negative: kategori nonaktif ga bisa dipake import (sama kayak form)."""
-    printer = Category(name="Printer", is_active=False)
+def test_inactive_category_rejected(logged_in_client, registered_user, category_dict):
+    """Negative: folder nonaktif ga bisa dipake import (sama kayak form)."""
+    printer = Category(name="Printer", user_id=registered_user.id, is_active=False)
     db.session.add(printer)
     db.session.commit()
-    content = build_xlsx([["Printer Lt 2", "Printer", "", "", "", "", "", "", ""]])
-    assert "Unknown or inactive category" in post_import(logged_in_client, content).get_data(as_text=True)
+    content = build_xlsx([["Printer Lt 2", "General", "Printer", "", "", "", "", "", ""]])
+    assert "Unknown or inactive folder" in post_import(logged_in_client, content).get_data(as_text=True)
+
+
+def test_user_cannot_import_into_public_folder(logged_in_client, category_dict):
+    """Negative (security): user biasa ga bisa naruh link di folder Public lewat import."""
+    content = build_xlsx([web_row("Nyusup", "https://nyusup.spindo.com", Folder="Public")])
+    assert "Unknown or inactive folder" in post_import(logged_in_client, content).get_data(as_text=True)
+    assert count_entry() == 0
 
 
 def test_dangerous_or_wrong_files_rejected(logged_in_client, category_dict, sample_file_dict):
@@ -185,8 +191,8 @@ def test_dangerous_or_wrong_files_rejected(logged_in_client, category_dict, samp
 
 def test_missing_columns_and_empty_file(logged_in_client, category_dict):
     """Negative: kolom wajib ga ada / file kosong -> pesan jelas."""
-    no_category = build_xlsx([["A", "https://a.spindo.com"]], header_list=["Title", "URL"])
-    assert "Missing column(s): Category" in post_import(logged_in_client, no_category).get_data(as_text=True)
+    no_type = build_xlsx([["A", "https://a.spindo.com"]], header_list=["Title", "URL"])
+    assert "Missing column(s): Type" in post_import(logged_in_client, no_type).get_data(as_text=True)
     assert "no links to import" in post_import(logged_in_client, build_xlsx([])).get_data(as_text=True)
 
 
@@ -206,12 +212,12 @@ def test_import_requires_login(client):
 
 def test_filled_column_not_used_by_category_is_rejected(logged_in_client, category_dict):
     """Negative (data hilang): access note di baris General & URL di baris Network ditolak, bukan dibuang diem-diem."""
-    general_row = web_row("Catatan", "", Category="General", **{"Access Note": "Login via SSO"})
-    network_row = web_row("Switch", "https://switch.spindo.com", Category="Network", Address="10.0.0.9")
+    general_row = web_row("Catatan", "", Type="General", **{"Access Note": "Login via SSO"})
+    network_row = web_row("Switch", "https://switch.spindo.com", Type="Network", Address="10.0.0.9")
     response = post_import(logged_in_client, build_xlsx([general_row, network_row]))
     html_text = response.get_data(as_text=True)
-    assert "Row 2: Access Note is not used by category General" in html_text
-    assert "Row 3: URL is not used by category Network" in html_text
+    assert "Row 2: Access Note is not used by type General" in html_text
+    assert "Row 3: URL is not used by type Network" in html_text
     assert count_entry() == 0
 
 
@@ -243,13 +249,13 @@ def test_import_query_count_does_not_grow_per_row(app, registered_user, category
 
 
 def test_admin_import_keeps_public(admin_client, admin_user, category_dict):
-    """Positive: admin boleh import link Public."""
-    response = post_import(admin_client, build_xlsx([web_row("Portal Umum", "https://umum.spindo.com", Visibility="Public")]))
+    """Positive: admin boleh import link ke folder Public -> link-nya Public."""
+    response = post_import(admin_client, build_xlsx([web_row("Portal Umum", "https://umum.spindo.com", Folder="public")]))
     assert response.status_code == 302
     assert db.session.execute(db.select(AccessEntry.visibility)).scalar_one() == "public"
 
 
-# KATEGORI BARU LEWAT IMPORT (centang "Create categories that don't exist yet")
+# FOLDER BARU LEWAT IMPORT (centang "Create folders that don't exist yet")
 
 def list_category_path(user):
     return sorted(build_category_label(category) for category in db.session.execute(
@@ -257,36 +263,36 @@ def list_category_path(user):
 
 
 def test_create_category_option_creates_missing_paths(logged_in_client, registered_user, category_dict):
-    """Positive: opsi create category bikin jalur kategori yg belum ada."""
+    """Positive: opsi create folder bikin jalur folder yg belum ada."""
     content = build_xlsx([
-        web_row("Absensi", "https://absensi.spindo.com", Category="Web > Absensi"),
-        web_row("Absensi 2", "https://absensi2.spindo.com", Category="web › absensi"),
-        web_row("Server Proyek", "", Category="Proyek X > Server", Address="10.9.9.9"),
+        web_row("Absensi", "https://absensi.spindo.com", Folder="HR > Absensi"),
+        web_row("Absensi 2", "https://absensi2.spindo.com", Folder="hr › absensi"),
+        web_row("Server Proyek", "", Type="Application", Folder="Proyek X > Server", Address="10.9.9.9"),
     ])
     response = post_import(logged_in_client, content, is_create_category=True)
     assert response.status_code == 302
-    assert list_category_path(registered_user) == ["Proyek X", "Proyek X › Server", "Web › Absensi"]
+    assert list_category_path(registered_user) == ["HR", "HR › Absensi", "Proyek X", "Proyek X › Server"]
     category_by_title = {entry.title: build_category_label(entry.category)
                          for entry in db.session.execute(db.select(AccessEntry)).scalars()}
-    assert category_by_title == {"Absensi": "Web › Absensi", "Absensi 2": "Web › Absensi", "Server Proyek": "Proyek X › Server"}
+    assert category_by_title == {"Absensi": "HR › Absensi", "Absensi 2": "HR › Absensi", "Server Proyek": "Proyek X › Server"}
     category_log_count = db.session.execute(db.select(db.func.count(AuditLog.id)).where(
         AuditLog.entity_type == "categories", AuditLog.action == AUDIT_ACTION_CREATE)).scalar()
-    assert category_log_count == 3
+    assert category_log_count == 4
     html_text = logged_in_client.get(response.location).get_data(as_text=True)
-    assert "3 links imported, 3 new categories: Web › Absensi, Proyek X, Proyek X › Server" in html_text
+    assert "3 links imported, 4 new folders: HR, HR › Absensi, Proyek X and 1 more" in html_text
 
 
-def test_new_sub_category_keeps_main_category_rule(logged_in_client, registered_user, category_dict):
-    """Negative: sub baru di Web tetep wajib URL kayak Web -> ditolak, kategori barunya ikut batal."""
-    content = build_xlsx([web_row("Tanpa URL", "", Category="Web > Absensi")])
+def test_new_folder_rolled_back_when_type_rule_fails(logged_in_client, registered_user, category_dict):
+    """Negative: link Web tanpa URL di folder baru -> ditolak, folder barunya ikut batal."""
+    content = build_xlsx([web_row("Tanpa URL", "", Folder="HR > Absensi")])
     html_text = post_import(logged_in_client, content, is_create_category=True).get_data(as_text=True)
     assert "Row 2: URL is required" in html_text
     assert list_category_path(registered_user) == [] and count_entry() == 0
 
 
 def test_bad_row_rolls_back_new_categories(logged_in_client, registered_user, category_dict):
-    """Negative: 1 baris lain salah -> ga ada link & ga ada kategori baru yg kesimpen."""
-    content = build_xlsx([web_row("Absensi", "https://absensi.spindo.com", Category="Web > Absensi"),
+    """Negative: 1 baris lain salah -> ga ada link & ga ada folder baru yg kesimpen."""
+    content = build_xlsx([web_row("Absensi", "https://absensi.spindo.com", Folder="HR > Absensi"),
                           web_row("Rusak", "")])
     html_text = post_import(logged_in_client, content, is_create_category=True).get_data(as_text=True)
     assert "Nothing was imported" in html_text and "Row 3: URL is required" in html_text
@@ -295,42 +301,35 @@ def test_bad_row_rolls_back_new_categories(logged_in_client, registered_user, ca
 
 
 def test_option_off_never_creates_category(logged_in_client, registered_user, category_dict):
-    """Negative: ga dicentang -> kategori baru ga dibikin, baris ditolak (typo ga jadi kategori sampah)."""
-    content = build_xlsx([web_row("Absensi", "https://absensi.spindo.com", Category="Web > Absnsi")])
+    """Negative: ga dicentang -> folder baru ga dibikin, baris ditolak (typo ga jadi folder sampah)."""
+    content = build_xlsx([web_row("Absensi", "https://absensi.spindo.com", Folder="HR > Absnsi")])
     html_text = post_import(logged_in_client, content).get_data(as_text=True)
-    assert "Unknown or inactive category &#34;Web &gt; Absnsi&#34;" in html_text
+    assert "Unknown or inactive folder &#34;HR &gt; Absnsi&#34;" in html_text
     assert list_category_path(registered_user) == [] and count_entry() == 0
 
 
 def test_create_category_follows_category_rules(logged_in_client, registered_user, category_dict):
-    """Negative: kategori dari import ikut aturan menu Categories."""
+    """Negative: folder dari import ikut aturan menu Folders."""
     db.session.add(Category(name="Printer", user_id=registered_user.id, is_active=False))
     db.session.commit()
     content = build_xlsx([
-        web_row("Dalam", "https://dalam.spindo.com", Category="Web > A1 > B2 > C3 > D4"),
-        web_row("Pendek", "https://pendek.spindo.com", Category="Web > X"),
-        web_row("Panjang", "https://panjang.spindo.com", Category="Web > " + "N" * 51),
-        web_row("Printer", "https://printer.spindo.com", Category="Printer > Lantai 2"),
+        web_row("Dalam", "https://dalam.spindo.com", Folder="HR > A1 > B2 > C3"),
+        web_row("Pendek", "https://pendek.spindo.com", Folder="X"),
+        web_row("Panjang", "https://panjang.spindo.com", Folder="HR > " + "N" * 51),
+        web_row("Printer", "https://printer.spindo.com", Folder="Printer > Lantai 2"),
     ])
     html_text = post_import(logged_in_client, content, is_create_category=True).get_data(as_text=True)
-    assert "Row 2: Can&#39;t create category &#34;Web › A1 › B2 › C3 › D4&#34;: Categories can be at most 4 levels deep" in html_text
-    assert "Row 3: Can&#39;t create category &#34;Web › X&#34;: Category name must be at least 2 characters" in html_text
-    assert "Row 4: Can&#39;t create category" in html_text and "at most 50 characters" in html_text
-    assert "Row 5: Can&#39;t create category &#34;Printer&#34;: Category &#34;Printer&#34; already exists at this level" in html_text
+    assert "Row 2: Can&#39;t create folder &#34;HR › A1 › B2 › C3&#34;: Folders can be at most 3 levels deep" in html_text
+    assert "Row 3: Can&#39;t create folder &#34;X&#34;: Folder name must be at least 2 characters" in html_text
+    assert "Row 4: Can&#39;t create folder" in html_text and "at most 50 characters" in html_text
+    assert "Row 5: Can&#39;t create folder &#34;Printer&#34;: Folder &#34;Printer&#34; already exists at this level" in html_text
     assert list_category_path(registered_user) == ["Printer"] and count_entry() == 0
 
 
-def test_template_category_dropdown_only_warns(logged_in_client, category_dict):
-    """Positive: dropdown Category di template cuma peringatan, jadi jalur kategori baru tetep bisa diketik."""
+def test_template_category_dropdown_only_warns(logged_in_client, registered_user, category_dict):
+    """Positive: dropdown Folder di template cuma peringatan (jalur folder baru tetep bisa diketik), Type ditolak kalau ngasal."""
+    make_office_folder(registered_user)
     workbook = load_workbook(io.BytesIO(logged_in_client.get("/entries/import/template").data))
-    category_validation = next(validation for validation in workbook["Links"].data_validations.dataValidation
-                               if str(validation.sqref).startswith("B"))
-    assert category_validation.errorStyle == "warning"
-
-
-def test_non_admin_visibility_column_is_ignored(logged_in_client, category_dict):
-    """Positive: kolom Visibility dari user biasa diabaikan."""
-    content = build_xlsx([web_row("A", "https://a.spindo.com", Visibility="Public"),
-                          web_row("B", "https://b.spindo.com", Visibility="Ngasal")])
-    assert post_import(logged_in_client, content).status_code == 302
-    assert set(db.session.execute(db.select(AccessEntry.visibility)).scalars()) == {"private"}
+    validation_dict = {str(validation.sqref)[0]: validation for validation in workbook["Links"].data_validations.dataValidation}
+    assert validation_dict["C"].errorStyle == "warning"
+    assert validation_dict["B"].errorStyle != "warning"

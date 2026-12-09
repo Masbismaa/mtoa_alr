@@ -3,29 +3,28 @@ from flask import current_app, request, url_for
 
 from app.security.access_policy import is_admin
 
-# parameter URL yg ikut nentuin menu mana yg aktif (misal filter visibilitas di Daftar Link)
-NAV_MATCH_QUERY_KEY_LIST = ["visibility", "favorite"]
+# parameter URL yg ikut nentuin menu mana yg aktif (misal filter favorit di Daftar Link)
+NAV_MATCH_QUERY_KEY_LIST = ["favorite"]
 
 # endpoint yg belum ada tampil "Segera"; menu tanpa akses tampil dikunci
 SIDEBAR_SECTION_LIST = [
     {"title": "Overview", "item_list": [
         {"label": "Dashboard", "endpoint": "main.dashboard", "icon": "dashboard"},
     ]},
+    # link selalu ada di folder; Add Link lewat tombol "Add Link here" di tiap folder
+    {"title": "Folders", "item_list": [
+        {"label": "Public Folder", "endpoint": "categories.public", "icon": "globe"},
+        {"label": "Private Folder", "endpoint": "categories.index", "icon": "lock"},
+    ]},
     {"title": "Data", "item_list": [
-        {"label": "Links", "icon": "link", "child_list": [
-            {"label": "All Links", "endpoint": "entries.index"},
-            {"label": "Add Link", "endpoint": "entries.create"},
-            {"label": "Import Links", "endpoint": "entries.import_page"},
-            {"label": "Public Links", "endpoint": "entries.index", "query_dict": {"visibility": "public"}},
-            {"label": "Private Links", "endpoint": "entries.index", "query_dict": {"visibility": "private"}},
-            {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}},
-        ]},
+        {"label": "Search Links", "endpoint": "entries.index", "icon": "search"},
+        {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}, "icon": "star"},
+        {"label": "Import Links", "endpoint": "entries.import_page", "icon": "upload"},
         {"label": "Groups", "endpoint": "groups.index", "icon": "group"},
     ]},
     {"title": "Manage", "item_list": [
         {"label": "Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
         {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
-        {"label": "Categories", "endpoint": "categories.index", "icon": "category"},
     ]},
     # Settings & Logout ada di menu profil kanan atas
     {"title": "Administration", "item_list": [

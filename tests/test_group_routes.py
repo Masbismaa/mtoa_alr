@@ -4,12 +4,13 @@ from app.models import GroupEntry, GroupMember
 from app.services.access_entry_service import create_access_entry
 from app.services.group_service import accept_invitation, create_group, invite_member
 from app.utils.constants import GROUP_MEMBER_STATUS_INVITED, VISIBILITY_PRIVATE
+from tests.conftest import entry_place
 
 
 def create_entry(user, category, title, url):
     """Helper: bikin link private."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": url,
+        **entry_place(category), "title": title, "url": url,
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     })
@@ -55,7 +56,7 @@ def test_invite_member_via_form(logged_in_client, registered_user, other_user):
 def test_add_existing_entry_via_form(logged_in_client, registered_user, category_dict):
     """Positive: tambah link yg udah ada -> muncul di halaman group."""
     group = create_group(registered_user, {"name": "Tim Network"})
-    entry = create_entry(registered_user, category_dict["Web"], "Portal Absensi", "https://absen.spindo.com")
+    entry = create_entry(registered_user, "Web", "Portal Absensi", "https://absen.spindo.com")
     response = logged_in_client.post(f"/groups/{group.id}/entries", data={"entry_id": str(entry.id)})
     assert response.status_code == 302
     assert "Portal Absensi" in logged_in_client.get(f"/groups/{group.id}").get_data(as_text=True)
@@ -65,7 +66,7 @@ def test_create_entry_directly_into_group(logged_in_client, registered_user, cat
     """Positive: tombol Link Baru di group -> abis simpan langsung masuk group."""
     group = create_group(registered_user, {"name": "Tim Network"})
     response = logged_in_client.post("/entries/new", data={
-        "category_id": str(category_dict["Web"].id),
+        "entry_type": "Web",
         "title": "Portal Baru",
         "url": "https://baru.spindo.com",
         "visibility": VISIBILITY_PRIVATE,

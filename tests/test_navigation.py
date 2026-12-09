@@ -8,32 +8,32 @@ def get_title_list(section_list):
 
 
 def test_admin_section_locked_for_user(app, registered_user, admin_user):
-    """Positive & negative (RBAC): menu Kelola dikunci buat user biasa kecuali Categories."""
+    """Positive & negative (RBAC): menu Kelola (Users, Backup) dikunci semua buat user biasa."""
     with app.test_request_context("/"):
         user_section_list = build_sidebar_section_list(registered_user, "main.home")
         admin_section_list = build_sidebar_section_list(admin_user, "main.home")
     assert "Manage" in get_title_list(user_section_list)
     user_manage_item_list = next(section["item_list"] for section in user_section_list if section["title"] == "Manage")
     admin_manage_item_list = next(section["item_list"] for section in admin_section_list if section["title"] == "Manage")
-    assert all(item.get("is_locked") for item in user_manage_item_list if item["label"] != "Categories")
-    assert not next(item for item in user_manage_item_list if item["label"] == "Categories").get("is_locked")
+    assert [item["label"] for item in user_manage_item_list] == ["Users", "Backup & Restore"]
+    assert all(item.get("is_locked") for item in user_manage_item_list)
     assert not any(item.get("is_locked") for item in admin_manage_item_list)
-    assert get_title_list(user_section_list) == ["Overview", "Data", "Manage", "Administration"]
+    assert get_title_list(user_section_list) == ["Overview", "Folders", "Data", "Manage", "Administration"]
     user_admin_item_list = user_section_list[-1]["item_list"]
     assert [item["label"] for item in user_admin_item_list] == ["Link Monitoring", "Audit Logs", "Manage"]
     assert all(item.get("is_locked") for item in user_admin_item_list)
 
 
 def test_dropdown_open_when_child_active(app, registered_user):
-    """Positive: filter Link Public aktif -> menu Data Link kebuka, Dashboard ga ikut aktif."""
-    with app.test_request_context("/entries/?visibility=public"):
+    """Positive: filter Favorit aktif -> bagian Data kebuka & cuma Favorites yg aktif (Search Links ga ikut), Dashboard ga aktif."""
+    with app.test_request_context("/entries/?favorite=1"):
         section_list = build_sidebar_section_list(registered_user, "entries.index")
     dashboard_item = section_list[0]["item_list"][0]
-    data_link_item = section_list[1]["item_list"][0]
     assert dashboard_item["is_active"] is False
-    assert data_link_item["is_open"] is True
-    assert [child["label"] for child in data_link_item["child_list"] if child["is_active"]] == ["Public Links"]
-    assert section_list[1]["is_open"] is True
+    assert [item["label"] for item in section_list[1]["item_list"]] == ["Public Folder", "Private Folder"]
+    assert [item["label"] for item in section_list[2]["item_list"] if item.get("is_active")] == ["Favorites"]
+    assert [item["label"] for item in section_list[2]["item_list"]] == ["Search Links", "Favorites", "Import Links", "Groups"]
+    assert section_list[2]["is_open"] is True and section_list[1]["is_open"] is False
     assert section_list[0]["is_open"] is False
 
 

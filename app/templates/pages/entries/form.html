@@ -11,18 +11,17 @@
 {% block toolbar_cancel %}{{ cancel_url }}{% endblock %}
 
 {% block page_help %}
-  <p>Fields marked <b>*</b> are required. The fields shown depend on the selected category.</p>
+  <p>Fields marked <b>*</b> are required. The fields shown depend on the selected type. Links in the <b>Public</b> folder can be viewed by every account.</p>
   <p>Click <b>Save</b> in the toolbar to save. <b>Cancel</b> / <b>Back</b> leave without saving; if anything changed, you are asked first.</p>
 {% endblock %}
 
 {% block content %}
-  {# kategori yg lagi kepilih -> nentuin field mana yg tampil dari awal (sebelum JS jalan) #}
-  {% set selected_option = (category_option_list | selectattr("id", "equalto", form.category_id.data) | first) or (category_option_list | first) %}
+  {# type yg lagi kepilih -> nentuin field mana yg tampil dari awal (sebelum JS jalan) #}
+  {% set selected_option = (type_option_list | selectattr("name", "equalto", form.entry_type.data) | first) or (type_option_list | first) %}
   {% set selected_field_list = selected_option.field_list.split(",") if selected_option else [] %}
   {% set selected_required_list = selected_option.required_field_list.split(",") if selected_option else [] %}
   {% set is_custom_field_shown = selected_option and selected_option.has_custom_field == "true" %}
   {% set is_access_field_shown = not selected_option or selected_option.has_access_field == "true" %}
-  {% set visibility_hint_dict = {"private": "Only you can see it", "public": "All users can view & copy (read-only)"} %}
 
   <form method="post" action="{{ form_action }}" class="entry-form" id="entry_form" enctype="multipart/form-data" novalidate data-entry-form data-form-guard{% if request.method == "POST" %} data-form-guard-dirty{% endif %}>
     {{ form.hidden_tag() }}
@@ -39,11 +38,24 @@
           </div>
           <div class="card-body">
             <div class="mb-3">
-              <label class="form-label required" for="category_id">Category</label>
+              <label class="form-label required" for="entry_type">Type</label>
+              <select name="entry_type" id="entry_type" class="form-select{% if form.entry_type.errors %} is-invalid{% endif %}">
+                {% for type_option in type_option_list %}
+                  <option value="{{ type_option.name }}" title="{{ type_option.description }}" data-field-list="{{ type_option.field_list }}" data-required-field-list="{{ type_option.required_field_list }}" data-has-custom-field="{{ type_option.has_custom_field }}" data-has-access-field="{{ type_option.has_access_field }}"{% if selected_option and selected_option.name == type_option.name %} selected{% endif %}>{{ type_option.name }}</option>
+                {% endfor %}
+              </select>
+              {% for error in form.entry_type.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label" for="category_id">Folder</label>
               {# dropdown asli = sumber data & yg dikirim. Kalau JS jalan, diganti dropdown bertingkat (entry_form.js) #}
               <select name="category_id" id="category_id" class="form-select{% if form.category_id.errors %} is-invalid{% endif %}">
+                <option value="">— No folder —</option>
                 {% for category_option in category_option_list %}
-                  <option value="{{ category_option.id }}" data-parent-id="{{ category_option.parent_id }}" data-name="{{ category_option.short_name }}" data-field-list="{{ category_option.field_list }}" data-required-field-list="{{ category_option.required_field_list }}" data-has-custom-field="{{ category_option.has_custom_field }}" data-has-access-field="{{ category_option.has_access_field }}"{% if selected_option and selected_option.id == category_option.id %} selected{% endif %}>{{ category_option.name }}</option>
+                  <option value="{{ category_option.id }}" data-parent-id="{{ category_option.parent_id }}" data-name="{{ category_option.short_name }}"{% if form.category_id.data == category_option.id %} selected{% endif %}>{{ category_option.name }}</option>
                 {% endfor %}
               </select>
               <div class="category-cascade" data-category-cascade hidden></div>
@@ -99,41 +111,6 @@
       </div>
 
       <div class="col-lg-4">
-        {# Public cuma admin yg boleh masang -> user biasa ga dikasih pilihan. Nilainya tetep dikirim biar
-           link Public lama punya user ga keganti diem-diem (link baru pasti Private) #}
-        {% if not is_admin(current_user) %}
-          <input type="hidden" name="visibility" value="{{ form.visibility.data or 'private' }}">
-        {% else %}
-        <div class="card mb-3">
-          <div class="card-header">
-            <h3 class="card-title">{{ icon("eye") }} Visibility</h3>
-          </div>
-          <div class="card-body">
-            {% if not is_owner %}
-              <p class="form-text mt-0">Only the owner can change the visibility.</p>
-              <input type="hidden" name="visibility" value="{{ form.visibility.data }}">
-            {% endif %}
-            <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column">
-              {% for option in form.visibility %}
-                <label class="form-selectgroup-item flex-fill">
-                  {{ option(class_="form-selectgroup-input", disabled=not is_owner) }}
-                  <div class="form-selectgroup-label d-flex align-items-center p-3">
-                    <div class="me-3"><span class="form-selectgroup-check"></span></div>
-                    <div class="text-start">
-                      <div class="fw-bold">{{ option.label.text }}</div>
-                      <div class="text-secondary small">{{ visibility_hint_dict.get(option.data, "") }}</div>
-                    </div>
-                  </div>
-                </label>
-              {% endfor %}
-            </div>
-            {% for error in form.visibility.errors %}
-              <div class="invalid-feedback d-block">{{ error }}</div>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
-
         <div class="card mb-3 attachment-section">
           <div class="card-header">
             <h3 class="card-title">{{ icon("paperclip") }} Attachments</h3>

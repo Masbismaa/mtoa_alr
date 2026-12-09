@@ -7,8 +7,8 @@ from app.utils.constants import (
     LINK_STATUS_LABEL_DICT,
     ROLE_LABEL_DICT,
     TABLE_SORT_KEY,
+    TYPE_LIST,
     USER_STATUS_LABEL_DICT,
-    VISIBILITY_LABEL_DICT,
 )
 from app.utils.query_helper import clean_keyword_arg
 from app.utils.selection import (
@@ -25,19 +25,20 @@ from app.utils.selection import (
 
 # DATA LINK (dashboard, halaman kategori, export Excel)
 ENTRY_CREATED_FIELD = date_range_field("created", "Created Date")
+TYPE_LABEL_DICT = {entry_type: entry_type for entry_type in TYPE_LIST}
 # favorit = link yg ditandai bintang sama user yg lagi login (filternya dipasang di build_visible_entry_query)
 FAVORITE_OPTION_DICT = {"1": "Favorites only"}
 
 def build_entry_field_list(category_option_list=None):
-    """Isian Daftar Link. Kategori ga ditampilin di halaman kategori (category_option_list None)."""
+    """Isian Daftar Link. Folder ga ditampilin di halaman folder (category_option_list None)."""
     field_list = [
         text_field("title", "Title", "e.g. portal* or *hr"),
         text_field("access", "URL / Address", "e.g. *spindo.com"),
     ]
     if category_option_list is not None:
-        field_list.append(choice_field("category_id", "Category", category_option_list))
+        field_list.append(choice_field("category_id", "Folder", category_option_list))
     return field_list + [
-        choice_field("visibility", "Visibility", VISIBILITY_LABEL_DICT.items()),
+        choice_field("entry_type", "Type", TYPE_LABEL_DICT.items()),
         choice_field("status", "Link Status", LINK_STATUS_LABEL_DICT.items()),
         text_field("owner", "Created By", "name or email"),
         ENTRY_CREATED_FIELD,
@@ -52,7 +53,7 @@ def read_entry_selection(args):
         "access": read_text_selection(args, "access"),
         "owner": read_text_selection(args, "owner"),
         "category_id_list": read_id_selection(args, "category_id"),
-        "visibility_list": read_choice_selection(args, "visibility", VISIBILITY_LABEL_DICT),
+        "type_list": read_choice_selection(args, "entry_type", TYPE_LABEL_DICT),
         "status_list": read_choice_selection(args, "status", LINK_STATUS_LABEL_DICT),
         "created_range": read_date_range(args, ENTRY_CREATED_FIELD),
         "is_favorite_only": bool(read_choice_selection(args, "favorite", FAVORITE_OPTION_DICT)),

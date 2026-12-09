@@ -2,11 +2,12 @@
 from app.services.access_entry_service import create_access_entry
 from app.services.audit_service import log_audit
 from app.utils.constants import AUDIT_ACTION_LOGIN_FAILED, VISIBILITY_PRIVATE
+from tests.conftest import entry_place
 
 def create_entry(user, category, title):
     """Helper: bikin link contoh, URL-nya beda tiap judul (URL dobel ditolak)."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE,
     })
 
@@ -17,7 +18,7 @@ def get_html(client, url):
 # BARIS AKTIF
 def test_entry_row_opens_detail(logged_in_client, registered_user, category_dict):
     """Positive: baris Daftar Link (tabel React) bawa alamat detail (plus alamat tabel asal) buat double-click."""
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    entry = create_entry(registered_user, "Web", "Portal HR")
     html_text = get_html(logged_in_client, "/entries/?run=1")
     assert f'"detail_url": "/entries/{entry.id}?back=/entries/?run%3D1%23daftar_link"' in html_text
 
@@ -39,7 +40,7 @@ def test_row_script_loaded(logged_in_client):
 # SHORTCUT (udah dihapus total)
 def test_no_keyboard_shortcut_left(logged_in_client, registered_user, category_dict):
     """Negative: tombol toolbar, Execute, Delete, menu bar & Help ga bawa shortcut keyboard lagi."""
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    entry = create_entry(registered_user, "Web", "Portal HR")
     for url in (f"/entries/{entry.id}/edit", f"/entries/{entry.id}", "/entries/"):
         html_text = get_html(logged_in_client, url)
         for marker in ("data-fkey", "aria-keyshortcuts", "accesskey", "<kbd", "(F3)", "(F8)", "(F1)", "Ctrl+S", "Shift+F", "press /"):

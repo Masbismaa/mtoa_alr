@@ -3,10 +3,10 @@
 {% from "components/entry_table.html" import entry_table %}
 {% from "components/selection_panel.html" import selection_panel, selection_toolbar %}
 
-{% block title %}{{ nav_path[-1] if nav_path else "All Links" }}{% endblock %}
+{% block title %}{{ nav_path[-1] if nav_path else "Search Links" }}{% endblock %}
 
-{# judul ikut submenunya (All Links / Public Links / Private Links / Favorites) #}
-{% block screen_title %}Display {{ nav_path[-1] if nav_path else "All Links" }}{% endblock %}
+{# judul ikut submenunya (Search Links / Favorites) #}
+{% block screen_title %}Display {{ nav_path[-1] if nav_path else "Search Links" }}{% endblock %}
 
 {% block page_help %}
   <p>Fill in the <b>Selection Criteria</b>, then click <b>Execute</b>. Use <code>*</code> as a wildcard: <code>portal*</code> starts with portal, <code>*hr</code> ends with hr.</p>

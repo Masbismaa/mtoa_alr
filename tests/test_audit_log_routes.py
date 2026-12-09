@@ -4,11 +4,12 @@ from app.models import AuditLog
 from app.services.access_entry_service import create_access_entry
 from app.services.audit_service import log_audit
 from app.utils.constants import AUDIT_ACTION_LOGIN_FAILED, AUDIT_ACTION_UPDATE, MASKED_VALUE, VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
+from tests.conftest import entry_place
 
 def create_entry(user, category, title, visibility):
     """Helper: bikin data link."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": "https://contoh.spindo.com",
+        **entry_place(category, visibility), "title": title, "url": "https://contoh.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": visibility,
     })
@@ -65,7 +66,7 @@ def test_invalid_filter_is_ignored(admin_client):
 
 def test_detail_shows_changes(admin_client, admin_user, category_dict):
     """Positive: detail nampilin field & isinya."""
-    entry = create_entry(admin_user, category_dict["Web"], "Portal HR", VISIBILITY_PUBLIC)
+    entry = create_entry(admin_user, "Web", "Portal HR", VISIBILITY_PUBLIC)
     response = admin_client.get(f"/audit-logs/{get_entry_audit_log(entry).id}")
     html_text = response.get_data(as_text=True)
     assert response.status_code == 200
@@ -84,7 +85,7 @@ def test_detail_masks_sensitive_value(admin_client):
 
 def test_detail_shows_private_data_of_other_user(admin_client, registered_user, category_dict):
     """Positive: admin bisa liat isi data Private user lain."""
-    entry = create_entry(registered_user, category_dict["Web"], "VPN Rahasia", VISIBILITY_PRIVATE)
+    entry = create_entry(registered_user, "Web", "VPN Rahasia", VISIBILITY_PRIVATE)
     response = admin_client.get(f"/audit-logs/{get_entry_audit_log(entry).id}")
     html_text = response.get_data(as_text=True)
     assert response.status_code == 200

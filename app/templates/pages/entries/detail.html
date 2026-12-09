@@ -1,23 +1,21 @@
 {% extends "layouts/app_base.html" %}
 {% from "components/icon.html" import icon %}
 {% from "components/copy_button.html" import copy_button %}
-{% from "components/badge.html" import audit_action_badge, link_status_badge, visibility_badge %}
+{% from "components/badge.html" import audit_action_badge, link_status_badge %}
 
 {% block title %}{{ entry.title }}{% endblock %}
 
 {% block screen_title %}Display Access Link: {{ entry.title }}{% endblock %}
 
-{# Kembali di toolbar: dibuka dari tabel -> balik ke tabel itu lagi (filter & urutan tetep), dibuka langsung -> ke Daftar Link #}
-{% set list_url = back_url or url_for('entries.index') %}
-
-{% block toolbar_back %}{{ list_url }}{% endblock %}
+{# Back di toolbar: dibuka dari tabel -> balik ke tabel itu lagi (filter & urutan tetep), dibuka langsung -> ke folder link ini #}
+{% block toolbar_back %}{{ back_url }}{% endblock %}
 
 {% block page_heading %}{{ entry.title }}{% endblock %}
 
 {% block page_subtitle %}
   <div class="d-flex flex-wrap gap-2 mt-2">
-    <span class="badge bg-secondary-lt">{{ entry.category | category_label }}</span>
-    {{ visibility_badge(entry.visibility) }}
+    <span class="badge bg-secondary-lt" title="Type">{{ entry.entry_type }}</span>
+    <span class="badge bg-secondary-lt" title="Folder">{{ icon("folder") }} {{ entry.category | category_label if entry.category else "No folder" }}</span>
     {% if entry.is_archived %}<span class="badge bg-secondary-lt">{{ icon("archive") }} Archived</span>{% endif %}
   </div>
 {% endblock %}

@@ -77,7 +77,7 @@ def logged_in_client(client, registered_user):
 
 @pytest.fixture()
 def category_dict(app):
-    """Kategori default udah di-seed: dict nama -> Category."""
+    """Folder bawaan (Public) udah di-seed: dict nama -> Category."""
     from app.models import Category
     from app.services.seed_service import seed_default_categories
 
@@ -110,12 +110,39 @@ def admin_user(app):
         role=ROLE_ADMIN,
     )
 
-def create_entry_as_is(user, data_dict, *arg_list, **kwarg_dict):
-    """Bikin link lewat service, visibilitasnya dipasang persis (buat data Public lama)."""
-    from app.services.access_entry_service import create_access_entry
+def get_public_folder():
+    """Folder Public bawaan (di-seed kalau belum ada)."""
+    from app.models import Category
+    from app.services.seed_service import seed_default_categories
 
-    entry = create_access_entry(user, data_dict, *arg_list, **kwarg_dict)
-    entry.visibility = data_dict["visibility"]
+    seed_default_categories()
+    return db.session.execute(db.select(Category).filter_by(parent_id=None, user_id=None, name="Public")).scalar_one()
+
+def entry_place(place, visibility=None):
+    """Tempat link di data form: place = nama type ("Web") -> tanpa folder, atau folder (Category) -> type Web.
+    visibility "public" = taruh di folder Public (cuma admin yg boleh lewat service)."""
+    from app.utils.constants import VISIBILITY_PUBLIC
+
+    if isinstance(place, str):
+        place_dict = {"entry_type": place, "category_id": ""}
+    else:
+        place_dict = {"entry_type": "Web", "category_id": place.id}
+    if visibility == VISIBILITY_PUBLIC:
+        place_dict["category_id"] = get_public_folder().id
+    return place_dict
+
+def create_entry_as_is(user, data_dict, *arg_list, **kwarg_dict):
+    """Bikin link lewat service, visibilitasnya dipasang persis (buat data Public lama punya user biasa)."""
+    from app.services.access_entry_service import create_access_entry
+    from app.utils.constants import VISIBILITY_PUBLIC
+
+    is_public = data_dict.get("visibility") == VISIBILITY_PUBLIC
+    # dibikin tanpa folder dulu (user biasa ga boleh naruh di Public), baru dipindah langsung ke database
+    entry = create_access_entry(user, {**data_dict, "category_id": "" if is_public else data_dict.get("category_id", "")},
+                                *arg_list, **kwarg_dict)
+    if is_public:
+        entry.category_id = get_public_folder().id
+        entry.visibility = VISIBILITY_PUBLIC
     db.session.commit()
     return entry
 

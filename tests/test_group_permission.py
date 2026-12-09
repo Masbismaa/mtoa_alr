@@ -4,7 +4,7 @@ from app.extensions import db
 from app.models import AuditLog, GroupEntry, GroupEntryViewer
 from app.services import auth_service
 from app.services.access_entry_service import create_access_entry, get_visible_entry
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.group_service import (
     accept_invitation,
     add_group_entry,
@@ -30,7 +30,7 @@ def third_user(app):
 def create_entry(user, category, title, visibility=VISIBILITY_PRIVATE):
     """Helper: bikin link (default private)."""
     return create_entry_as_is(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category, visibility), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": visibility,
     })
@@ -45,7 +45,7 @@ def test_new_member_is_read_only(app, registered_user, other_user, category_dict
     """Negative: anggota baru defaultnya cuma bisa liat, nambah link ditolak."""
     group = create_group(registered_user, {"name": "Tim Network"})
     member = join_group(registered_user, group, other_user)
-    entry = create_entry(other_user, category_dict["Web"], "Punya Anggota")
+    entry = create_entry(other_user, "Web", "Punya Anggota")
     assert member.can_add_entry is False
     with pytest.raises(PermissionDeniedError):
         add_group_entry(other_user, group, entry.id)
@@ -56,10 +56,10 @@ def test_owner_grants_and_revokes_add_permission(app, registered_user, other_use
     group = create_group(registered_user, {"name": "Tim Network"})
     member = join_group(registered_user, group, other_user)
     set_member_can_add_entry(registered_user, group, member.id, True)
-    add_group_entry(other_user, group, create_entry(other_user, category_dict["Web"], "Link Satu").id)
+    add_group_entry(other_user, group, create_entry(other_user, "Web", "Link Satu").id)
     set_member_can_add_entry(registered_user, group, member.id, False)
     with pytest.raises(PermissionDeniedError):
-        add_group_entry(other_user, group, create_entry(other_user, category_dict["Web"], "Link Dua").id)
+        add_group_entry(other_user, group, create_entry(other_user, "Web", "Link Dua").id)
     audit_list = db.session.execute(
         db.select(AuditLog).where(AuditLog.entity_type == "group_members", AuditLog.entity_id == str(member.id))
         .order_by(AuditLog.id)
@@ -86,7 +86,7 @@ def test_restricted_entry_only_for_picked_member(app, registered_user, other_use
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
     join_group(registered_user, group, third_user)
-    entry = create_entry(registered_user, category_dict["Web"], "Router Inti")
+    entry = create_entry(registered_user, "Web", "Router Inti")
     group_entry = add_group_entry(registered_user, group, entry.id)
     set_group_entry_viewers(registered_user, group, group_entry.id, True, [str(other_user.id)])
     assert get_visible_entry(other_user, entry.id) is not None
@@ -97,7 +97,7 @@ def test_unrestrict_clears_viewers(app, registered_user, other_user, third_user,
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
     join_group(registered_user, group, third_user)
-    entry = create_entry(registered_user, category_dict["Web"], "Router Inti")
+    entry = create_entry(registered_user, "Web", "Router Inti")
     group_entry = add_group_entry(registered_user, group, entry.id)
     set_group_entry_viewers(registered_user, group, group_entry.id, True, [str(other_user.id)])
     set_group_entry_viewers(registered_user, group, group_entry.id, False, [str(other_user.id)])
@@ -110,7 +110,7 @@ def test_adder_still_sees_restricted_entry(app, registered_user, other_user, thi
     member = join_group(registered_user, group, other_user)
     join_group(registered_user, group, third_user)
     set_member_can_add_entry(registered_user, group, member.id, True)
-    entry = create_entry(registered_user, category_dict["Web"], "Portal Umum", visibility=VISIBILITY_PUBLIC)
+    entry = create_entry(registered_user, "Web", "Portal Umum", visibility=VISIBILITY_PUBLIC)
     group_entry = add_group_entry(other_user, group, entry.id)
     set_group_entry_viewers(registered_user, group, group_entry.id, True, [str(third_user.id)])
     assert group_entry in search_visible_group_entry(other_user, group).items
@@ -120,7 +120,7 @@ def test_unknown_viewer_rejected(app, registered_user, other_user, category_dict
     """Negative (security): id user di luar anggota group ditolak."""
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
-    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Router").id)
+    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Router").id)
     with pytest.raises(ValidationError):
         set_group_entry_viewers(registered_user, group, group_entry.id, True, [bad_id])
     assert group_entry.is_restricted is False
@@ -129,7 +129,7 @@ def test_member_cannot_set_viewers(app, registered_user, other_user, category_di
     """Negative (security): anggota biasa ga bisa ngatur siapa yg bisa liat."""
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
-    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Router").id)
+    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Router").id)
     with pytest.raises(PermissionDeniedError):
         set_group_entry_viewers(other_user, group, group_entry.id, True, [])
 
@@ -137,7 +137,7 @@ def test_leave_removes_viewer_row(app, registered_user, other_user, category_dic
     """Positive: anggota keluar -> izin liat link terbatasnya ikut kehapus."""
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
-    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Router").id)
+    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Router").id)
     set_group_entry_viewers(registered_user, group, group_entry.id, True, [str(other_user.id)])
     leave_group(other_user, group)
     assert db.session.execute(db.select(GroupEntryViewer)).scalars().all() == []
@@ -156,7 +156,7 @@ def test_read_only_member_new_entry_not_added_to_group(logged_in_client, registe
     group = create_group(other_user, {"name": "Group Orang"})
     join_group(other_user, group, registered_user)
     response = logged_in_client.post("/entries/new", data={
-        "category_id": str(category_dict["Web"].id), "title": "Coba Masuk", "url": "https://coba.spindo.com",
+        "entry_type": "Web", "title": "Coba Masuk", "url": "https://coba.spindo.com",
         "visibility": VISIBILITY_PRIVATE, "group_id": str(group.id),
     })
     assert response.status_code == 302
@@ -168,7 +168,7 @@ def test_hidden_entry_not_listed_on_group_page(logged_in_client, registered_user
     group = create_group(other_user, {"name": "Group Orang"})
     join_group(other_user, group, registered_user)
     join_group(other_user, group, third_user)
-    group_entry = add_group_entry(other_user, group, create_entry(other_user, category_dict["Web"], "Server Rahasia").id)
+    group_entry = add_group_entry(other_user, group, create_entry(other_user, "Web", "Server Rahasia").id)
     set_group_entry_viewers(other_user, group, group_entry.id, True, [str(third_user.id)])
     assert "Server Rahasia" not in logged_in_client.get(f"/groups/{group.id}").get_data(as_text=True)
 
@@ -184,7 +184,7 @@ def test_member_cannot_open_viewer_page(logged_in_client, registered_user, other
     """Negative (security): anggota biasa 403 di halaman atur akses link & tombol izin."""
     group = create_group(other_user, {"name": "Group Orang"})
     member = join_group(other_user, group, registered_user)
-    group_entry = add_group_entry(other_user, group, create_entry(other_user, category_dict["Web"], "Router").id)
+    group_entry = add_group_entry(other_user, group, create_entry(other_user, "Web", "Router").id)
     assert logged_in_client.get(f"/groups/{group.id}/entries/{group_entry.id}/viewers").status_code == 403
     assert logged_in_client.post(f"/groups/{group.id}/members/{member.id}/permission", data={"can_add_entry": "1"}).status_code == 403
     assert member.can_add_entry is False
@@ -193,7 +193,7 @@ def test_owner_saves_viewers_via_route(logged_in_client, registered_user, other_
     """Positive: pemilik simpan pengaturan akses link lewat halaman."""
     group = create_group(registered_user, {"name": "Tim Network"})
     join_group(registered_user, group, other_user)
-    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Router").id)
+    group_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Router").id)
     url = f"/groups/{group.id}/entries/{group_entry.id}/viewers"
     assert "Selected members" in logged_in_client.get(url).get_data(as_text=True)
     response = logged_in_client.post(url, data={"is_restricted": "1", "viewer_user_id": [str(other_user.id)]})
@@ -216,10 +216,10 @@ def test_group_link_visibility_same_on_group_page_and_link_detail(app, registere
     adder = join_group(registered_user, group, other_user)
     join_group(registered_user, group, third_user)
     set_member_can_add_entry(registered_user, group, adder.id, True)
-    open_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Terbuka").id)
-    picked_entry = add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], "Dipilih").id)
+    open_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Terbuka").id)
+    picked_entry = add_group_entry(registered_user, group, create_entry(registered_user, "Web", "Dipilih").id)
     set_group_entry_viewers(registered_user, group, picked_entry.id, True, [str(third_user.id)])
-    hidden_entry = add_group_entry(other_user, group, create_entry(other_user, category_dict["Web"], "Rahasia").id)
+    hidden_entry = add_group_entry(other_user, group, create_entry(other_user, "Web", "Rahasia").id)
     set_group_entry_viewers(registered_user, group, hidden_entry.id, True, [])
     expected_dict = {
         registered_user.id: {open_entry.id, picked_entry.id, hidden_entry.id},  # pemilik group liat semua
@@ -235,7 +235,7 @@ def test_group_detail_paginates_links(app, logged_in_client, registered_user, ca
     """Positive: link group dibagi per halaman (10), halaman kebablasan dijepit ke halaman terakhir."""
     group = create_group(registered_user, {"name": "Tim Besar"})
     for number in range(12):
-        add_group_entry(registered_user, group, create_entry(registered_user, category_dict["Web"], f"Link {number:02d}").id)
+        add_group_entry(registered_user, group, create_entry(registered_user, "Web", f"Link {number:02d}").id)
     assert len(search_visible_group_entry(registered_user, group, 1).items) == 10
     last_page = search_visible_group_entry(registered_user, group, 99)
     assert (last_page.page, len(last_page.items)) == (2, 2)

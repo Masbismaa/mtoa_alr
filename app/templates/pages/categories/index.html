@@ -1,84 +1,84 @@
 {% extends "layouts/app_base.html" %}
 {% from "components/icon.html" import icon %}
 
-{% block title %}Categories{% endblock %}
+{% block title %}Private Folder{% endblock %}
 
-{% block screen_title %}Display Categories{% endblock %}
+{% block screen_title %}Display Folder: Private{% endblock %}
 
 {% block page_subtitle %}
-  <div class="text-secondary mt-1">The 4 built-in categories are shared by every account. Other main categories and sub-categories are private: each account only sees its own. Up to {{ max_category_depth }} levels. Inactive categories (and their subs) don't appear in the Add Link form, but their existing links stay safe.</div>
+  <div class="text-secondary mt-1">Folders here are private: only you can see them and the links inside. Links everyone should see go in the <b>Public Folder</b> (admins only). Up to {{ max_category_depth }} levels. Click a folder's arrow to expand or collapse it.</div>
 {% endblock %}
 
 {% block page_actions %}
-  <a href="{{ url_for('categories.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Main Category</a>
+  <a href="{{ url_for('categories.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Folder</a>
 {% endblock %}
+
+{% macro folder_actions(node) %}
+  {% set category = node.category %}
+  <div class="btn-list flex-nowrap justify-content-end">
+    {% if node.can_add_sub %}
+      <a href="{{ url_for('categories.create_sub', category_id=category.id) }}" class="btn btn-sm">{{ icon("plus") }} Sub-folder</a>
+    {% endif %}
+    {% if node.can_manage %}
+      <a href="{{ url_for('categories.edit', category_id=category.id) }}" class="btn btn-sm">{{ icon("edit") }} Edit</a>
+    {% endif %}
+    {% if node.can_manage and not node.is_default %}
+      {% if category.is_active %}
+        <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}" data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Link form. Existing links stay safe." data-confirm-ok="Yes, deactivate">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm">{{ icon("eye_off") }} Deactivate</button>
+        </form>
+      {% else %}
+        <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm">{{ icon("eye") }} Activate</button>
+        </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Links inside are moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-ghost-danger" aria-label="Delete folder {{ category.name }}">{{ icon("trash") }} Delete</button>
+      </form>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro folder_row(node) %}
+  {% set category = node.category %}
+  <div class="d-flex flex-wrap align-items-center gap-2 py-2">
+    <div class="flex-fill">
+      <div class="d-flex align-items-center gap-2">
+        {{ icon("globe" if node.is_default else "folder", "text-secondary") }}
+        <a href="{{ url_for('categories.browse', category_id=category.id) }}" class="fw-medium{% if not category.is_active %} text-secondary{% else %} text-reset{% endif %}">{{ category.name }}</a>
+        {% if node.is_default %}<span class="badge bg-primary-lt" title="Built-in folder, its name & status are locked">{{ icon("lock") }} Built-in</span>{% endif %}
+        <span class="badge bg-secondary-lt" title="Links directly in this folder">{{ node.entry_count }} links</span>
+        {% if not category.is_active %}<span class="badge bg-secondary-lt">Inactive</span>{% endif %}
+      </div>
+      {% if category.description %}<div class="small text-secondary mt-1">{{ category.description }}</div>{% endif %}
+    </div>
+    {{ folder_actions(node) }}
+  </div>
+{% endmacro %}
 
 {% block content %}
   <div class="card">
     <div class="card-header">
-      <h3 class="card-title">{{ icon("category") }} Category List</h3>
-      <div class="card-actions"><span class="badge bg-secondary-lt">{{ category_summary_list | length }} categories</span></div>
+      <h3 class="card-title">{{ icon("folder") }} Folder Tree</h3>
     </div>
-    <div class="table-responsive">
-      <table class="table table-vcenter card-table table-stack">
-        <thead>
-          <tr>
-            <th>Category</th>
-            <th class="w-1">Links</th>
-            <th class="w-1">Sub</th>
-            <th class="w-1">Status</th>
-            <th class="w-1"><span class="visually-hidden">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for summary in category_summary_list %}
-            {% set category = summary.category %}
-            <tr>
-              <td class="cell-title">
-                <div class="category-tree-name category-depth-{{ summary.depth }}">
-                  <div class="d-flex align-items-center gap-2">
-                    {% if summary.depth > 1 %}<span class="text-secondary" aria-hidden="true">└</span>{% endif %}
-                    <a href="{{ url_for('categories.browse', category_id=category.id) }}" class="fw-medium{% if not category.is_active %} text-secondary{% else %} text-reset{% endif %}">{{ category.name }}</a>
-                    {% if summary.is_default %}<span class="badge bg-primary-lt" title="Built-in category, its name & status are locked">{{ icon("lock") }} Built-in</span>{% endif %}
-                  </div>
-                  <div class="small text-secondary mt-1">
-                    {{ category.description or "No description yet." }}
-                  </div>
-                </div>
-              </td>
-              <td class="text-nowrap" data-label="Links">{{ summary.entry_count }}</td>
-              <td class="text-nowrap" data-label="Sub">{{ summary.child_count }}</td>
-              <td data-label="Status">
-                <span class="badge {{ 'bg-green-lt' if category.is_active else 'bg-secondary-lt' }}">{{ "Active" if category.is_active else "Inactive" }}</span>
-              </td>
-              <td class="cell-action">
-                <div class="btn-list flex-nowrap justify-content-end">
-                  {% if summary.can_manage %}
-                    <a href="{{ url_for('categories.edit', category_id=category.id) }}" class="btn btn-sm">{{ icon("edit") }} Edit</a>
-                  {% endif %}
-                  {% if summary.can_manage and not summary.is_default %}
-                    {% if category.is_active %}
-                      <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}" data-confirm-title="Deactivate category?" data-confirm-message="Category &quot;{{ category.name }}&quot; and all of its subs will no longer appear in the Add Link form. Existing links stay safe." data-confirm-ok="Yes, deactivate">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-sm">{{ icon("eye_off") }} Deactivate</button>
-                      </form>
-                    {% else %}
-                      <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-sm">{{ icon("eye") }} Activate</button>
-                      </form>
-                    {% endif %}
-                    <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete category?" data-confirm-message="Category &quot;{{ category.name }}&quot; and its sub-categories will be permanently deleted. Links inside are moved to the parent category, nothing is lost." data-confirm-ok="Yes, delete">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="btn btn-sm btn-ghost-danger" aria-label="Delete category {{ category.name }}">{{ icon("trash") }} Delete</button>
-                    </form>
-                  {% endif %}
-                </div>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="card-body folder-tree">
+      {% for node in category_summary_list recursive %}
+        <div class="folder-tree-node">
+          {{ folder_row(node) }}
+          {% if node.child_list %}
+            {# <details> = buka-tutup bawaan browser (keyboard & screen reader udah jalan), folder utama kebuka dari awal #}
+            <details class="mb-2"{% if loop.depth == 1 %} open{% endif %}>
+              <summary class="small text-secondary">{{ node.child_list | length }} sub-folder{{ "s" if node.child_list | length > 1 }} in {{ node.category.name }}</summary>
+              <div class="ms-3 border-start ps-3">{{ loop(node.child_list) }}</div>
+            </details>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="text-secondary">No private folders yet. Click <b>Add Folder</b> to make one.</div>
+      {% endfor %}
     </div>
   </div>
 {% endblock %}

@@ -1,4 +1,5 @@
-"""Logika kategori bertingkat: pohon, tambah/ubah/hapus, tampilan forum."""
+"""Logika folder bertingkat (tabel categories): pohon, tambah/ubah/hapus, tampilan forum. Folder Public = isinya keliatan semua akun."""
+import re
 from flask import g, has_request_context
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
@@ -11,9 +12,7 @@ from app.utils.constants import (
     AUDIT_ACTION_DELETE,
     AUDIT_ACTION_UPDATE,
     CATEGORY_PATH_SEPARATOR,
-    CATEGORY_STYLE_DICT,
     DEFAULT_CATEGORY_NAME_SET,
-    DEFAULT_CATEGORY_STYLE,
     MAX_CATEGORY_DEPTH,
     MAX_CATEGORY_DESCRIPTION_LENGTH,
     MAX_CATEGORY_NAME_LENGTH,
@@ -37,13 +36,17 @@ def list_all_category():
     category_dict = get_request_category_dict()
     return list(category_dict.values()) if category_dict is not None else query_all_category()
 
+def build_folder_sort_key(category):
+    """Urutan ala File Explorer: Public paling atas, lalu nama A-Z (huruf besar/kecil sama), angka dibaca angka (2 < 10)."""
+    part_list = re.split(r"(\d+)", category.name.casefold())
+    return (not is_default_category(category), [(0, int(part)) if part.isdigit() else (1, part) for part in part_list])
+
 def build_child_dict(category_list):
     child_dict = {}
     for category in category_list:
         child_dict.setdefault(category.parent_id, []).append(category)
-    for parent_id, child_list in child_dict.items():
-        if parent_id is not None:
-            child_list.sort(key=lambda category: category.name.lower())
+    for child_list in child_dict.values():
+        child_list.sort(key=build_folder_sort_key)
     return child_dict
 
 def walk_category_tree(child_dict, parent_id=None):
@@ -89,7 +92,7 @@ def get_category_depth(category):
     return len(get_category_path_list(category))
 
 def get_root_category(category):
-    """Kategori utamanya. Aturan field form link ngikut ini."""
+    """Folder paling atasnya."""
     return get_category_path_list(category)[0]
 
 def build_category_label(category, viewer=None):
@@ -106,34 +109,47 @@ def is_category_usable(category):
     return all(path_category.is_active for path_category in get_category_path_list(category))
 
 def get_category_style(category):
-    """Ikon & warna ngikut kategori utamanya."""
-    return CATEGORY_STYLE_DICT.get(get_root_category(category).name, DEFAULT_CATEGORY_STYLE)
+    """Ikon & warna folder: Public beda sendiri."""
+    if is_public_category(category):
+        return {"icon": "globe", "color_class": "bg-blue"}
+    return {"icon": "folder", "color_class": "bg-secondary"}
+
+def is_public_category(category):
+    """Folder Public atau sub-folder di dalemnya: link di sini keliatan semua akun."""
+    return category is not None and is_default_category(get_root_category(category))
 
 def is_category_visible(user, category):
-    """4 kategori bawaan keliatan semua akun, kategori lain (utama maupun sub) cuma sama pembuatnya."""
-    return is_default_category(category) or category.user_id == user.id
+    """Folder Public (+ sub-nya) keliatan semua akun, folder lain cuma sama pembuatnya."""
+    return is_public_category(category) or category.user_id == user.id
 
 def list_usable_category(user):
-    """Kategori yg bisa dipilih user di form & filter (4 kategori bawaan + kategori bikinannya), urut kayak pohon."""
-    child_dict = build_child_dict([category for category in list_all_category() if is_category_visible(user, category)])
+    """Folder yg bisa dipilih user di form & filter, urut kayak pohon. Folder Public cuma buat admin."""
+    child_dict = build_child_dict([
+        category for category in list_all_category()
+        if category.user_id == user.id or (is_public_category(category) and is_admin(user))
+    ])
     return [category for category in walk_category_tree(child_dict) if is_category_usable(category)]
 
 def get_category(category_id):
     """Satu kategori, None kalau ga ada."""
     return db.session.get(Category, category_id)
 
+def get_public_category():
+    """Folder Public bawaan, None kalau belum di-seed."""
+    return next((category for category in list_all_category() if is_default_category(category)), None)
+
 # HAK AKSES
 def is_default_category(category):
-    """Kategori utama bawaan (Web, Application, Network, General). Aturan form-nya nempel ke nama, jadi dikunci."""
-    return category.parent_id is None and category.name in DEFAULT_CATEGORY_NAME_SET
+    """Folder Public bawaan (user_id kosong): nama & statusnya dikunci."""
+    return category.parent_id is None and category.user_id is None and category.name in DEFAULT_CATEGORY_NAME_SET
 
 def can_manage_category_master(user):
-    """Boleh kelola semua kategori: admin aja."""
+    """Boleh kelola folder Public & isinya: admin aja."""
     return is_admin(user)
 
 def can_manage_category(user, category):
-    """Bawaan: admin. Lainnya: cuma pembuatnya."""
-    if is_default_category(category):
+    """Folder Public (+ sub-nya): admin. Lainnya: cuma pembuatnya."""
+    if is_public_category(category):
         return can_manage_category_master(user)
     return category.user_id == user.id
 
@@ -148,6 +164,9 @@ def find_sibling_by_name(name, parent_id, owner_id, exclude_category_id=None):
         query = db.select(Category).where(
             Category.parent_id.is_(None), db.or_(Category.user_id == owner_id, Category.user_id.is_(None)),
         )
+    elif is_public_category(db.session.get(Category, parent_id)):
+        # sub-folder Public dipake bareng semua admin -> nama unik ga peduli pembuatnya
+        query = db.select(Category).where(Category.parent_id == parent_id)
     else:
         query = db.select(Category).where(Category.parent_id == parent_id, Category.user_id == owner_id)
     query = query.where(db.func.lower(Category.name) == name.lower())
@@ -162,17 +181,17 @@ def validate_category_data(data_dict, category=None, parent=None, owner_id=None)
 
     if category is not None and is_default_category(category):
         if clean_name != category.name:
-            raise ValidationError([build_error("name", "Built-in category names can't be changed")])
+            raise ValidationError([build_error("name", "The Public folder name can't be changed")])
         return {"name": category.name, "description": clean_description}
 
     if len(clean_name) < MIN_CATEGORY_NAME_LENGTH:
-        raise ValidationError([build_error("name", f"Category name must be at least {MIN_CATEGORY_NAME_LENGTH} characters")])
+        raise ValidationError([build_error("name", f"Folder name must be at least {MIN_CATEGORY_NAME_LENGTH} characters")])
     if category is not None:
         parent_id, owner_id, exclude_category_id = category.parent_id, category.user_id, category.id
     else:
         parent_id, exclude_category_id = (parent.id if parent is not None else None), None
     if find_sibling_by_name(clean_name, parent_id, owner_id, exclude_category_id) is not None:
-        raise ValidationError([build_error("name", f'Category "{clean_name}" already exists at this level')])
+        raise ValidationError([build_error("name", f'Folder "{clean_name}" already exists at this level')])
     return {"name": clean_name, "description": clean_description}
 
 def build_category_audit_dict(category):
@@ -191,7 +210,7 @@ def commit_category_name(name):
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        raise ValidationError([build_error("name", f'Category "{name}" already exists at this level')]) from None
+        raise ValidationError([build_error("name", f'Folder "{name}" already exists at this level')]) from None
 
 def save_new_category(user, category):
     """Simpan kategori baru + catat audit."""
@@ -202,8 +221,8 @@ def save_new_category(user, category):
         db.session.rollback()
         # induknya keburu dihapus orang lain (foreign key) vs nama kembar (index unik)
         if category.parent_id is not None and db.session.get(Category, category.parent_id) is None:
-            raise ValidationError([build_error("name", "The parent category was just deleted")]) from None
-        raise ValidationError([build_error("name", f'Category "{category.name}" already exists at this level')]) from None
+            raise ValidationError([build_error("name", "The parent folder was just deleted")]) from None
+        raise ValidationError([build_error("name", f'Folder "{category.name}" already exists at this level')]) from None
     log_audit(AUDIT_ACTION_CREATE, AUDIT_CATEGORY, entity_id=category.id, new_data_dict=build_category_audit_dict(category), user=user)
     commit_category_name(category.name)
     clear_request_category_cache()
@@ -215,20 +234,20 @@ def create_category(user, data_dict):
     return save_new_category(user, Category(**clean_dict, user_id=user.id, is_active=True))
 
 def create_sub_category(user, parent, data_dict):
-    """Tambah sub-kategori pribadi (maks 4 tingkat)."""
-    if not is_category_visible(user, parent):
-        raise PermissionDeniedError("You can only add sub-categories to your own categories")
+    """Tambah sub-folder (maks 4 tingkat): di folder sendiri, atau di folder Public buat admin."""
+    if not can_manage_category(user, parent):
+        raise PermissionDeniedError("You can only add sub-folders to your own folders")
     if not is_category_usable(parent):
-        raise ValidationError([build_error("parent", "The parent category is inactive")])
+        raise ValidationError([build_error("parent", "The parent folder is inactive")])
     if get_category_depth(parent) >= MAX_CATEGORY_DEPTH:
-        raise ValidationError([build_error("parent", f"Categories can be at most {MAX_CATEGORY_DEPTH} levels deep")])
+        raise ValidationError([build_error("parent", f"Folders can be at most {MAX_CATEGORY_DEPTH} levels deep")])
     clean_dict = validate_category_data(data_dict, parent=parent, owner_id=user.id)
     return save_new_category(user, Category(**clean_dict, parent_id=parent.id, user_id=user.id, is_active=True))
 
 def update_category(user, category, data_dict):
     """Ubah nama/deskripsi. Kategori bawaan cuma bisa ganti deskripsi."""
     if not can_manage_category(user, category):
-        raise PermissionDeniedError("You don't have access to change this category")
+        raise PermissionDeniedError("You don't have access to change this folder")
     clean_dict = validate_category_data(data_dict, category)
     old_data_dict = build_category_audit_dict(category)
     category.name = clean_dict["name"]
@@ -243,9 +262,9 @@ def update_category(user, category, data_dict):
 def toggle_category_active(user, category):
     """Aktif <-> nonaktif, cuma kategori yg user kelola. Nonaktif = dia & anak-anaknya ilang dari form."""
     if not can_manage_category(user, category):
-        raise PermissionDeniedError("You don't have access to change this category")
+        raise PermissionDeniedError("You don't have access to change this folder")
     if is_default_category(category):
-        raise ValidationError([build_error("is_active", "Built-in categories can't be deactivated")])
+        raise ValidationError([build_error("is_active", "The Public folder can't be deactivated")])
     old_data_dict = build_category_audit_dict(category)
     category.is_active = not category.is_active
     log_audit(
@@ -255,30 +274,24 @@ def toggle_category_active(user, category):
     db.session.commit()
     return category
 
-def count_category_entry(category_id):
-    """Jumlah link langsung di satu kategori (semua visibilitas)."""
-    return db.session.scalar(db.select(db.func.count(AccessEntry.id)).where(AccessEntry.category_id == category_id))
-
 def list_subtree_category_id(category_id):
     """Id kategori ini + semua turunannya (induk duluan), langsung dari database, bukan cache request."""
     return collect_descendant_id_list(category_id, build_child_dict(query_all_category()))
 
 def delete_category(user, category):
-    """Hapus kategori + turunannya, link di dalemnya pindah ke induk. Return jumlah link yg dipindah."""
+    """Hapus folder + turunannya, link di dalemnya pindah ke induk (folder utama: jadi tanpa folder). Return jumlah link yg dipindah."""
     if not can_manage_category(user, category):
-        raise PermissionDeniedError("You don't have access to delete this category")
+        raise PermissionDeniedError("You don't have access to delete this folder")
     if is_default_category(category):
-        raise ValidationError([build_error("category", "Built-in categories can't be deleted")])
+        raise ValidationError([build_error("category", "The Public folder can't be deleted")])
     # baris dikunci dulu biar hapus barengan ga dobel
     is_still_there = db.session.execute(
         db.select(Category.id).where(Category.id == category.id).with_for_update()
     ).scalar_one_or_none() is not None
     if not is_still_there:
         db.session.rollback()
-        raise ValidationError([build_error("category", "This category was already deleted")])
+        raise ValidationError([build_error("category", "This folder was already deleted")])
     subtree_id_list = list_subtree_category_id(category.id)
-    if category.parent_id is None and (len(subtree_id_list) > 1 or count_category_entry(category.id) > 0):
-        raise ValidationError([build_error("category", "A main category can only be deleted when it is empty")])
     moved_entry_id_list = db.session.execute(
         db.select(AccessEntry.id).where(AccessEntry.category_id.in_(subtree_id_list)).order_by(AccessEntry.id)
     ).scalars().all()
@@ -299,7 +312,7 @@ def delete_category(user, category):
     except IntegrityError:
         # sub-kategori / link baru masuk pas detik yg sama (database nolak karena foreign key)
         db.session.rollback()
-        raise ValidationError([build_error("category", "The category just got a new link or sub-category. Reload and try again.")]) from None
+        raise ValidationError([build_error("category", "The folder just got a new link or sub-folder. Reload and try again.")]) from None
     clear_request_category_cache()
     return len(moved_entry_id_list)
 
@@ -381,17 +394,18 @@ def has_active_child_category(user, category):
     )
 
 def list_category_summary(user):
-    """Kategori yg keliatan user, urut pohon + jumlah link, buat tabel kelola."""
+    """Pohon folder yg keliatan user (Public paling atas) + jumlah link, buat halaman kelola yg bisa dibuka-tutup."""
     child_dict = build_child_dict([category for category in list_all_category() if is_category_visible(user, category)])
     count_dict = count_entry_by_category(user)
-    return [
-        {
+
+    def build_node(category):
+        return {
             "category": category,
-            "depth": get_category_depth(category),
             "entry_count": count_dict.get(category.id, 0),
-            "child_count": len(child_dict.get(category.id, [])),
+            "child_list": [build_node(child) for child in child_dict.get(category.id, [])],
             "is_default": is_default_category(category),
             "can_manage": can_manage_category(user, category),
+            "can_add_sub": can_manage_category(user, category) and can_add_sub_category(category),
         }
-        for category in walk_category_tree(child_dict)
-    ]
+
+    return [build_node(category) for category in child_dict.get(None, [])]

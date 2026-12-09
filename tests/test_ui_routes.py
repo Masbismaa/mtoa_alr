@@ -43,7 +43,7 @@ def test_user_entry_sees_locked_admin_menu(logged_in_client):
     assert 'href="/categories/"' in html_text
 
 def test_admin_sees_admin_menu(client, user_password):
-    """Positive (RBAC): admin liat menu Categories & Audit Logs."""
+    """Positive (RBAC): admin liat menu Folders & Audit Logs."""
     register_user(
         email="admin.ui@spindo.com", password=user_password, full_name="Admin UI",
         department="ICT", job_title="Manager", role=ROLE_ADMIN,
@@ -51,7 +51,7 @@ def test_admin_sees_admin_menu(client, user_password):
     login_as(client, "admin.ui@spindo.com", user_password)
     html_text = client.get("/").get_data(as_text=True)
     assert "Audit Logs" in html_text
-    assert "Categories" in html_text
+    assert "Folders" in html_text
 
 
 def test_standard_dashboard_shows_personal_view_only(logged_in_client):
@@ -63,11 +63,10 @@ def test_standard_dashboard_shows_personal_view_only(logged_in_client):
 
 
 def test_sidebar_renders_inline_folders_and_opens_active_branch(logged_in_client):
-    html_text = logged_in_client.get("/entries/?visibility=public").get_data(as_text=True)
-    assert re.search(r'<details\b[^>]*data-sidebar-branch="section-2"[^>]*\bopen\b', html_text)
-    assert re.search(r'<details\b[^>]*data-sidebar-branch="menu-link"[^>]*\bopen\b', html_text)
-    assert 'class="sidebar-children sidebar-leaves"' in html_text
-    assert 'aria-current="page">Public Links</a>' in html_text
+    html_text = logged_in_client.get("/entries/?favorite=1").get_data(as_text=True)
+    assert re.search(r'<details\b[^>]*data-sidebar-branch="section-3"[^>]*\bopen\b', html_text)
+    favorite_link = html_text.split('aria-current="page"')[1].split("</a>")[0]
+    assert html_text.count('aria-current="page"') == 1 and '<span class="nav-link-title">Favorites</span>' in favorite_link
     assert 'data-locked-message="You are not authorized' in html_text
 
 

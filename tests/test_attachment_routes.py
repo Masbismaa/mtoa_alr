@@ -5,11 +5,12 @@ from app.extensions import db
 from app.models import AccessEntry, Attachment
 from app.services.access_entry_service import create_access_entry
 from app.utils.constants import VISIBILITY_PRIVATE
+from tests.conftest import entry_place
 
 def build_service_dict(category, **override_dict):
     """Helper: data link buat dibikin langsung lewat service."""
     service_dict = {
-        "category_id": category.id, "title": "Server File", "url": "https://file.spindo.com",
+        **entry_place(category), "title": "Server File", "url": "https://file.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     }
@@ -21,7 +22,7 @@ def test_upload_attachment_via_form(logged_in_client, category_dict, sample_file
     response = logged_in_client.post(
         "/entries/new",
         data={
-            "category_id": str(category_dict["Web"].id),
+            "entry_type": "Web",
             "title": "Printer Lt 3",
             "url": "https://printer.spindo.com",
             "visibility": VISIBILITY_PRIVATE,
@@ -37,7 +38,7 @@ def test_invalid_file_via_form_shows_error(logged_in_client, category_dict, samp
     response = logged_in_client.post(
         "/entries/new",
         data={
-            "category_id": str(category_dict["Web"].id),
+            "entry_type": "Web",
             "title": "Tagihan",
             "url": "https://tagihan.spindo.com",
             "visibility": VISIBILITY_PRIVATE,
@@ -52,7 +53,7 @@ def test_invalid_file_via_form_shows_error(logged_in_client, category_dict, samp
 def test_download_own_attachment(logged_in_client, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Positive: download lampiran sendiri, selalu sebagai file + header aman."""
     entry = create_access_entry(
-        registered_user, build_service_dict(category_dict["Web"]),
+        registered_user, build_service_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["txt"], "catatan.txt")],
     )
     response = logged_in_client.get(f"/attachments/{entry.attachment_list[0].id}")
@@ -65,7 +66,7 @@ def test_download_own_attachment(logged_in_client, registered_user, category_dic
 def test_download_private_attachment_of_other_user_returns_404(logged_in_client, other_user, category_dict, sample_file_dict, make_file_storage):
     """Negative (security/IDOR): lampiran di data private orang lain -> 404."""
     entry = create_access_entry(
-        other_user, build_service_dict(category_dict["Web"]),
+        other_user, build_service_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "rahasia.png")],
     )
     assert logged_in_client.get(f"/attachments/{entry.attachment_list[0].id}").status_code == 404
@@ -79,7 +80,7 @@ def test_download_requires_login(client):
 def test_detail_page_lists_attachment(logged_in_client, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Positive: nama lampiran muncul di halaman detail."""
     entry = create_access_entry(
-        registered_user, build_service_dict(category_dict["Web"]),
+        registered_user, build_service_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["pdf"], "panduan akses.pdf")],
     )
     html_text = logged_in_client.get(f"/entries/{entry.id}").get_data(as_text=True)

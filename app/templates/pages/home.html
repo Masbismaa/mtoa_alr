@@ -7,7 +7,7 @@
 
 {# keterangan halaman (tampil di atas konten) #}
 {% block page_subtitle %}
-  <div class="text-secondary mt-1">A summary of all data you can see. Click a number to open those links. Search &amp; work with data in the <a href="{{ url_for('entries.index') }}">All Links</a>.</div>
+  <div class="text-secondary mt-1">A summary of all data you can see. Click a number to open those links. Search &amp; work with data in the <a href="{{ url_for('entries.index') }}">Search Links</a>.</div>
 {% endblock %}
 
 {% block content %}
@@ -20,7 +20,7 @@
         <span class="badge {{ account_access.color_class }} mb-2">{{ account_access.label }}</span>
         <h2 class="mb-1" id="dashboard-welcome-title">{{ dashboard_dict.greeting }}, {{ current_user.full_name }}!</h2>
         <p class="text-secondary mb-0">
-          {% if account_access.kind == "admin" %}Manage accounts, categories, and link monitoring.
+          {% if account_access.kind == "admin" %}Manage accounts, folders, and link monitoring.
           {% else %}Your links, favorites, and groups in one place.{% endif %}
         </p>
       </div>
@@ -62,11 +62,11 @@
       {% endfor %}
     </div>
   {% else %}
-    {# angka ringkas: diklik langsung buka All Links dgn filter yg sesuai #}
+    {# angka ringkas: diklik langsung buka Search Links dgn filter yg sesuai #}
     {% set stat_list = [
       ("All links", summary.total, "link", "bg-primary", url_for("entries.index", run=1)),
       ("Your links", dashboard_dict.own_count, "user", "bg-azure", url_for("entries.index", run=1, owner=current_user.email)),
-      ("Public", summary.public, "globe", "bg-green", url_for("entries.index", run=1, visibility="public")),
+      ("Public folder", summary.public, "globe", "bg-green", url_for("categories.public")),
       ("Favorites", dashboard_dict.favorite_count, "star", "bg-yellow", url_for("entries.index", run=1, favorite=1)),
       ("Down", dashboard_dict.down_count, "alert_triangle", "bg-red", url_for("entries.index", run=1, status="down")),
     ] %}
@@ -98,7 +98,7 @@
           <div class="btn-list">
             <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add your first link</a>
             <a href="{{ url_for('entries.import_page') }}" class="btn">{{ icon("upload") }} Import from Excel</a>
-            <a href="{{ url_for('entries.index', run=1, visibility='public') }}" class="btn">{{ icon("globe") }} Browse public links</a>
+            <a href="{{ url_for('categories.public') }}" class="btn">{{ icon("globe") }} Open Public folder</a>
           </div>
         </div>
       </div>
@@ -208,7 +208,7 @@
         {% endif %}
         <div class="card-footer small text-secondary">
           Last {{ DASHBOARD_ACTIVITY_DAY_COUNT }} days. Repeated activity is grouped into one update per person and day.
-          {% if is_admin(current_user) %}Restricted activity is shown as an admin-only summary, without private link details.{% else %}Only public link and category updates are shared here.{% endif %}
+          {% if is_admin(current_user) %}Restricted activity is shown as an admin-only summary, without private link details.{% else %}Only Public folder link and folder updates are shared here.{% endif %}
         </div>
       </div>
     </div>
@@ -216,7 +216,7 @@
 
   <div class="card mb-3" id="kategori">
     <div class="card-header">
-      <h3 class="card-title">{{ icon("category") }} Categories</h3>
+      <h3 class="card-title">{{ icon("folder") }} Folders</h3>
       <div class="card-actions">
         <a href="{{ url_for('categories.index') }}" class="btn btn-sm">{{ icon("settings") }} Manage</a>
       </div>
@@ -224,7 +224,7 @@
     {% if dashboard_dict.forum_row_list %}
       {{ category_forum(dashboard_dict.forum_row_list) }}
     {% else %}
-      <div class="card-body text-secondary">No active categories yet.</div>
+      <div class="card-body text-secondary">No active folders yet.</div>
     {% endif %}
   </div>
 

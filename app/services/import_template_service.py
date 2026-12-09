@@ -1,4 +1,4 @@
-"""Template import Excel (sheet Links, Guide, Categories)."""
+"""Template import Excel (sheet Links, Guide, Types, Folders)."""
 from io import BytesIO
 
 from openpyxl import Workbook
@@ -7,8 +7,7 @@ from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from app.security.access_policy import is_admin
-from app.services.access_entry_service import get_category_rule
+from app.services.access_entry_service import get_type_rule
 from app.services.category_service import build_category_label, list_usable_category
 from app.services.export_service import (
     BAND_FILL,
@@ -24,8 +23,8 @@ from app.services.export_service import (
     write_section_title,
     write_table_header,
 )
-from app.services.import_service import list_import_column
-from app.utils.constants import IMPORT_MAX_ROW_COUNT
+from app.services.import_service import IMPORT_COLUMN_LIST
+from app.utils.constants import IMPORT_MAX_ROW_COUNT, TYPE_DESCRIPTION_DICT, TYPE_LIST
 
 HEADER_ROW = 5
 FIRST_DATA_ROW = HEADER_ROW + 1
@@ -35,14 +34,14 @@ RULE_LIST = [
     f"Up to {IMPORT_MAX_ROW_COUNT} links per file. Empty rows are skipped.",
     "Every row is checked with the same rules as Add Link. If any row has an error, nothing is imported; "
     "fix the rows listed on screen and upload again.",
-    "A link whose Title (upper/lower case is ignored) already exists in the same category/sub-category, or "
-    "appears twice in the same category/sub-category in the file, is rejected. The same title in a different "
-    "category is allowed, and the same URL or Address may be used by several links.",
-    "A category not listed on the Categories sheet is created as your own category only if you tick "
-    "\"Create categories that don't exist yet\" when importing; otherwise the row is rejected.",
+    "A link whose Title (upper/lower case is ignored) already exists in the same folder, or "
+    "appears twice in the same folder in the file, is rejected. The same title in a different "
+    "folder is allowed, and the same URL or Address may be used by several links.",
+    "A folder not listed on the Folders sheet is created as your own folder only if you tick "
+    "\"Create folders that don't exist yet\" when importing; otherwise the row is rejected.",
+    "Links in the Public folder can be viewed by every account; only admins can import into it. Other links are only visible to you.",
     "You become the owner of every imported link.",
 ]
-NON_ADMIN_VISIBILITY_RULE = "Every imported link is saved as Private (only you can see it). Only admins can import Public links."
 
 
 def write_sheet_note(sheet, row, last_column, text):
@@ -84,18 +83,17 @@ def build_link_sheet(sheet, category_count, column_list):
     column_letter_dict = {column.key: get_column_letter(index) for index, column in enumerate(column_list, start=1)}
     if category_count:
         category_list_validation = DataValidation(
-            type="list", formula1=f"=Categories!$A${FIRST_DATA_ROW}:$A${FIRST_DATA_ROW + category_count - 1}",
-            # cuma peringatan (bukan tolak) biar jalur kategori baru tetep bisa diketik
-            allow_blank=True, showErrorMessage=True, errorStyle="warning", errorTitle="New category?",
-            error="This category is not in the list. It is created only if you tick \"Create categories that don't exist yet\" when importing.",
+            type="list", formula1=f"=Folders!$A${FIRST_DATA_ROW}:$A${FIRST_DATA_ROW + category_count - 1}",
+            # cuma peringatan (bukan tolak) biar jalur folder baru tetep bisa diketik
+            allow_blank=True, showErrorMessage=True, errorStyle="warning", errorTitle="New folder?",
+            error="This folder is not in the list. It is created only if you tick \"Create folders that don't exist yet\" when importing.",
         )
         add_validation(sheet, category_list_validation, column_letter_dict["category"], last_row)
-    if "visibility" in column_letter_dict:
-        visibility_validation = DataValidation(
-            type="list", formula1='"Private,Public"', allow_blank=True, showErrorMessage=True,
-            errorTitle="Invalid visibility", error="Choose Private or Public.",
-        )
-        add_validation(sheet, visibility_validation, column_letter_dict["visibility"], last_row)
+    type_validation = DataValidation(
+        type="list", formula1=f'"{",".join(TYPE_LIST)}"', allow_blank=True, showErrorMessage=True,
+        errorTitle="Invalid type", error=f"Choose {', '.join(TYPE_LIST)}.",
+    )
+    add_validation(sheet, type_validation, column_letter_dict["entry_type"], last_row)
     port_validation = DataValidation(
         type="whole", operator="between", formula1="1", formula2="65535", allow_blank=True, showErrorMessage=True,
         errorTitle="Invalid port", error="Port must be a number from 1 to 65535.",
@@ -143,9 +141,9 @@ def build_guide_sheet(sheet, column_list, rule_list):
     setup_print(sheet, 4, rule_row + len(rule_list), "portrait", title_row=HEADER_ROW)
 
 
-def describe_category_rule(category):
-    """Field yg dipake & yg wajib buat kategori ini (ngikut kategori utamanya). Return (dipake, wajib)."""
-    rule = get_category_rule(category)
+def describe_type_rule(entry_type):
+    """Field yg dipake & yg wajib buat type ini. Return (dipake, wajib)."""
+    rule = get_type_rule(entry_type)
     used_list = [FIELD_LABEL_DICT[field] for field in rule["field_list"]]
     if rule["has_access_field"]:
         used_list += ["Username", "Access Note"]
@@ -153,19 +151,31 @@ def describe_category_rule(category):
     return ", ".join(used_list) or "Title & Description only", ", ".join(required_list) or "-"
 
 
-def build_category_sheet(sheet, category_list):
-    """Daftar kategori aktif (sumber dropdown di sheet Links) + field yg dipake/wajib."""
-    sheet.title = "Categories"
+def build_type_sheet(sheet):
+    """Daftar type + field yg dipake/wajib."""
+    sheet.title = "Types"
     sheet.sheet_view.showGridLines = False
-    for letter, width in zip("ABC", [34, 44, 18]):
+    for letter, width in zip("ABCD", [16, 40, 40, 18]):
         sheet.column_dimensions[letter].width = width
-    write_letterhead(sheet, 1, 3, "Categories", f"{REPORT_SUBTITLE}  |  Values for the Category column")
-    write_table_header(sheet, HEADER_ROW, 1, ["Category", "Fields used", "Also required"])
+    write_letterhead(sheet, 1, 4, "Types", f"{REPORT_SUBTITLE}  |  Values for the Type column")
+    write_table_header(sheet, HEADER_ROW, 1, ["Type", "Description", "Fields used", "Also required"])
+    for offset, entry_type in enumerate(TYPE_LIST):
+        used_text, required_text = describe_type_rule(entry_type)
+        write_body_row(sheet, FIRST_DATA_ROW + offset, [entry_type, TYPE_DESCRIPTION_DICT[entry_type], used_text, required_text], offset % 2)
+    setup_print(sheet, 4, FIRST_DATA_ROW + len(TYPE_LIST) - 1, "portrait", title_row=HEADER_ROW)
+
+
+def build_folder_sheet(sheet, category_list):
+    """Daftar folder aktif yg bisa user pake (sumber dropdown kolom Folder di sheet Links)."""
+    sheet.title = "Folders"
+    sheet.sheet_view.showGridLines = False
+    sheet.column_dimensions["A"].width = 44
+    write_letterhead(sheet, 1, 1, "Folders", f"{REPORT_SUBTITLE}  |  Values for the Folder column")
+    write_table_header(sheet, HEADER_ROW, 1, ["Folder"])
     for offset, category in enumerate(category_list):
-        used_text, required_text = describe_category_rule(category)
-        write_body_row(sheet, FIRST_DATA_ROW + offset, [build_category_label(category), used_text, required_text], offset % 2)
+        write_body_row(sheet, FIRST_DATA_ROW + offset, [build_category_label(category)], offset % 2)
     sheet.freeze_panes = f"A{FIRST_DATA_ROW}"
-    setup_print(sheet, 3, FIRST_DATA_ROW + max(len(category_list), 1) - 1, "portrait", title_row=HEADER_ROW)
+    setup_print(sheet, 1, FIRST_DATA_ROW + max(len(category_list), 1) - 1, "portrait", title_row=HEADER_ROW)
 
 
 def build_import_template(user):
@@ -173,11 +183,10 @@ def build_import_template(user):
     category_list = list_usable_category(user)
     workbook = Workbook()
     workbook.properties.title = "Access Link Import Template"
-    column_list = list_import_column(user)
-    rule_list = RULE_LIST if is_admin(user) else RULE_LIST + [NON_ADMIN_VISIBILITY_RULE]
-    build_link_sheet(workbook.active, len(category_list), column_list)
-    build_guide_sheet(workbook.create_sheet(), column_list, rule_list)
-    build_category_sheet(workbook.create_sheet(), category_list)
+    build_link_sheet(workbook.active, len(category_list), IMPORT_COLUMN_LIST)
+    build_guide_sheet(workbook.create_sheet(), IMPORT_COLUMN_LIST, RULE_LIST)
+    build_type_sheet(workbook.create_sheet())
+    build_folder_sheet(workbook.create_sheet(), category_list)
     buffer = BytesIO()
     workbook.save(buffer)
     buffer.seek(0)

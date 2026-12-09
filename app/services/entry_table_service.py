@@ -8,14 +8,14 @@ from app.schemas.selection_schema import build_entry_field_list, read_entry_sele
 from app.schemas.table_schema import TABLE_ENTRY
 from app.security.access_policy import can_edit_entry, is_admin
 from app.services.access_entry_service import list_active_category_option, search_visible_entries
-from app.services.category_service import build_category_label
+from app.services.category_service import build_category_label, can_manage_category
 from app.services.preference_service import get_table_layout
 from app.utils.constants import PER_PAGE, TABLE_SORT_DESC_PREFIX, TABLE_SORT_KEY
 from app.utils.data_table import build_table_view
 from app.utils.datetime_helper import format_local_datetime, format_time_ago
 from app.utils.query_helper import parse_positive_int
 from app.utils.selection import RUN_KEY, build_selection_query_dict
-from app.utils.text_helper import get_link_status_label, get_visibility_label
+from app.utils.text_helper import get_link_status_label
 
 # id kartu tabel di halaman, dipake buat #anchor (balik dari detail langsung ke tabel)
 TABLE_ANCHOR = "daftar_link"
@@ -82,11 +82,10 @@ def build_entry_row(user, entry, back_url, can_delete=False):
         "title": entry.title,
         "detail_url": url_for("entries.detail", entry_id=entry.id, back=back_url),
         "category_label": build_category_label(entry.category, user),
-        "category_url": url_for("categories.browse", category_id=entry.category_id),
+        "category_url": url_for("categories.browse", category_id=entry.category_id) if entry.category_id else None,
         "access_text": build_access_text(entry),
         "description": entry.description or "",
-        "visibility": entry.visibility,
-        "visibility_label": get_visibility_label(entry.visibility),
+        "entry_type": entry.entry_type,
         "status": entry.status,
         "status_label": get_link_status_label(entry.status),
         "status_title": build_status_title(entry),
@@ -104,7 +103,7 @@ def build_heading(scope, total, is_filtered):
         return {"icon": "search", "text": f"Search results: {total}", "count_text": None}
     return {"icon": "link", "text": f"All links: {total}", "count_text": None}
 
-def build_empty_state(scope, query_dict, is_filtered):
+def build_empty_state(user, scope, query_dict, is_filtered):
     """Isi kartu kalau ga ada data: beda antara 'ga ada yg cocok' & 'emang belum ada data'."""
     if scope.category is not None:
         category = scope.category
@@ -113,10 +112,10 @@ def build_empty_state(scope, query_dict, is_filtered):
                     "subtitle": "Try changing the search criteria, or use * (e.g. portal*).", "action": None}
         return {
             "icon": "link", "title": "No links directly in here yet",
-            "subtitle": ("Other links are in the sub-categories above." if scope.has_sub_category
-                         else "Be the first to add a link to this category."),
+            "subtitle": ("Other links are in the sub-folders above." if scope.has_sub_category
+                         else "Be the first to add a link to this folder."),
             "action": ({"url": url_for("entries.create", category_id=category.id), "label": "Add Link here",
-                        "icon": "plus", "is_primary": True} if category.is_active else None),
+                        "icon": "plus", "is_primary": True} if category.is_active and can_manage_category(user, category) else None),
         }
     if is_filtered:
         keyword_list = query_dict.get("q") or []
@@ -195,7 +194,7 @@ def build_entry_table_payload(user, args, scope):
         # ada kriteria: kalau hasilnya kosong, kepala tabel (+ filter kolom) tetep tampil biar filternya bisa dihapus
         "is_filtered": is_filtered,
         "heading": build_heading(scope, pagination.total, is_filtered),
-        "empty": build_empty_state(scope, query_dict, is_filtered) if not pagination.items else None,
+        "empty": build_empty_state(user, scope, query_dict, is_filtered) if not pagination.items else None,
         "export_url": url_for("main.export_entries", **query_dict) if has_export else None,
         "bulk_delete_url": url_for("entries.bulk_delete") if is_bulk_delete else None,
     }

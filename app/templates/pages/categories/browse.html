@@ -2,14 +2,15 @@
 {% from "components/icon.html" import icon %}
 {% from "components/category_forum.html" import category_forum %}
 {% from "components/entry_table.html" import entry_table %}
+{% from "components/folder_tree.html" import folder_tree %}
 {% from "components/selection_panel.html" import selection_panel, selection_toolbar %}
 
 {% block title %}{{ path_list | map(attribute="name") | join(" › ") }}{% endblock %}
 
-{% block screen_title %}Display Category: {{ category.name }}{% endblock %}
+{% block screen_title %}Display Folder: {{ category.name }}{% endblock %}
 
-{# Kembali: ke kategori induk, kalau udah paling atas ke daftar kategori di Dashboard #}
-{% block toolbar_back %}{% if path_list | length > 1 %}{{ url_for('categories.browse', category_id=path_list[-2].id) }}{% else %}{{ url_for('main.dashboard', _anchor='kategori') }}{% endif %}{% endblock %}
+{# Back: naik satu tingkat ke folder induk; folder utama pribadi -> Private Folder, folder Public -> Home (kayak Exit) #}
+{% block toolbar_back %}{% if path_list | length > 1 %}{{ url_for('categories.browse', category_id=path_list[-2].id) }}{% elif not is_default %}{{ url_for('categories.index') }}{% endif %}{% endblock %}
 
 {% block page_heading %}
   {{ category.name }}
@@ -17,9 +18,9 @@
   {% if not category.is_active %}<span class="badge bg-secondary-lt align-middle ms-1">Inactive</span>{% endif %}
 {% endblock %}
 
-{# jalur kategori + status + deskripsi, tampil di atas konten #}
+{# jalur folder + status + deskripsi, tampil di atas konten #}
 {% block page_subtitle %}
-  <ol class="breadcrumb breadcrumb-arrows category-breadcrumb" aria-label="Category path">
+  <ol class="breadcrumb breadcrumb-arrows category-breadcrumb" aria-label="Folder path">
     <li class="breadcrumb-item"><a href="{{ url_for('main.dashboard') }}#kategori">Dashboard</a></li>
     {% for path_category in path_list[:-1] %}
       <li class="breadcrumb-item"><a href="{{ url_for('categories.browse', category_id=path_category.id) }}">{{ path_category.name }}</a></li>
@@ -35,34 +36,57 @@
   {% if can_manage %}
     <a href="{{ url_for('categories.edit', category_id=category.id) }}" class="btn">{{ icon("edit") }} Edit</a>
     {% if not is_default %}
-      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete category?" data-confirm-message="Category &quot;{{ category.name }}&quot; and its sub-categories will be permanently deleted. Links inside are moved to the parent category, nothing is lost." data-confirm-ok="Yes, delete">
+      <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}"{% if category.is_active %} data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Link form. Existing links stay safe." data-confirm-ok="Yes, deactivate"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="back" value="{{ url_for('categories.browse', category_id=path_list[-2].id) if path_list | length > 1 else url_for('categories.index') }}">
+        {% if category.is_active %}
+          <button type="submit" class="btn">{{ icon("eye_off") }} Deactivate</button>
+        {% else %}
+          <button type="submit" class="btn">{{ icon("eye") }} Activate</button>
+        {% endif %}
+      </form>
+      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Links inside are moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-ghost-danger" title="Delete">{{ icon("trash") }} Delete</button>
       </form>
     {% endif %}
   {% endif %}
   {% if can_add_sub %}
-    <a href="{{ url_for('categories.create_sub', category_id=category.id) }}" class="btn">{{ icon("plus") }} Sub-category</a>
-    <a href="{{ url_for('entries.create', category_id=category.id) }}" class="btn btn-primary">{{ icon("plus") }} Add Link here</a>
-  {% elif category.is_active %}
+    <a href="{{ url_for('categories.create_sub', category_id=category.id) }}" class="btn">{{ icon("plus") }} Sub-folder</a>
+  {% endif %}
+  {% if can_manage and category.is_active %}
     <a href="{{ url_for('entries.create', category_id=category.id) }}" class="btn btn-primary">{{ icon("plus") }} Add Link here</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
-  {% if forum_row_list %}
-    <div class="card mb-3">
-      <div class="card-header">
-        <h3 class="card-title">{{ icon("category") }} Sub-categories</h3>
-        <div class="card-actions"><span class="badge bg-secondary-lt">{{ forum_row_list | length }}</span></div>
+  {# ala file explorer: pohon folder di kiri, isi folder (sub-folder + link) di kanan #}
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <div class="card folder-tree-panel">
+        <div class="card-header py-2">
+          <h3 class="card-title">{{ icon("folder") }} Folders</h3>
+          <div class="card-actions"><a href="{{ url_for('categories.index') }}" class="btn btn-sm btn-ghost-secondary">Manage</a></div>
+        </div>
+        <div class="card-body p-2">{{ folder_tree(folder_tree_list, category.id, open_folder_id_set) }}</div>
       </div>
-      {{ category_forum(forum_row_list) }}
     </div>
-  {% endif %}
+    <div class="col-lg-9">
+      {% if forum_row_list %}
+        <div class="card mb-3">
+          <div class="card-header">
+            <h3 class="card-title">{{ icon("folder") }} Sub-folders</h3>
+            <div class="card-actions"><span class="badge bg-secondary-lt">{{ forum_row_list | length }}</span></div>
+          </div>
+          {{ category_forum(forum_row_list) }}
+        </div>
+      {% endif %}
 
-  {{ selection_panel(selection_field_list, url_for("categories.browse", category_id=category.id, _anchor="daftar_link"), "Search title, URL, address, description...") }}
+      {{ selection_panel(selection_field_list, url_for("categories.browse", category_id=category.id, _anchor="daftar_link"), "Search title, URL, address, description...") }}
 
-  {{ entry_table(entry_table_payload) }}
+      {{ entry_table(entry_table_payload) }}
+    </div>
+  </div>
 {% endblock %}
 
 {% block page_scripts %}

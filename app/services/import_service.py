@@ -6,12 +6,11 @@ from openpyxl import load_workbook
 
 from app.extensions import db
 from app.models import AccessEntry, Category
-from app.security.access_policy import is_admin
 from app.security.file_validator import detect_content_type
 from app.services.access_entry_service import (
     AUDIT_ENTITY_TYPE,
     apply_entry_data,
-    get_category_rule,
+    get_type_rule,
     build_entry_audit_dict,
     find_duplicate_entry_dict,
     prepare_entry_data,
@@ -35,8 +34,7 @@ from app.utils.constants import (
     IMPORT_MAX_ROW_COUNT,
     MAX_CATEGORY_DEPTH,
     MAX_CATEGORY_NAME_LENGTH,
-    VISIBILITY_PRIVATE,
-    VISIBILITY_PUBLIC,
+    TYPE_LIST,
 )
 from app.utils.exceptions import ValidationError, build_error
 
@@ -44,28 +42,23 @@ from app.utils.exceptions import ValidationError, build_error
 ImportColumn = namedtuple("ImportColumn", ["header", "key", "is_required", "width", "guide", "example"])
 IMPORT_COLUMN_LIST = [
     ImportColumn("Title", "title", True, 30, "Name of the link (max 150 characters).", "HR Portal"),
-    ImportColumn("Category", "category", True, 26, "Pick from the dropdown (the Categories sheet shows which fields each one uses), "
-                 "or type a new path and tick \"Create categories that don't exist yet\" when importing.", "Web > SAP"),
+    ImportColumn("Type", "entry_type", True, 14, "Web, Application, Network or General (the Types sheet shows which fields each one uses).", "Web"),
+    ImportColumn("Folder", "category", False, 26, "Empty = no folder. Pick from the dropdown, or type a new path and tick "
+                 "\"Create folders that don't exist yet\" when importing. Only admins can use the Public folder.", "HR > Payroll"),
     ImportColumn("URL", "url", False, 36, "Starts with http:// or https://. Required for Web.", "https://hr.spindo.com"),
     ImportColumn("Address", "address", False, 20, "IP address or host name. Required for Network.", "10.0.0.1"),
     ImportColumn("Port", "port", False, 9, "Number from 1 to 65535.", "22"),
     ImportColumn("Username", "username", False, 20, "Login username (not used by General).", "hr.admin"),
     ImportColumn("Access Note", "access_note", False, 26, "Access hint, not a password (not used by General).", "Login via SSO"),
     ImportColumn("Description", "description", False, 40, "Short note about the link.", "Payroll & leave portal"),
-    ImportColumn("Visibility", "visibility", False, 12, "Private (only you) or Public (all users, read-only). Empty = Private.", "Private"),
 ]
 REQUIRED_HEADER_LIST = [column.key for column in IMPORT_COLUMN_LIST if column.is_required]
 # kop template makan beberapa baris di atas header, jadi header dicari di sekian baris pertama
 HEADER_SEARCH_ROW_COUNT = 10
-VISIBILITY_BY_TEXT_DICT = {"": VISIBILITY_PRIVATE, "private": VISIBILITY_PRIVATE, "public": VISIBILITY_PUBLIC}
+TYPE_BY_TEXT_DICT = {entry_type.lower(): entry_type for entry_type in TYPE_LIST}
 # error yg ditampilin dibatesin biar halaman ga kepanjangan; sisanya cukup disebut jumlahnya
 MAX_SHOWN_ERROR_COUNT = 50
-CREATE_CATEGORY_HINT = 'tick "Create categories that don\'t exist yet" to create it'
-
-
-def list_import_column(user):
-    """Kolom template buat user ini. Non-admin selalu Private, jadi kolom Visibility cuma ada di template admin."""
-    return IMPORT_COLUMN_LIST if is_admin(user) else [column for column in IMPORT_COLUMN_LIST if column.key != "visibility"]
+CREATE_CATEGORY_HINT = 'tick "Create folders that don\'t exist yet" to create it'
 
 
 def split_category_path(text):
@@ -79,7 +72,7 @@ def normalize_category_path(text):
 
 
 def build_category_dict(user):
-    """Jalur kategori aktif milik user (huruf kecil) -> Category, misal 'web › sap' -> SAP."""
+    """Jalur folder yg bisa user pake (huruf kecil) -> Category, misal 'hr › payroll' -> Payroll."""
     return {normalize_category_path(build_category_label(category)): category for category in list_usable_category(user)}
 
 
@@ -146,12 +139,12 @@ def read_import_row_list(file_storage):
 
 
 def create_import_category(user, name, parent, depth):
-    """Bikin satu kategori pribadi buat import (flush, belum commit)."""
+    """Bikin satu folder buat import (flush, belum commit)."""
     if depth > MAX_CATEGORY_DEPTH:
-        raise ValidationError([build_error("category", f"Categories can be at most {MAX_CATEGORY_DEPTH} levels deep")])
+        raise ValidationError([build_error("category", f"Folders can be at most {MAX_CATEGORY_DEPTH} levels deep")])
     # dicek sebelum validate_category_data: sanitize_text di sana motong nama kepanjangan diem-diem
     if len(name) > MAX_CATEGORY_NAME_LENGTH:
-        raise ValidationError([build_error("category", f"Category names can be at most {MAX_CATEGORY_NAME_LENGTH} characters")])
+        raise ValidationError([build_error("category", f"Folder names can be at most {MAX_CATEGORY_NAME_LENGTH} characters")])
     clean_dict = validate_category_data({"name": name}, parent=parent, owner_id=user.id)
     category = Category(**clean_dict, parent_id=parent.id if parent else None, user_id=user.id, is_active=True)
     db.session.add(category)
@@ -161,7 +154,7 @@ def create_import_category(user, name, parent, depth):
 
 
 def create_missing_category(user, row_list, category_dict):
-    """Bikin tiap tingkat jalur kategori yg belum ada. Return (label baru, error per baris)."""
+    """Bikin tiap tingkat jalur folder yg belum ada. Return (label baru, error per baris)."""
     new_label_list, error_by_row_dict, failed_dict = [], {}, {}
     for row_number, row_dict in row_list:
         part_list = split_category_path(row_dict.get("category", ""))
@@ -176,7 +169,7 @@ def create_missing_category(user, row_list, category_dict):
                 try:
                     category = create_import_category(user, part_list[depth - 1], parent, depth)
                 except ValidationError as error:
-                    failed_dict[key] = f'Can\'t create category "{path_text}": {error.error_list[0]["message"]}'
+                    failed_dict[key] = f'Can\'t create folder "{path_text}": {error.error_list[0]["message"]}'
                 else:
                     category_dict[key] = parent = category
                     new_label_list.append(path_text)
@@ -191,27 +184,28 @@ def create_missing_category(user, row_list, category_dict):
 def build_row_data(row_dict, category_dict, is_create_category=False):
     """Isi satu baris jadi data form link + daftar error yg ketauan sebelum dicek aturan link."""
     error_list = []
-    category = category_dict.get(normalize_category_path(row_dict.get("category", "")))
-    if category is None:
-        hint = "" if is_create_category else f", or {CREATE_CATEGORY_HINT}"
-        error_list.append(f'Unknown or inactive category "{row_dict.get("category", "")}" (see the Categories sheet{hint})')
+    category = None
+    if row_dict.get("category"):
+        category = category_dict.get(normalize_category_path(row_dict["category"]))
+        if category is None:
+            hint = "" if is_create_category else f", or {CREATE_CATEGORY_HINT}"
+            error_list.append(f'Unknown or inactive folder "{row_dict["category"]}" (see the Folders sheet{hint})')
+    entry_type = TYPE_BY_TEXT_DICT.get(row_dict.get("entry_type", "").lower())
+    if entry_type is None:
+        error_list.append(f'Unknown type "{row_dict.get("entry_type", "")}" (use {", ".join(TYPE_LIST)})')
     else:
-        error_list.extend(find_unused_column_error_list(row_dict, category))
-    visibility = VISIBILITY_BY_TEXT_DICT.get(row_dict.get("visibility", "").lower())
-    if visibility is None:
-        error_list.append("Visibility must be Public or Private")
-    data_dict = {column.key: row_dict.get(column.key, "") for column in IMPORT_COLUMN_LIST
-                 if column.key not in ("category", "visibility")}
-    data_dict.update(category_id=category.id if category else None, visibility=visibility)
+        error_list.extend(find_unused_column_error_list(row_dict, entry_type))
+    data_dict = {column.key: row_dict.get(column.key, "") for column in IMPORT_COLUMN_LIST if column.key != "category"}
+    data_dict.update(category_id=category.id if category else None, entry_type=entry_type)
     return data_dict, error_list
 
 
-def find_unused_column_error_list(row_dict, category):
-    """Tolak kolom yg keisi tapi ga dipake kategorinya (biar isinya ga ilang diem-diem)."""
-    rule = get_category_rule(category)
+def find_unused_column_error_list(row_dict, entry_type):
+    """Tolak kolom yg keisi tapi ga dipake type-nya (biar isinya ga ilang diem-diem)."""
+    rule = get_type_rule(entry_type)
     used_key_set = set(rule["field_list"]) | (set(ACCESS_FIELD_LIST) if rule["has_access_field"] else set())
     return [
-        f"{column.header} is not used by category {build_category_label(category)}"
+        f"{column.header} is not used by type {entry_type}"
         for column in IMPORT_COLUMN_LIST
         if column.key in CATEGORY_SPECIFIC_FIELD_LIST + ACCESS_FIELD_LIST
         and column.key not in used_key_set and row_dict.get(column.key)
@@ -219,7 +213,7 @@ def find_unused_column_error_list(row_dict, category):
 
 
 def find_duplicate_in_file(clean_dict, seen_dict, row_number):
-    """Cek Title udah dipake baris lain di kategori/sub yg sama di file ini. Return pesan error atau None."""
+    """Cek Title udah dipake baris lain di folder yg sama di file ini. Return pesan error atau None."""
     key = (clean_dict["category_id"], clean_dict["title"].lower())
     if key in seen_dict:
         return f"Same Title as row {seen_dict[key]}"
@@ -228,12 +222,8 @@ def find_duplicate_in_file(clean_dict, seen_dict, row_number):
 
 
 def import_entries(user, file_storage, is_create_category=False):
-    """Import semua baris dalam 1 transaksi. Return (jumlah link, label kategori baru)."""
+    """Import semua baris dalam 1 transaksi. Return (jumlah link, label folder baru)."""
     row_list = read_import_row_list(file_storage)
-    if not is_admin(user):
-        # non-admin selalu Private: kolom Visibility (file template admin / lama) diabaikan
-        for _, row_dict in row_list:
-            row_dict.pop("visibility", None)
     category_dict = build_category_dict(user)
     new_category_label_list, error_by_row_dict = [], {}
     if is_create_category:
@@ -264,7 +254,7 @@ def import_entries(user, file_storage, is_create_category=False):
         error_by_row_dict[prepared_list[index][0]] = [message]
 
     if error_by_row_dict:
-        # kategori yg udah di-flush ikut dibatalin
+        # folder yg udah di-flush ikut dibatalin
         db.session.rollback()
         clear_request_category_cache()
         error_text_list = [f"Row {row_number}: {message}"

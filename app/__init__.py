@@ -206,7 +206,6 @@ def register_template_helpers(app):
         get_initials,
         get_link_status_label,
         get_role_label,
-        get_visibility_label,
         get_audit_action_label,
         get_audit_entity_label,
         get_user_status_label
@@ -214,7 +213,6 @@ def register_template_helpers(app):
 
     app.add_template_filter(get_initials, "initials")
     app.add_template_filter(get_role_label, "role_label")
-    app.add_template_filter(get_visibility_label, "visibility_label")
     app.add_template_filter(get_link_status_label, "link_status_label")
     app.add_template_filter(format_local_datetime, "local_datetime")
     app.add_template_filter(render_rich_text, "rich_text")

@@ -7,11 +7,12 @@ from app.utils.constants import VISIBILITY_PRIVATE
 
 BACK_URL = "/entries/?title=portal*#daftar_link"
 BACK_PARAM = "/entries/?title%3Dportal*%23daftar_link"
+from tests.conftest import entry_place
 
 def create_entry(user, category, title="Portal HR"):
     """Helper: bikin link contoh (private). URL-nya beda tiap judul, soalnya URL dobel ditolak."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE,
     })
 
@@ -22,29 +23,29 @@ def get_html(client, url):
 # KONTEKS DAFTAR ASAL LEWAT EDIT
 def test_detail_passes_back_to_edit_and_delete(logged_in_client, registered_user, category_dict):
     """Positive: dari detail, tombol Edit & Hapus bawa alamat tabel asal. Toolbar Kembali ke tabel itu."""
-    entry = create_entry(registered_user, category_dict["Web"])
+    entry = create_entry(registered_user, "Web")
     html_text = get_html(logged_in_client, f"/entries/{entry.id}?back={BACK_PARAM}")
     assert f'href="/entries/{entry.id}/edit?back={BACK_PARAM}"' in html_text
     assert f'action="/entries/{entry.id}/delete?back={BACK_PARAM}"' in html_text
-    assert f'href="{BACK_URL}" class="btn btn-sm app-toolbar-btn" title="Back to the previous screen"' in html_text
+    assert f'href="{BACK_URL}" class="btn btn-sm app-toolbar-btn" title="Back one level up (Help explains where)"' in html_text
 
 def test_edit_keeps_back_on_cancel_and_save(logged_in_client, registered_user, category_dict):
     """Positive: di Edit, Batal & Simpan balik ke detail yg masih inget tabel asalnya."""
-    entry = create_entry(registered_user, category_dict["Web"])
+    entry = create_entry(registered_user, "Web")
     detail_url = f"/entries/{entry.id}?back={BACK_PARAM}"
     html_text = get_html(logged_in_client, f"/entries/{entry.id}/edit?back={BACK_PARAM}")
     assert f'href="{detail_url}" class="btn btn-sm app-toolbar-btn" title="Discard' in html_text
     assert f'action="/entries/{entry.id}/edit?back={BACK_PARAM}"' in html_text
     response = logged_in_client.post(f"/entries/{entry.id}/edit?back={BACK_PARAM}", data={
-        "category_id": str(category_dict["Web"].id), "title": "Portal HR Baru", "url": "https://hr.spindo.com",
+        "entry_type": "Web", "title": "Portal HR Baru", "url": "https://hr.spindo.com",
         "visibility": VISIBILITY_PRIVATE,
     })
     assert response.status_code == 302 and response.location.endswith(detail_url)
 
 def test_delete_returns_to_list(logged_in_client, registered_user, category_dict):
     """Positive: abis hapus balik ke tabel asal (filter tetep), tanpa alamat asal ke Daftar Link."""
-    first_entry = create_entry(registered_user, category_dict["Web"], "Portal Satu")
-    second_entry = create_entry(registered_user, category_dict["Web"], "Portal Dua")
+    first_entry = create_entry(registered_user, "Web", "Portal Satu")
+    second_entry = create_entry(registered_user, "Web", "Portal Dua")
     response = logged_in_client.post(f"/entries/{first_entry.id}/delete?back={BACK_PARAM}")
     assert response.status_code == 302 and response.location.endswith(BACK_URL)
     response = logged_in_client.post(f"/entries/{second_entry.id}/delete")
@@ -54,7 +55,7 @@ def test_delete_returns_to_list(logged_in_client, registered_user, category_dict
 @pytest.mark.parametrize("bad_back", ["//evil.com", "https://evil.com"])
 def test_edit_ignores_outside_back(logged_in_client, registered_user, category_dict, bad_back):
     """Negative (security): alamat balik ke luar ALR dicuekin di Edit & Hapus."""
-    entry = create_entry(registered_user, category_dict["Web"])
+    entry = create_entry(registered_user, "Web")
     html_text = logged_in_client.get(f"/entries/{entry.id}/edit", query_string={"back": bad_back}).get_data(as_text=True)
     assert "evil.com" not in html_text
     response = logged_in_client.post(f"/entries/{entry.id}/delete", query_string={"back": bad_back})
@@ -107,10 +108,10 @@ def test_multi_selection_dialog_has_counter(logged_in_client):
 
 def test_page_actions_live_in_toolbar(logged_in_client, registered_user, category_dict):
     """Positive: tombol khusus halaman (Edit, Hapus) pindah ke toolbar, ga di kepala halaman lagi."""
-    entry = create_entry(registered_user, category_dict["Web"])
+    entry = create_entry(registered_user, "Web")
     html_text = get_html(logged_in_client, f"/entries/{entry.id}")
     toolbar_html = html_text.split('aria-label="Screen toolbar"')[1].split('id="main_content"')[0]
-    assert f'href="/entries/{entry.id}/edit"' in toolbar_html
+    assert f'href="/entries/{entry.id}/edit?back=' in toolbar_html
     assert 'class="app-toolbar-actions"' in toolbar_html
 
 def test_old_buttons_removed(logged_in_client):
@@ -119,3 +120,23 @@ def test_old_buttons_removed(logged_in_client):
     assert 'class="btn">Cancel</a>' not in html_text
     assert '<button type="submit" class="btn btn-primary">' not in html_text
     assert "btn-floating" not in html_text
+
+def test_back_goes_one_level_up_in_folders(logged_in_client, registered_user, category_dict):
+    """Positive: Back = naik satu tingkat. Link dibuka langsung -> ke foldernya, folder utama -> Private Folder, sub -> induknya."""
+    from app.services.access_entry_service import create_access_entry
+    from app.services.category_service import create_category, create_sub_category
+    office = create_category(registered_user, {"name": "Kantor", "description": ""})
+    sap = create_sub_category(registered_user, office, {"name": "SAP", "description": ""})
+    entry = create_access_entry(registered_user, {
+        "entry_type": "Web", "category_id": sap.id, "title": "SAP Fiori", "url": "https://fiori.spindo.com", "address": "",
+        "port": "", "username": "", "access_note": "", "description": "",
+    })
+    back_title = 'class="btn btn-sm app-toolbar-btn" title="Back one level up'
+    assert f'href="/categories/{sap.id}" {back_title}' in get_html(logged_in_client, f"/entries/{entry.id}")
+    assert f'href="/categories/{office.id}" {back_title}' in get_html(logged_in_client, f"/categories/{sap.id}")
+    assert f'href="/categories/" {back_title}' in get_html(logged_in_client, f"/categories/{office.id}")
+    # Add Link here di folder -> Cancel balik ke folder itu
+    assert f'href="/categories/{sap.id}" class="btn btn-sm app-toolbar-btn" title="Discard' in get_html(logged_in_client, f"/entries/new?category_id={sap.id}")
+    # hapus link yg dibuka langsung -> balik ke foldernya
+    response = logged_in_client.post(f"/entries/{entry.id}/delete")
+    assert response.location.endswith(f"/categories/{sap.id}")

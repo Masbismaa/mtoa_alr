@@ -1,8 +1,4 @@
 {# badge warna-warni yg dipake di banyak halaman #}
-{% macro visibility_badge(visibility) %}
-  <span class="badge {{ 'bg-green-lt' if visibility == 'public' else 'bg-orange-lt' }}">{{ visibility | visibility_label }}</span>
-{% endmacro %}
-
 {% macro link_status_badge(status, note=none, checked_at=none) %}
   {% set status_class_dict = {"up": "bg-green-lt", "down": "bg-red-lt"} %}
   {% set title_text = (("Checked " ~ (checked_at | time_ago)) if checked_at else "") ~ ((" · " ~ note) if note else "") %}
