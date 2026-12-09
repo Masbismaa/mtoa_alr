@@ -111,4 +111,20 @@ def upgrade():
 
 
 def downgrade():
-    raise RuntimeError("Migrasi Folder & Type ga bisa dibalikin otomatis (kategori lama udah dihapus). Restore dari backup")
+    """Balikin skema: 4 kategori lama dibikin lagi, link tanpa folder masuk kategori sesuai type-nya.
+    Folder hasil naik level & folder Public tetap ada (ga ada data yg dibuang); susunan persis lama cuma dari backup."""
+    connection = op.get_bind()
+    run = lambda sql, **param: connection.execute(sa.text(sql), param)
+    for type_name in OLD_ROOT_NAME_LIST:
+        root_id = run("SELECT id FROM categories WHERE parent_id IS NULL AND user_id IS NULL AND name = :name", name=type_name).scalar()
+        if root_id is None:
+            root_id = run("""
+                INSERT INTO categories (name, description, is_active, created_at, updated_at)
+                VALUES (:name, '', true, now(), now()) RETURNING id
+            """, name=type_name).scalar()
+        run("UPDATE access_entries SET category_id = :root_id WHERE category_id IS NULL AND entry_type = :type_name",
+            root_id=root_id, type_name=type_name)
+    with op.batch_alter_table("access_entries", schema=None) as batch_op:
+        batch_op.drop_constraint("entry_type_valid", type_="check")
+        batch_op.alter_column("category_id", existing_type=sa.Integer(), nullable=False)
+        batch_op.drop_column("entry_type")

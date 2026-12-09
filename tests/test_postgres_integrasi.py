@@ -58,10 +58,10 @@ def run_together(app, callback_list):
     return result_list
 
 
-def build_entry_dict(category_id):
-    """Data link kategori Web (URL wajib), unik tiap dipanggil biar ga dianggap data dobel antar run."""
+def build_entry_dict():
+    """Data link type Web tanpa folder (URL wajib), unik tiap dipanggil biar ga dianggap data dobel antar run."""
     token = uuid.uuid4().hex[:8]
-    return {"category_id": category_id, "title": f"Portal {token}", "url": f"https://{token}.spindo.com", "address": "",
+    return {"entry_type": "Web", "category_id": "", "title": f"Portal {token}", "url": f"https://{token}.spindo.com", "address": "",
             "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE}
 
 
@@ -69,8 +69,7 @@ def test_concurrent_uploads_cannot_exceed_entry_limit(pg_app, monkeypatch):
     """Negative: upload barengan tetep maks 5 lampiran."""
     with pg_app.app_context():
         user = register_user(f"pg.{uuid.uuid4().hex[:8]}@spindo.com", "PasswordKuat123", "PG", "ICT", "Staff")
-        web_id = db.session.execute(db.select(Category.id).filter_by(name="Web", parent_id=None)).scalar_one()
-        entry_dict = build_entry_dict(web_id)
+        entry_dict = build_entry_dict()
         entry = create_access_entry(user, entry_dict, upload_file_list=[
             FileStorage(stream=io.BytesIO(PNG_BYTES), filename=f"lama{index}.png") for index in range(4)
         ])
@@ -118,7 +117,7 @@ def test_concurrent_category_names_differing_case(pg_app, monkeypatch):
         from app.models import User
 
         return lambda: category_service.create_sub_category(
-            db.session.get(User, admin_id), get_web_category(), {"name": category_name, "description": ""},
+            db.session.get(User, admin_id), get_public_folder(), {"name": category_name, "description": ""},
         ).id
 
     result_list = run_together(pg_app, [create(name), create(name.upper())])
@@ -173,17 +172,15 @@ def test_concurrent_admin_demotion_keeps_one_admin(pg_app, monkeypatch):
         assert db.session.scalar(db.select(db.func.count(User.id)).where(User.role == "admin", User.is_active.is_(True))) == 1
 
 
-def get_web_category():
-    """Kategori utama Web (sub-kategori pribadi dibikin di bawahnya)."""
-    from app.models import Category
-
-    return db.session.execute(db.select(Category).filter_by(name="Web", parent_id=None)).scalar_one()
+def get_public_folder():
+    """Folder Public bawaan (admin boleh bikin sub-folder di bawahnya)."""
+    return db.session.execute(db.select(Category).filter_by(name="Public", parent_id=None, user_id=None)).scalar_one()
 
 
 def make_admin_and_category(pg_app):
     with pg_app.app_context():
         admin = register_user(f"pg.cat.{uuid.uuid4().hex[:8]}@spindo.com", "PasswordKuat123", "PG", "ICT", "Staff", role="admin")
-        category = category_service.create_sub_category(admin, get_web_category(), {"name": f"Hapus {uuid.uuid4().hex[:6]}", "description": ""})
+        category = category_service.create_sub_category(admin, get_public_folder(), {"name": f"Hapus {uuid.uuid4().hex[:6]}", "description": ""})
         return admin.id, category.id
 
 
