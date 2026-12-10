@@ -38,7 +38,6 @@ from app.services.group_service import add_group_entry, get_member_group
 from app.utils.query_helper import parse_positive_int
 from app.utils.form_helper import attach_form_error_list, flash_error_list, read_form_data
 from app.utils.request_helper import get_current_user
-from app.utils.selection import build_selection_query_dict
 from app.utils.url_helper import get_safe_back_url
 
 entries_bp = Blueprint("entries", __name__, url_prefix="/entries")
@@ -107,22 +106,16 @@ def render_entry_form(form, category_list, custom_field_pair_list, page_title, f
 @entries_bp.get("/")
 @login_required
 def index():
-    """Daftar Link: Kriteria Pencarian dulu, tabel baru muncul abis Jalankan."""
+    """Search Data: langsung nampilin semua data yg boleh diliat, Kriteria Pencarian di atas buat nyaring."""
     user = get_current_user()
     scope = build_index_scope()
     field_list = build_scope_field_list(user, scope)
-    # belum Jalankan (ga ada kriteria sama sekali) -> tabel ga ditampilin, query-nya juga ga dijalanin
-    is_run = bool(build_selection_query_dict(request.args, field_list))
-    user = get_current_user()
-    scope = build_index_scope()
-    field_list = build_scope_field_list(user, scope)
-    # belum Jalankan (ga ada kriteria sama sekali) -> tabel ga ditampilin, query-nya juga ga dijalanin
-    is_run = bool(build_selection_query_dict(request.args, field_list))
+    # dulu tabel baru muncul abis Execute (ala SAP); user awam ngira datanya kosong, jadi langsung dijalanin
     return render_template(
         "pages/entries/index.html",
         page_title="Search Data",
         selection_field_list=field_list,
-        entry_table_payload=build_entry_table_payload(user, request.args, scope) if is_run else None,
+        entry_table_payload=build_entry_table_payload(user, request.args, scope),
     )
 
 @entries_bp.get("/table-data")

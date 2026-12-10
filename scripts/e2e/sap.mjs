@@ -50,7 +50,7 @@ await runScenario("monitor", async () => {
   await screenshot("sap_2_variant.png");
 
   // 4. Execute
-  await waitLoad(() => clickSelector('button[title="Execute"]'));
+  await waitLoad(() => clickSelector('button[title="Search"]'));
   check("Execute -> tabel tampil", await waitFor(`${rowCount} > 0`), await evaluate("location.search"));
 
   // 5. Save di form edit

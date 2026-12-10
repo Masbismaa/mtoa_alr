@@ -83,13 +83,14 @@ def test_home_and_settings_have_no_guessed_path(logged_in_client):
         assert get_nav_path(html_text) == [] and "is-current" not in html_text
 
 # DAFTAR LINK: TABEL ABIS JALANKAN
-def test_entry_list_hides_table_before_run(logged_in_client, registered_user, category_dict):
-    """Positive: buka Daftar Link -> cuma Selection Criteria + petunjuk, tabel belum ada."""
+def test_entry_list_shows_table_with_quick_search_first(logged_in_client, registered_user, category_dict):
+    """Positive: buka Search Data -> tabel langsung ada, Quick search keliatan, kriteria lain dilipet di More filters."""
     create_entry(registered_user, "Web", "Portal HR")
     html_text = get_html(logged_in_client, "/entries/")
-    assert "data-selection-form" in html_text and "data-selection-hint" in html_text
-    assert 'id="daftar_link"' not in html_text and "Portal HR" not in html_text
+    assert 'id="daftar_link"' in html_text and "data-selection-hint" not in html_text
     assert '<input type="hidden" name="run" value="1">' in html_text
+    quick_index, folded_index = html_text.index('id="filter_keyword"'), html_text.index('id="selection_body"')
+    assert quick_index < folded_index and 'class="collapse" id="selection_body"' in html_text and "More filters" in html_text
 
 def test_entry_list_shows_table_after_run(logged_in_client, registered_user, category_dict, read_entry_table):
     """Positive: Jalankan tanpa kriteria -> semua link, penanda run ikut kebawa ke urutan/halaman."""

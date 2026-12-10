@@ -140,11 +140,12 @@ def test_empty_states(logged_in_client, category_dict):
     unfiltered = get_api_data(logged_in_client, API_URL + "?run=1")
     assert unfiltered["is_filtered"] is False and unfiltered["empty"]["action"]["url"] == "/entries/new"
 
-def test_index_without_run_has_no_table(logged_in_client, registered_user, category_dict):
-    """Positive: Daftar Link belum Jalankan -> cuma Selection Criteria, tabel & script-nya ga dimuat."""
+def test_index_shows_table_right_away(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Positive: Search Data langsung nampilin semua data yg boleh diliat (ga perlu klik Search dulu)."""
     create_entry(registered_user, "Web", "Portal HR")
     html_text = logged_in_client.get("/entries/").get_data(as_text=True)
-    assert "data-entry-table" not in html_text and "data-selection-hint" in html_text
+    assert "data-entry-table" in html_text and "data-selection-hint" not in html_text
+    assert [row["title"] for row in read_entry_table(logged_in_client, "/entries/")["rows"]] == ["Portal HR"]
 
 # HALAMAN KATEGORI
 def test_category_api_only_direct_entries(logged_in_client, registered_user, category_dict):

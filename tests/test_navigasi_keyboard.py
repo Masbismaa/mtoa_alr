@@ -49,6 +49,6 @@ def test_no_keyboard_shortcut_left(logged_in_client, registered_user, category_d
 def test_help_lists_toolbar_buttons_without_keys(logged_in_client):
     """Positive: Bantuan tetap jelasin fungsi tombol toolbar, tanpa daftar tombol keyboard."""
     help_html = get_html(logged_in_client, "/entries/").split('id="help_dialog"')[1].split("</dialog>")[0]
-    for label in ["Back", "Exit", "Cancel", "Save", "Execute", "Delete", "Find"]:
+    for label in ["Back", "Exit", "Cancel", "Save", "Search", "Delete", "Find"]:
         assert f"<dt>{label}</dt>" in help_html
     assert "<kbd>" not in help_html
