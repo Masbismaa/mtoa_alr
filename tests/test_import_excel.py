@@ -59,7 +59,7 @@ def test_template_download_has_columns_types_and_folders(logged_in_client, regis
     assert workbook.sheetnames == ["Data", "Guide", "Types", "Folders"]
     header_list = [cell.value for cell in workbook["Data"][5]]
     assert header_list == ["Title *", "Type *"] + HEADER_LIST[2:]
-    type_list = [row[0] for row in workbook["Types"].iter_rows(min_row=6, values_only=True)]
+    type_list = [row[0] for row in workbook["Types"].iter_rows(min_row=6, max_row=9, values_only=True)]
     assert type_list == ["Web", "Application", "Network", "General"]
     folder_list = [row[0] for row in workbook["Folders"].iter_rows(min_row=6, values_only=True)]
     assert folder_list == ["Kantor", "Kantor › SAP"]
@@ -67,6 +67,23 @@ def test_template_download_has_columns_types_and_folders(logged_in_client, regis
     assert "B6:B505" in validation_range_list and "C6:C505" in validation_range_list
     guide_text = " ".join(str(cell) for row in workbook["Guide"].iter_rows(values_only=True) for cell in row if cell)
     assert "only admins can import into it" in guide_text
+
+
+def test_template_columns_follow_type(logged_in_client, category_dict):
+    """Positive + negative: kolom yg ngikut Type dikunci per baris sesuai aturan form, matriks Types sama dgn aturannya."""
+    workbook = load_workbook(io.BytesIO(logged_in_client.get("/entries/import/template").data))
+    validation_dict = {str(validation.sqref): validation for validation in workbook["Data"].data_validations.dataValidation}
+    url_validation = validation_dict["D6:D505"]
+    assert url_validation.type == "custom" and '$B6="Web"' in url_validation.formula1 and '$B6="Application"' in url_validation.formula1
+    assert '$B6="General"' not in url_validation.formula1 and '$B6="Network"' not in url_validation.formula1
+    assert "Required for Web" in url_validation.prompt
+    assert "65535" in validation_dict["F6:F505"].formula1
+    # abu (ga dipake) / kuning (wajib) per baris
+    assert len(workbook["Data"].conditional_formatting) >= 5
+    matrix = {row[0]: row[2:7] for row in workbook["Types"].iter_rows(min_row=6, max_row=9, values_only=True)}
+    assert matrix["Web"] == ("Required", "-", "-", "Optional", "Optional")
+    assert matrix["Network"] == ("-", "Required", "Optional", "Optional", "Optional")
+    assert matrix["General"] == ("-", "-", "-", "-", "-")
 
 
 def test_admin_template_lists_public_folder(admin_client, category_dict):
