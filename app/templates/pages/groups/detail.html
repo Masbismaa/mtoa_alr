@@ -5,7 +5,7 @@
 
 {% block title %}{{ group.name }}{% endblock %}
 
-{% block screen_title %}Display Group: {{ group.name }}{% endblock %}
+{% block screen_title %}Group: {{ group.name }}{% endblock %}
 
 {% set is_owner = group.user_id == current_user.id %}
 

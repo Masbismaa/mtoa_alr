@@ -190,7 +190,7 @@ def edit(category_id):
     return render_category_form(
         form, "Edit Folder", url_for("categories.edit", category_id=category.id),
         url_for("categories.browse", category_id=category.id),
-        parent=category.parent, is_name_locked=is_default_category(category), screen_title=f"Change Folder: {category.name}",
+        parent=category.parent, is_name_locked=is_default_category(category), screen_title=f"Edit Folder: {category.name}",
     )
 
 @categories_bp.post("/<int:category_id>/toggle")

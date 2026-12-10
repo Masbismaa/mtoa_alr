@@ -2,7 +2,7 @@
 {% from "components/icon.html" import icon %}
 
 {# layar awal (Home): pohon menu di kiri (Favorites + ALR Menu, menu tanpa akses tampil
-   digembok, dari sidebar_section_list), gambar di kanan. Lebar pohon paten, ga bisa digeser #}
+   digembok, dari sidebar_section_list), gambar + pintasan di kanan. Lebar pohon paten, ga bisa digeser #}
 
 {% macro transaction_leaf(item) %}
   <li role="none">
@@ -105,7 +105,16 @@
         </li>
       </ul>
     </nav>
-    <div class="ea-image">{% include "components/brand_logo.html" %}</div>
+    <div class="ea-image">
+      {% include "components/brand_logo.html" %}
+      {# pintasan buat user baru yg belum kenal pohon menu: menu yg bisa dibuka semua akun #}
+      <p class="ea-hint">Pick a menu on the left, or start here:</p>
+      <div class="ea-shortcut-list">
+        <a href="{{ url_for('entries.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("search") }} Search Data</a>
+        <a href="{{ url_for('categories.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("folder") }} My Folders</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm btn-outline-primary">{{ icon("dashboard") }} Dashboard</a>
+      </div>
+    </div>
   </div>
 {% endblock %}
 

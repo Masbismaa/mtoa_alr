@@ -24,20 +24,20 @@ def get_screen_title(html_text):
 
 # JUDUL LAYAR & KEPALA HALAMAN
 def test_access_link_screen_titles(logged_in_client, registered_user, category_dict):
-    """Positive: layar Data Link judulnya Access Link + Display/Create/Change sesuai aksinya."""
+    """Positive: layar Data Link judulnya Access Link, form diawali Create/Edit."""
     entry = create_entry(registered_user, "Web", "Portal HR")
-    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Display Search Data"
-    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Display Access Link: Portal HR"
+    assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Search Data"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Access Link: Portal HR"
     assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Link"
-    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Change Access Link: Portal HR"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Edit Access Link: Portal HR"
 
 def test_other_screen_titles(logged_in_client, registered_user):
-    """Positive: layar lain ikut pola Display/Create/Change, Dashboard & Settings tetep namanya."""
+    """Positive: layar lain ikut pola Create/Edit, Dashboard & Settings tetep namanya."""
     group = create_group(registered_user, {"name": "Tim Network"})
-    assert get_screen_title(get_html(logged_in_client, "/groups/")) == "Display Group"
-    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}")) == "Display Group: Tim Network"
+    assert get_screen_title(get_html(logged_in_client, "/groups/")) == "Groups"
+    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}")) == "Group: Tim Network"
     assert get_screen_title(get_html(logged_in_client, "/groups/new")) == "Create Group"
-    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}/edit")) == "Change Group: Tim Network"
+    assert get_screen_title(get_html(logged_in_client, f"/groups/{group.id}/edit")) == "Edit Group: Tim Network"
     assert get_screen_title(get_html(logged_in_client, "/")) == "Access Link Register"
     assert get_screen_title(get_html(logged_in_client, "/dashboard/")) == "Dashboard"
     assert get_screen_title(get_html(logged_in_client, "/settings/")) == "Settings"
@@ -46,7 +46,7 @@ def test_page_header_remarked(logged_in_client):
     """Positive: kepala halaman lama udah ga tampil."""
     html_text = get_html(logged_in_client, "/entries/")
     assert 'class="page-header' not in html_text and 'class="page-pretitle"' not in html_text
-    assert '<div class="app-toolbar-title d-lg-none">Display Search Data</div>' in html_text
+    assert '<div class="app-toolbar-title d-lg-none">Search Data</div>' in html_text
 
 
 def get_nav_path(html_text):
@@ -58,13 +58,13 @@ def test_screen_identity_follows_menu(logged_in_client, registered_user, categor
     """Positive: tiap layar nunjukin jalur menu + judulnya, submenu Folders ga ketuker satu sama lain."""
     entry = create_entry(registered_user, "Web", "Portal HR")
     for url, nav_path, screen_title in [
-        ("/entries/", ["Data", "Search Data"], "Display Search Data"),
-        ("/entries/?favorite=1", ["Data", "Favorites"], "Display Favorites"),
-        ("/categories/public", ["Folders", "Public"], "Display Folder: Public"),
-        (f"/entries/{entry.id}", ["Data", "Search Data"], "Display Access Link: Portal HR"),
+        ("/entries/", ["Data", "Search Data"], "Search Data"),
+        ("/entries/?favorite=1", ["Data", "Favorites"], "Favorites"),
+        ("/categories/public", ["Folders", "Public"], "Folder: Public"),
+        (f"/entries/{entry.id}", ["Data", "Search Data"], "Access Link: Portal HR"),
         ("/entries/import", ["Data", "Import Data"], "Import Access Links"),
-        ("/groups/", ["Manage", "Manage Groups"], "Display Group"),
-        ("/categories/", ["Folders", "My Folders"], "Display Folder: Private"),
+        ("/groups/", ["Manage", "Manage Groups"], "Groups"),
+        ("/categories/", ["Folders", "My Folders"], "My Folders"),
         ("/dashboard/", ["Overview", "Dashboard"], "Dashboard"),
     ]:
         html_text = get_html(logged_in_client, url)
@@ -189,6 +189,12 @@ def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
     system_html = html_text.split('aria-label="System toolbar"')[1].split("</header>")[0]
     assert 'title="Save changes" aria-label="Save"' in system_html and 'aria-label="Cancel"' in system_html
     assert "data-fkey" not in system_html
+    # tiap tombol toolbar sistem ada tulisannya, ga cuma ikon
+    for label in ("Save", "Back", "Exit", "Cancel", "Find", "Help", "Appearance"):
+        assert f'<span class="app-system-label">{label}</span>' in system_html
+    # layar besar: tombol Save bertulisan juga ada di toolbar layar (layar Display ga ada)
+    assert 'app-toolbar-save d-none d-lg-inline-flex" title="Save changes"' in html_text
+    assert 'app-toolbar-save d-none d-lg-inline-flex" title="Save changes"' not in get_html(logged_in_client, "/entries/")
 
 # EASY ACCESS (layar awal)
 def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_in_client, registered_user, other_user, category_dict):
@@ -212,6 +218,9 @@ def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_i
     for label in ("Manage Users", "Data Monitoring", "Link Monitoring", "Audit Logs", "Backup &amp; Restore", "Change Path Backup"):
         assert f'data-locked-message="You are not authorized to open the {label} menu. Admins only."' in tree_html
     assert tree_html.count("ea-leaf-locked") == 6
+    # pintasan di kanan pohon buat user baru
+    shortcut_html = html_text.split('class="ea-shortcut-list"')[1].split("</div>")[0]
+    assert all(f'href="{url}"' in shortcut_html for url in ("/entries/", "/categories/", "/dashboard/"))
     assert not any(f'href="{url}"' in tree_html for url in ("/users/", "/link-monitoring/", "/backups/", "/audit-logs/", "/manage/"))
 
 def test_easy_access_admin_tree_has_admin_transactions(admin_client):

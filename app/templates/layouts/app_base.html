@@ -2,7 +2,7 @@
 {% from "components/icon.html" import icon %}
 
 {% block body %}
-  {# judul layar di tengah title bar atas ala SAP GUI, diawali Display/Create/Change sesuai aksinya.
+  {# judul layar di tengah title bar atas ala SAP GUI, layar form diawali Create/Edit, layar lihat cukup namanya (mode Display udah tampil di status bar).
      diisi lewat block screen_title tiap halaman, kalau kosong pake judul halaman biasa #}
   {% set shell_title = (self.screen_title() | striptags | trim) or (self.page_heading() | striptags | trim) %}
   {# toolbar aplikasi: tiap halaman boleh ngisi block toolbar_back / toolbar_cancel (URL) & toolbar_save (id form).

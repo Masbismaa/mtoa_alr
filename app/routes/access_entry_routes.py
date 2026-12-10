@@ -87,7 +87,7 @@ def render_entry_form(form, category_list, custom_field_pair_list, page_title, f
         "pages/entries/form.html",
         form=form,
         page_title=page_title,
-        screen_title=f"Change Access Link: {entry.title}" if entry else "Create Access Link",
+        screen_title=f"Edit Access Link: {entry.title}" if entry else "Create Access Link",
         form_action=form_action,
         cancel_url=cancel_url,
         category_option_list=build_category_option_list(category_list),

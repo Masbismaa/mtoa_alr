@@ -51,11 +51,13 @@
   border-radius: var(--tblr-border-radius) !important;
 }
 
-/* FIELD WAJIB ALA SAP (cuma layar aplikasi, layar login/daftar tetep pake bintang merah):
-   kotak centang kecil di dalam isian yg wajib & masih kosong, gantiin bintang merah di label.
-   wajib = atribut required (WTForms) / aria-required="true" (field yg wajibnya ngikut kategori, entry_form.js) */
-.page-body .form-label.required::after {
-  content: none;
+/* FIELD WAJIB ALA SAP: kotak centang kecil di dalam isian yg wajib & masih kosong, plus bintang merah di label
+   (bawaan Tabler .form-label.required) biar user yg ga kenal SAP tetep ngerti.
+   wajib = atribut required (WTForms) / aria-required="true" (field yg wajibnya ngikut type, entry_form.js) */
+.page-body .mb-3:has(> .form-control[aria-required="true"]) > .form-label::after {
+  margin-inline-start: var(--tblr-form-label-required-gap);
+  color: var(--tblr-red);
+  content: "*";
 }
 
 .page-body .form-control:is([required], [aria-required="true"]):placeholder-shown,

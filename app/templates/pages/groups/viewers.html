@@ -3,7 +3,7 @@
 
 {% block title %}Access Settings {{ group_entry.access_entry.title }}{% endblock %}
 
-{% block screen_title %}Change Link Access: {{ group_entry.access_entry.title }}{% endblock %}
+{% block screen_title %}Edit Link Access: {{ group_entry.access_entry.title }}{% endblock %}
 
 {% block toolbar_save %}viewer_form{% endblock %}
 {% block toolbar_cancel %}{{ url_for('groups.detail', group_id=group.id) }}{% endblock %}

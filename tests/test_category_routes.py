@@ -89,7 +89,7 @@ def test_private_folder_page_lists_only_own_folders(logged_in_client, registered
     """Positive + negative: Private Folder cuma isi folder pribadi, folder Public ga ikut (punya menu sendiri)."""
     office = create_category(registered_user, {"name": "Kantor", "description": ""})
     html_text = logged_in_client.get("/categories/").get_data(as_text=True)
-    assert "Display Folder: Private" in html_text
+    assert '<h1 class="app-titlebar-text">My Folders</h1>' in html_text
     assert f'href="/categories/{office.id}"' in html_text
     assert f'href="/categories/{category_dict["Public"].id}"' not in html_text and "Built-in" not in html_text
 

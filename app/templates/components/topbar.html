@@ -13,12 +13,12 @@
     <span class="dropdown-item disabled" aria-disabled="true">{% if icon_name %}{{ icon(icon_name, "dropdown-item-icon") }}{% endif %}{{ label }}</span>
   {% endif %}
 {% endmacro %}
-{# tombol ikon toolbar sistem #}
+{# tombol toolbar sistem: ikon + tulisan pendek, biar user ga perlu nebak arti ikonnya #}
 {% macro system_link(url, icon_name, label, title, tone) %}
   {% if url %}
-    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}"{% if label == "Back" %} data-screen-back{% endif %}>{{ icon(icon_name) }}</a>
+    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}"{% if label == "Back" %} data-screen-back{% endif %}>{{ icon(icon_name) }}<span class="app-system-label">{{ label }}</span></a>
   {% else %}
-    <span class="btn btn-icon app-system-btn app-tone-{{ tone }} disabled" aria-disabled="true" aria-label="{{ label }}" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}</span>
+    <span class="btn btn-icon app-system-btn app-tone-{{ tone }} disabled" aria-disabled="true" aria-label="{{ label }}" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}<span class="app-system-label">{{ label }}</span></span>
   {% endif %}
 {% endmacro %}
 
@@ -60,18 +60,18 @@
 
   <div class="app-systembar" role="toolbar" aria-label="System toolbar">
     {% if toolbar_save_form %}
-      <button type="submit" form="{{ toolbar_save_form }}" class="btn btn-icon app-system-btn app-tone-blue" title="Save changes" aria-label="Save">{{ icon("save") }}</button>
+      <button type="submit" form="{{ toolbar_save_form }}" class="btn btn-icon app-system-btn app-tone-blue" title="Save changes" aria-label="Save">{{ icon("save") }}<span class="app-system-label">Save</span></button>
     {% else %}
-      <span class="btn btn-icon app-system-btn disabled" aria-disabled="true" aria-label="Save" title="Save is not available on this screen">{{ icon("save") }}</span>
+      <span class="btn btn-icon app-system-btn disabled" aria-disabled="true" aria-label="Save" title="Save is not available on this screen">{{ icon("save") }}<span class="app-system-label">Save</span></span>
     {% endif %}
     <span class="app-systembar-divider" aria-hidden="true"></span>
     {{ system_link(toolbar_back_url, "back_circle", "Back", "Back one level up (Help explains where)", "green") }}
     {{ system_link(toolbar_exit_url, "exit_circle", "Exit", "Exit this screen to Home", "orange") }}
     {{ system_link(toolbar_cancel_url, "cancel_circle", "Cancel", "Discard changes & close this screen", "red") }}
     <span class="app-systembar-divider" aria-hidden="true"></span>
-    <button type="button" class="btn btn-icon app-system-btn" data-system-find title="Find" aria-label="Find">{{ icon("find") }}</button>
+    <button type="button" class="btn btn-icon app-system-btn" data-system-find title="Find" aria-label="Find">{{ icon("find") }}<span class="app-system-label">Find</span></button>
     <span class="app-systembar-divider" aria-hidden="true"></span>
-    <button type="button" class="btn btn-icon app-system-btn app-tone-blue" data-help-open aria-haspopup="dialog" title="Help for this screen" aria-label="Help">{{ icon("help") }}</button>
-    <button type="button" class="btn btn-icon app-system-btn" data-bs-toggle="offcanvas" data-bs-target="#theme_customizer" aria-controls="theme_customizer" title="Customize appearance" aria-label="Customize appearance">{{ icon("customize") }}</button>
+    <button type="button" class="btn btn-icon app-system-btn app-tone-blue" data-help-open aria-haspopup="dialog" title="Help for this screen" aria-label="Help">{{ icon("help") }}<span class="app-system-label">Help</span></button>
+    <button type="button" class="btn btn-icon app-system-btn" data-bs-toggle="offcanvas" data-bs-target="#theme_customizer" aria-controls="theme_customizer" title="Customize appearance" aria-label="Customize appearance">{{ icon("customize") }}<span class="app-system-label">Appearance</span></button>
   </div>
 </header>

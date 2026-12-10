@@ -56,7 +56,7 @@ def require_group_owner(user, group):
 
 
 def render_group_form(form, page_title, cancel_url, screen_title):
-    """Render form bikin/edit group. screen_title = judul layar ala SAP (Create/Change)."""
+    """Render form bikin/edit group. screen_title = judul layar (Create/Edit)."""
     return render_template(
         "pages/groups/form.html", form=form, page_title=page_title, cancel_url=cancel_url, screen_title=screen_title,
     )
@@ -132,7 +132,7 @@ def edit(group_id):
         else:
             flash("Group updated", "success")
             return redirect(url_for("groups.detail", group_id=group.id))
-    return render_group_form(form, "Edit Group", url_for("groups.detail", group_id=group.id), f"Change Group: {group.name}")
+    return render_group_form(form, "Edit Group", url_for("groups.detail", group_id=group.id), f"Edit Group: {group.name}")
 
 
 @groups_bp.post("/<int:group_id>/delete")

@@ -6,7 +6,7 @@
 {% block title %}{{ nav_path[-1] if nav_path else "Search Data" }}{% endblock %}
 
 {# judul ikut submenunya (Search Links / Favorites) #}
-{% block screen_title %}Display {{ nav_path[-1] if nav_path else "Search Data" }}{% endblock %}
+{% block screen_title %}{{ nav_path[-1] if nav_path else "Search Data" }}{% endblock %}
 
 {% block page_help %}
   <p>Fill in the <b>Selection Criteria</b>, then click <b>Execute</b>. Use <code>*</code> as a wildcard: <code>portal*</code> starts with portal, <code>*hr</code> ends with hr.</p>

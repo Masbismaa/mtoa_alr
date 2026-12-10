@@ -31,6 +31,10 @@
       <span class="app-toolbar-divider" aria-hidden="true"></span>
     {% endif %}
     </span>
+    {# layar besar: Save di toolbar sistem cuma ikon kecil & gampang kelewat, jadi tombol Save bertulisan ikut tampil di sini #}
+    {% if toolbar_save_form %}
+      <button type="submit" form="{{ toolbar_save_form }}" class="btn btn-sm btn-primary app-toolbar-btn app-toolbar-save d-none d-lg-inline-flex" title="Save changes">{{ icon("check") }}<span>Save</span></button>
+    {% endif %}
     {% if page_action_html %}
       <div class="app-toolbar-actions">{{ page_action_html }}</div>
     {% endif %}

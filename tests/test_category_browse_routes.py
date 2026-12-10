@@ -32,7 +32,7 @@ def test_user_can_browse_category(logged_in_client, registered_user, category_di
 def test_user_can_browse_public_but_not_add(logged_in_client, category_dict):
     """Positive + negative: folder Public bisa dibuka user biasa, tapi tombol tambah link/sub-folder ga ada."""
     html_text = logged_in_client.get("/categories/public").get_data(as_text=True)
-    assert "Display Folder: Public" in html_text
+    assert '<h1 class="app-titlebar-text">Folder: Public</h1>' in html_text
     assert "Add Link here" not in html_text and "/sub/new" not in html_text
 
 def test_user_can_create_sub_via_form(logged_in_client, registered_user, category_dict):

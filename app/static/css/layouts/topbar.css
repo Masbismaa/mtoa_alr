@@ -152,6 +152,18 @@
   margin: 0;
 }
 
+/* tombol yg ada tulisannya: lebar ngikut teks */
+.app-topbar .app-system-btn:has(.app-system-label) {
+  gap: 0.25rem;
+  width: auto;
+  padding: 0 0.4rem;
+}
+
+.app-system-label {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
 .app-system-btn.disabled {
   opacity: 0.35;
 }
@@ -306,9 +318,9 @@
   margin-top: 0;
 }
 
-/* layar besar tanpa tombol khusus halaman: toolbar aplikasi kosong ga usah ditampilin (bukan strip kosong) */
+/* layar besar tanpa tombol khusus halaman & tanpa Save: toolbar aplikasi kosong ga usah ditampilin (bukan strip kosong) */
 @media (min-width: 992px) {
-  .app-toolbar:not(:has(.app-toolbar-actions)) {
+  .app-toolbar:not(:has(.app-toolbar-actions, .app-toolbar-save)) {
     display: none;
   }
 }

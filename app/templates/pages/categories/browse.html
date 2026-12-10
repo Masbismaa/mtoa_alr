@@ -7,7 +7,7 @@
 
 {% block title %}{{ path_list | map(attribute="name") | join(" › ") }}{% endblock %}
 
-{% block screen_title %}Display Folder: {{ category.name }}{% endblock %}
+{% block screen_title %}Folder: {{ category.name }}{% endblock %}
 
 {# Back: naik satu tingkat ke folder induk; folder utama pribadi -> Private Folder, folder Public -> Home (kayak Exit) #}
 {% block toolbar_back %}{% if path_list | length > 1 %}{{ url_for('categories.browse', category_id=path_list[-2].id) }}{% elif not is_default %}{{ url_for('categories.index') }}{% endif %}{% endblock %}
