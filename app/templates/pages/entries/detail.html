@@ -119,7 +119,10 @@
                     <div class="text-truncate" title="{{ attachment.original_filename }}">{{ attachment.original_filename }}</div>
                     <div class="small text-secondary">{{ attachment.file_size | file_size }} · {{ attachment.created_at | local_datetime }}</div>
                   </div>
-                  <div class="col-auto">
+                  <div class="col-auto d-flex gap-2">
+                    <button type="button" class="btn btn-sm" data-attachment-preview="{{ url_for('attachments.preview', attachment_id=attachment.id) }}"
+                            data-name="{{ attachment.original_filename }}" data-meta="{{ attachment.file_size | file_size }}"
+                            title="See the content without downloading">{{ icon("eye") }} Preview</button>
                     <a href="{{ url_for('attachments.download', attachment_id=attachment.id) }}" class="btn btn-sm" data-download-kind="attachment" data-name="{{ attachment.original_filename }}">{{ icon("download") }} Download</a>
                   </div>
                 </div>
@@ -199,5 +202,23 @@
 {% endblock %}
 
 {% block page_scripts %}
+  {% if entry.attachment_list %}
+    {# jendela preview lampiran ala Google Drive: layar gelap, nama file + Download + Close di atas, panah ganti lampiran #}
+    <dialog class="attachment-viewer" id="attachment_viewer" aria-labelledby="attachment_viewer_title">
+      <div class="attachment-viewer-bar">
+        <span class="attachment-viewer-icon">{{ icon("file") }}</span>
+        <div class="attachment-viewer-heading">
+          <h2 class="attachment-viewer-title" id="attachment_viewer_title" data-viewer-title></h2>
+          <div class="attachment-viewer-meta" data-viewer-meta></div>
+        </div>
+        <button type="button" class="btn btn-sm attachment-viewer-download" data-viewer-download>{{ icon("download") }} Download</button>
+        <button type="button" class="attachment-viewer-close" data-viewer-close title="Close (Esc)" aria-label="Close preview">{{ icon("close") }}</button>
+      </div>
+      <button type="button" class="attachment-viewer-nav is-prev" data-viewer-step="-1" title="Previous (←)" aria-label="Previous attachment">{{ icon("chevron_left") }}</button>
+      <div class="attachment-viewer-body" data-viewer-body aria-live="polite"></div>
+      <button type="button" class="attachment-viewer-nav is-next" data-viewer-step="1" title="Next (→)" aria-label="Next attachment">{{ icon("chevron_right") }}</button>
+    </dialog>
+    <script src="{{ url_for('static', filename='js/components/attachment_preview.js') }}" defer></script>
+  {% endif %}
   <script src="{{ url_for('static', filename='js/pages/download_folder.js') }}" defer></script>
 {% endblock %}

@@ -74,3 +74,287 @@
   align-items: center;
   gap: 0.25rem;
 }
+
+/* jendela preview lampiran ala Google Drive: layar gelap penuh, bar atas, isi di tengah, panah kiri/kanan */
+.attachment-viewer {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  background: rgba(18, 22, 28, 0.94);
+  border: 0;
+  display: none;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.attachment-viewer[open] {
+  display: grid;
+  animation: attachment-viewer-in 150ms ease both;
+}
+
+@keyframes attachment-viewer-in {
+  from { opacity: 0; }
+}
+
+.attachment-viewer::backdrop {
+  background: transparent;
+}
+
+.attachment-viewer-bar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0));
+}
+
+.attachment-viewer-icon {
+  display: inline-flex;
+  padding: 0.4rem;
+  color: #fff;
+  background: #c8102e;
+  border-radius: 6px;
+}
+
+.attachment-viewer-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.attachment-viewer-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.attachment-viewer-meta {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.attachment-viewer-download.btn {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.attachment-viewer-download.btn:hover,
+.attachment-viewer-close:hover,
+.attachment-viewer-nav:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.attachment-viewer-close,
+.attachment-viewer-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.attachment-viewer-nav {
+  align-self: center;
+  justify-self: center;
+  width: 3rem;
+  height: 3rem;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.attachment-viewer-nav .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.attachment-viewer.is-single .attachment-viewer-nav {
+  visibility: hidden;
+}
+
+.attachment-viewer-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 0 1.5rem;
+}
+
+.attachment-viewer-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+.attachment-viewer-frame {
+  width: min(1000px, 100%);
+  height: 100%;
+  background: #fff;
+  border: 0;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+/* "kertas" putih buat txt, Word, Excel */
+.attachment-viewer-page {
+  width: min(900px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 2rem 2.5rem;
+  color: #1d2d3e;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+.attachment-viewer-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: transparent;
+  border: 0;
+}
+
+.attachment-viewer-document h3 {
+  margin: 1.25rem 0 0.5rem;
+  color: #14284b;
+}
+
+.attachment-viewer-document p {
+  margin-bottom: 0.6rem;
+  line-height: 1.6;
+}
+
+.attachment-viewer-table {
+  margin-bottom: 1rem;
+  font-size: 0.82rem;
+  border-collapse: collapse;
+}
+
+.attachment-viewer-table th,
+.attachment-viewer-table td {
+  padding: 0.3rem 0.6rem;
+  white-space: nowrap;
+  border: 1px solid #d5dbe3;
+}
+
+.attachment-viewer-table th {
+  position: sticky;
+  left: 0;
+  min-width: 2.5rem;
+  font-weight: 500;
+  color: #5b6b7f;
+  text-align: center;
+  background: #f1f4f8;
+}
+
+/* Excel: kertas lebar + tab sheet di bawah */
+.attachment-viewer-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(1200px, 100%);
+  height: 100%;
+}
+
+.attachment-viewer-sheet-page {
+  flex: 1;
+  width: 100%;
+  max-height: none;
+  padding: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.attachment-viewer-sheet-page .attachment-viewer-table {
+  margin: 0;
+}
+
+/* teks panjang dipotong "…" kayak sel Excel (isi lengkap di tooltip), biar 1 kolom ga ngedorong yg lain */
+.attachment-viewer-sheet-page .attachment-viewer-table td {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* tabel di Word: teks dibungkus biasa */
+.attachment-viewer-document .attachment-viewer-table td {
+  white-space: normal;
+}
+
+.attachment-viewer-sheet-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 0.25rem 0.5rem;
+  background: #e9edf2;
+  border-radius: 0 0 4px 4px;
+}
+
+.attachment-viewer-sheet-tab {
+  padding: 0.3rem 0.9rem;
+  font-size: 0.8rem;
+  color: #5b6b7f;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.attachment-viewer-sheet-tab[aria-selected="true"] {
+  font-weight: 600;
+  color: #14284b;
+  background: #fff;
+  box-shadow: inset 0 -2px 0 #c8102e;
+}
+
+.attachment-viewer-note {
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  color: #7a5a00;
+  background: #fff4d6;
+  border-radius: 4px;
+}
+
+.attachment-viewer-sheet-page .attachment-viewer-note {
+  margin: 0;
+  border-radius: 0;
+}
+
+.attachment-viewer-empty {
+  padding: 2rem;
+  color: rgba(255, 255, 255, 0.85);
+  text-align: center;
+}
+
+.attachment-viewer-page .attachment-viewer-empty {
+  color: #5b6b7f;
+}
+
+@media (max-width: 575.98px) {
+  .attachment-viewer {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+
+  .attachment-viewer-nav {
+    display: none;
+  }
+
+  .attachment-viewer-page {
+    padding: 1rem;
+  }
+}

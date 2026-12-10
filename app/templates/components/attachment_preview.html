@@ -1,0 +1,76 @@
+{# isi jendela preview lampiran (dipasang attachment_preview.js ke dalam <dialog> di halaman detail) #}
+{% set inline_url = url_for('attachments.inline', attachment_id=attachment.id) %}
+{% macro cut_note(text) %}<div class="attachment-viewer-note">{{ text }} Download the file to see everything.</div>{% endmacro %}
+
+{% if preview.kind == "image" %}
+  <img class="attachment-viewer-image" src="{{ inline_url }}" alt="{{ attachment.original_filename }}">
+
+{% elif preview.kind == "pdf" %}
+  <iframe class="attachment-viewer-frame" src="{{ inline_url }}" title="{{ attachment.original_filename }}"></iframe>
+
+{% elif preview.kind == "text" %}
+  <div class="attachment-viewer-page">
+    {% if preview.is_cut %}{{ cut_note("Only the first 200 KB is shown.") }}{% endif %}
+    <pre class="attachment-viewer-text">{{ preview.text }}</pre>
+  </div>
+
+{% elif preview.kind == "sheet" %}
+  <div class="attachment-viewer-sheet" data-sheet-group>
+    {% for sheet in preview.sheet_list %}
+      <div class="attachment-viewer-page attachment-viewer-sheet-page" data-sheet-page {% if not loop.first %}hidden{% endif %}>
+        {% if sheet.is_cut %}{{ cut_note("Only the first 200 rows are shown.") }}{% endif %}
+        {% if sheet.row_list %}
+          <div class="table-responsive">
+            <table class="attachment-viewer-table">
+              <tbody>
+                {% for row in sheet.row_list %}
+                  <tr>
+                    <th scope="row">{{ loop.index }}</th>
+                    {% for value in row %}<td{% if value | length > 40 %} title="{{ value }}"{% endif %}>{{ value }}</td>{% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="attachment-viewer-empty">This sheet is empty.</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    {# tab sheet di bawah, kayak Excel / Google Sheets #}
+    <div class="attachment-viewer-sheet-tabs" role="tablist" aria-label="Sheets">
+      {% for sheet in preview.sheet_list %}
+        <button type="button" role="tab" class="attachment-viewer-sheet-tab" data-sheet-tab="{{ loop.index0 }}"
+                aria-selected="{{ 'true' if loop.first else 'false' }}">{{ sheet.name }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+{% elif preview.kind == "document" %}
+  <div class="attachment-viewer-page attachment-viewer-document">
+    {% if preview.is_cut %}{{ cut_note("Only the beginning of the document is shown.") }}{% endif %}
+    {% for block in preview.block_list %}
+      {% if block.kind == "heading" %}
+        <h3>{{ block.text }}</h3>
+      {% elif block.kind == "table" %}
+        <table class="attachment-viewer-table">
+          <tbody>
+            {% for row in block.row_list %}
+              <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% elif block.text %}
+        <p>{{ block.text }}</p>
+      {% endif %}
+    {% else %}
+      <div class="attachment-viewer-empty">This document is empty.</div>
+    {% endfor %}
+  </div>
+
+{% else %}
+  <div class="attachment-viewer-empty">
+    <div class="fw-bold mb-1">{{ preview.reason }}</div>
+    <div>Use Download to open it on your computer.</div>
+  </div>
+{% endif %}
