@@ -12,16 +12,15 @@ await runScenario("group", async () => {
   check("menu Overview isinya menu yg boleh dibuka", menuText.includes("Dashboard") && !menuText.includes("Users"), menuText.replace(/\n/g, " | "));
   await screenshot("shell_menu.png");
 
-  // Easy Access: buka folder Data > Links, klik transaksi; lebar pohon paten (ga ada garis geser)
+  // Easy Access: buka folder Data, klik transaksi; lebar pohon paten (ga ada garis geser)
   await navigate(BASE + "/");
   await evaluate(`document.querySelector(".app-menubar .dropdown-menu.show")?.classList.remove("show")`);
   const folderSelector = (label) => `[...document.querySelectorAll(".ea-folder > summary")].find((el) => el.textContent.trim() === "${label}")`;
   await evaluate(`${folderSelector("Data")}.click()`);
-  await evaluate(`${folderSelector("Links")}.click()`);
-  check("buka folder -> aria-expanded ikut", await evaluate(`${folderSelector("Links")}.getAttribute("aria-expanded") === "true"`));
+  check("buka folder -> aria-expanded ikut", await evaluate(`${folderSelector("Data")}.getAttribute("aria-expanded") === "true"`));
   check("pohon menu ga bisa digeser", await evaluate(`!document.querySelector("[data-easy-access-splitter]")`));
   await screenshot("easy_access.png");
-  await waitLoad(() => evaluate(`[...document.querySelectorAll(".ea-leaf")].find((el) => el.textContent.includes("All Links")).click()`));
+  await waitLoad(() => evaluate(`[...document.querySelectorAll(".ea-leaf")].find((el) => el.textContent.includes("Search Data")).click()`));
   check("klik transaksi di pohon -> pindah layar", (await path()) === "/entries/", await path());
 
   await navigate(BASE + "/entries/1");

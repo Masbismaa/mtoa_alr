@@ -13,7 +13,7 @@ node scripts/e2e/auth.mjs      # admin bikin akun + link aktivasi (link lama mat
 node scripts/e2e/group.mjs     # detail group: link per halaman
 node scripts/e2e/monitor.mjs   # Link Monitoring + worker: peringatan, progres otomatis, selesai
 node scripts/e2e/layout.mjs    # tabel versi lama (Users): simpan layout diantrekan & pas pindah halaman
-node scripts/e2e/category.mjs  # form link: kategori dipilih bertingkat, boleh berhenti di tingkat mana aja
+node scripts/e2e/category.mjs  # form link: folder dipilih bertingkat, boleh berhenti di tingkat mana aja; ganti Type
 node scripts/e2e/editor.mjs    # editor teks ala Word di field tambahan: gaya, font, warna, rata, list bertingkat, lolos sanitizer
 node scripts/e2e/account.mjs   # lupa & ganti password, edit profil, Show password, favorit, import
 node scripts/e2e/sap.mjs       # admin hapus banyak (centang), tombol toolbar, shortcut keyboard udah ga ada, variant, status bar

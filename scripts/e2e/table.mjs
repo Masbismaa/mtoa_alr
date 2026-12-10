@@ -69,13 +69,13 @@ await runScenario("table", async ({ info }) => {
   // sembunyiin kolom + simpan ke akun (CSRF nyala)
   await clickSelector("#daftar_link [data-table-menu] > button");
   await waitFor(`Boolean(document.querySelector(".table-column-menu"))`);
-  await evaluate(`Array.from(document.querySelectorAll(".table-column-menu label")).find((el) => el.textContent.includes("Category")).querySelector("input").click(); true`);
-  check("kolom Kategori langsung ilang", await waitFor(`!document.querySelector('#daftar_link th a[title="Sort by Category"]')`));
+  await evaluate(`Array.from(document.querySelectorAll(".table-column-menu label")).find((el) => el.textContent.includes("Folder")).querySelector("input").click(); true`);
+  check("kolom Folder langsung ilang", await waitFor(`!document.querySelector('#daftar_link th a[title="Sort by Folder"]')`));
   const saved = await waitFor(`document.querySelector(".table-column-menu [role=status]").textContent === "Table layout saved"`, 4000);
   check("layout tersimpan ke server (token CSRF diterima)", saved, await evaluate(`document.querySelector(".table-column-menu [role=status]")?.textContent`));
   await navigate(BASE + "/entries/?run=1");
   await waitFor(`${rowCount} === 10`);
-  check("abis reload kolom Kategori tetep ilang", !(await evaluate(`Boolean(document.querySelector('#daftar_link th a[title="Sort by Category"]'))`)));
+  check("abis reload kolom Folder tetep ilang", !(await evaluate(`Boolean(document.querySelector('#daftar_link th a[title="Sort by Folder"]'))`)));
   await evaluate(`document.querySelector('#daftar_link [data-table-menu] > button').click(); true`);
   await waitFor(`Boolean(document.querySelector(".table-column-menu"))`);
   await evaluate(`Array.from(document.querySelectorAll(".table-column-menu button")).find((el) => el.textContent.includes("Restore")).click(); true`);
@@ -84,8 +84,8 @@ await runScenario("table", async ({ info }) => {
   // halaman kategori
   await navigate(`${BASE}/categories/${info.sub_category_id}`);
   await waitFor(`${rowCount} > 0`);
-  check("halaman kategori SAP: tabel React jalan, tanpa kolom Kategori",
-    (await evaluate(rowCount)) === 5 && !(await evaluate(`Boolean(document.querySelector('#daftar_link th a[title="Sort by Category"]'))`)),
+  check("halaman folder SAP: tabel React jalan, tanpa kolom Folder",
+    (await evaluate(rowCount)) === 5 && !(await evaluate(`Boolean(document.querySelector('#daftar_link th a[title="Sort by Folder"]'))`)),
     String(await evaluate(rowCount)));
 
   // detail -> balik ke tabel bawa filter
@@ -93,7 +93,7 @@ await runScenario("table", async ({ info }) => {
   await waitFor(`${rowCount} > 0`);
   await evaluate(`document.querySelector("#daftar_link tbody tr[data-row-url] td[data-column=title] a").click(); true`);
   await waitFor(`location.pathname.startsWith("/entries/") && location.pathname !== "/entries/" && document.readyState === "complete"`);
-  const backHref = await evaluate(`document.querySelector(".app-toolbar a[title='Back to the previous screen']")?.getAttribute("href")`);
+  const backHref = await evaluate(`document.querySelector("a[data-screen-back]")?.getAttribute("href")`);
   check("tombol Kembali di detail balik ke tabel + filter", backHref === "/entries/?run=1&title=portal*#daftar_link", backHref);
 
   // sesi habis: logout di "tab lain" lalu urutkan

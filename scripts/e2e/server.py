@@ -20,7 +20,7 @@ from app.models import AccessEntry, Category  # noqa: E402
 from app.services import auth_service, link_monitor_service  # noqa: E402
 from app.services.group_service import add_group_entry, create_group  # noqa: E402
 from app.services.seed_service import seed_default_categories  # noqa: E402
-from app.utils.constants import ROLE_ADMIN  # noqa: E402
+from app.utils.constants import ROLE_ADMIN, TYPE_WEB, VISIBILITY_PRIVATE  # noqa: E402
 
 PASSWORD = "PasswordKuat123"
 
@@ -34,13 +34,21 @@ app = create_app("testing")
 app.config["UPLOAD_FOLDER"] = str(Path(os.environ["E2E_DB_PATH"]).parent / "uploads")
 
 
+def add_folder(user, name, parent=None):
+    """Folder pribadi milik user (sejak kategori jadi folder, folder bawaan cuma Public)."""
+    folder = Category(parent_id=parent.id if parent else None, user_id=user.id, name=name, is_active=True)
+    db.session.add(folder)
+    db.session.flush()
+    return folder
+
+
 def add_entries(user, count, category, sub_category=None):
-    """Link contoh: Portal (genap) / Router (ganjil), tiap ke-5 masuk sub-kategori, campuran public/private."""
+    """Link contoh type Web: Portal (genap) / Router (ganjil), tiap ke-5 masuk sub-folder. Folder pribadi = private."""
     for index in range(count):
         db.session.add(AccessEntry(
-            user_id=user.id, category_id=sub_category.id if sub_category and index % 5 == 0 else category.id,
+            user_id=user.id, entry_type=TYPE_WEB, category_id=sub_category.id if sub_category and index % 5 == 0 else category.id,
             title=f"Portal {index:02d}" if index % 2 == 0 else f"Router {index:02d}",
-            url=f"https://link{index:02d}.spindo.com", visibility="public" if index % 3 else "private",
+            url=f"https://link{index:02d}.spindo.com", visibility=VISIBILITY_PRIVATE,
         ))
     db.session.commit()
 
@@ -48,16 +56,14 @@ def add_entries(user, count, category, sub_category=None):
 with app.app_context():
     db.create_all()
     seed_default_categories()
-    web = db.session.execute(db.select(Category).filter_by(name="Web", parent_id=None)).scalar_one()
     info = {}
     if SCENARIO == "monitor":
         admin = auth_service.register_user("e2e.admin@spindo.com", PASSWORD, "Admin E2E", "ICT", "Manager", role=ROLE_ADMIN)
-        add_entries(admin, 60, web)
+        add_entries(admin, 60, add_folder(admin, "Web"))
     else:
         user = auth_service.register_user("e2e.user@spindo.com", PASSWORD, "User E2E", "ICT", "Staff")
-        sub_category = Category(parent_id=web.id, user_id=user.id, name="SAP", is_active=True)
-        db.session.add(sub_category)
-        db.session.flush()
+        web = add_folder(user, "Web")
+        sub_category = add_folder(user, "SAP", web)
         add_entries(user, 25, web, sub_category)
         info["sub_category_id"] = sub_category.id
         if SCENARIO == "auth":
