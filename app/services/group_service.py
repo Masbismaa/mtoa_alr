@@ -74,6 +74,8 @@ def update_group(user, group, data_dict):
 def delete_group(user, group):
     """Hapus group beserta anggota & daftar link-nya. Data link aslinya tetep aman."""
     ensure_group_owner(user, group, "Only the group owner can delete the group")
+    # data yg dibuat di group ini ga ikut kehapus: balik jadi data pribadi pembuatnya (di DB juga ON DELETE SET NULL)
+    db.session.execute(db.update(AccessEntry).where(AccessEntry.group_id == group.id).values(group_id=None))
     log_audit(AUDIT_ACTION_DELETE, AUDIT_GROUP, entity_id=group.id, old_data_dict=build_group_audit_dict(group), user=user)
     db.session.delete(group)
     db.session.commit()
@@ -362,6 +364,10 @@ def release_user_group_list(actor, user):
         summary_dict["transferred_group_id_list"].append(group.id)
     return summary_dict
 
+def build_not_other_group_filter(group):
+    """Data milik group lain cuma tinggal di group itu, ga bisa ditambahin ke group ini."""
+    return db.or_(AccessEntry.group_id.is_(None), AccessEntry.group_id == group.id)
+
 def list_addable_entry(user, group):
     """Link yg boleh ditambah ke group: punya sendiri / public, dan belum ada di group."""
     already_in_group = db.select(GroupEntry.id).where(
@@ -370,7 +376,7 @@ def list_addable_entry(user, group):
     query = (
         db.select(AccessEntry)
         .options(joinedload(AccessEntry.category))
-        .where(build_shareable_entry_filter(user), ~already_in_group)
+        .where(build_shareable_entry_filter(user), ~already_in_group, build_not_other_group_filter(group))
     )
     # ponytail: semua link ditampilin tanpa batas; kalau udah ribuan, ganti dropdown jadi kolom cari
     return db.session.execute(query.order_by(AccessEntry.title)).scalars().all()
@@ -383,7 +389,8 @@ def add_group_entry(user, group, raw_entry_id):
     entry = None
     if entry_id is not None:
         entry = db.session.execute(
-            db.select(AccessEntry).where(AccessEntry.id == entry_id, build_shareable_entry_filter(user))
+            db.select(AccessEntry).where(AccessEntry.id == entry_id, build_shareable_entry_filter(user),
+                                         build_not_other_group_filter(group))
         ).scalar_one_or_none()
     if entry is None:
         raise ValidationError([build_error("entry_id", "Data not found or not allowed to be shared to the group")])
@@ -463,5 +470,8 @@ def remove_group_entry(user, group, raw_group_entry_id):
         AUDIT_ACTION_DELETE, AUDIT_GROUP_ENTRY, entity_id=group_entry.id,
         old_data_dict={"group_id": group.id, "access_entry_id": group_entry.access_entry_id}, user=user,
     )
+    # data milik group ini yg dicabut balik jadi data pribadi pembuatnya
+    if group_entry.access_entry.group_id == group.id:
+        group_entry.access_entry.group_id = None
     db.session.delete(group_entry)
     db.session.commit()

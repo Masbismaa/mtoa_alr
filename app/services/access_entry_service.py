@@ -214,14 +214,20 @@ def build_same_folder_filter(category_id_set):
         condition_list.append(AccessEntry.category_id.is_(None))
     return db.or_(*condition_list)
 
-def find_duplicate_entry(owner, clean_dict, exclude_entry_id=None):
-    """Cari link lain dgn Title sama di folder yg sama (data pemilik + Public). URL/Address boleh sama."""
+def find_duplicate_entry(owner, clean_dict, exclude_entry_id=None, group_id=None):
+    """Cari link lain dgn Title sama di folder yg sama (data pemilik + Public), atau di group yg sama
+    kalau datanya milik group. URL/Address boleh sama."""
     # judul ga bedain huruf besar/kecil: "Portal HR" = "portal hr"
-    query = db.select(AccessEntry).where(
-        # private orang lain (walau keliatan admin / dibagi lewat group) ga ikut: judul private per user
-        build_shareable_entry_filter(owner), build_same_folder_filter({clean_dict["category_id"]}),
-        db.func.lower(AccessEntry.title) == clean_dict["title"].lower(),
-    )
+    same_title = db.func.lower(AccessEntry.title) == clean_dict["title"].lower()
+    if group_id is not None:
+        # data milik group cuma dibandingin sama data group itu: group lain / data pribadi boleh judul sama
+        query = db.select(AccessEntry).where(AccessEntry.group_id == group_id, same_title)
+    else:
+        query = db.select(AccessEntry).where(
+            # private orang lain (walau keliatan admin / dibagi lewat group) ga ikut: judul private per user
+            build_shareable_entry_filter(owner), build_same_folder_filter({clean_dict["category_id"]}),
+            AccessEntry.group_id.is_(None), same_title,
+        )
     if exclude_entry_id is not None:
         query = query.where(AccessEntry.id != exclude_entry_id)
     return db.session.execute(query.limit(1)).scalar_one_or_none()
@@ -232,7 +238,7 @@ def find_duplicate_entry_dict(user, clean_dict_list):
         return {}
     found_set = set(db.session.execute(
         db.select(AccessEntry.category_id, db.func.lower(AccessEntry.title)).where(
-            build_shareable_entry_filter(user),
+            build_shareable_entry_filter(user), AccessEntry.group_id.is_(None),
             build_same_folder_filter({clean_dict["category_id"] for clean_dict in clean_dict_list}),
             db.func.lower(AccessEntry.title).in_({clean_dict["title"].lower() for clean_dict in clean_dict_list}),
         )
@@ -244,7 +250,7 @@ def find_duplicate_entry_dict(user, clean_dict_list):
 
 def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list=None,
                        existing_attachment_count=0, exclude_entry_id=None, current_category_id=None, check_duplicate=True,
-                       owner=None):
+                       owner=None, group_id=None):
     """Semua validasi create & update: (clean_dict, custom_list, upload_list). owner = pemilik link (default user)."""
     clean_dict, error_list = validate_entry_data(user, data_dict, current_category_id)
     # naruh link di folder Public cuma admin; link Public lama punya user biasa boleh tetep di foldernya
@@ -263,7 +269,7 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
 
     # cek duplikat kalau yg lain udah beres aja (hemat query)
     if check_duplicate and not error_list:
-        if find_duplicate_entry(owner or user, clean_dict, exclude_entry_id) is not None:
+        if find_duplicate_entry(owner or user, clean_dict, exclude_entry_id, group_id) is not None:
             error_list.append(build_error("title", DUPLICATE_TITLE_MESSAGE))
 
     if error_list:
@@ -315,13 +321,16 @@ def save_entry_change(user, entry, prepared_upload_list, action, old_data_dict=N
         remove_file_path_list(written_path_list)
         raise
 
-def create_access_entry(user, data_dict, custom_field_pair_list=None, upload_file_list=None):
-    """Bikin data link baru (+ lampiran kalau ada)."""
+def create_access_entry(user, data_dict, custom_field_pair_list=None, upload_file_list=None, home_group=None):
+    """Bikin data link baru (+ lampiran kalau ada). home_group = dibuat lewat group: disimpen di group itu, tanpa folder."""
+    if home_group is not None:
+        data_dict = {**data_dict, "category_id": ""}
     clean_dict, clean_custom_field_list, prepared_upload_list = prepare_entry_data(
         user, data_dict, custom_field_pair_list, upload_file_list,
+        group_id=home_group.id if home_group is not None else None,
     )
 
-    entry = AccessEntry(user_id=user.id)
+    entry = AccessEntry(user_id=user.id, group_id=home_group.id if home_group is not None else None)
     apply_entry_data(entry, clean_dict, clean_custom_field_list)
     db.session.add(entry)
     save_entry_change(user, entry, prepared_upload_list, AUDIT_ACTION_CREATE)
@@ -336,11 +345,14 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
     # lampiran yg mau dihapus (cuma yg emang punya entry ini)
     delete_attachment_list = pick_entry_attachment_list(entry, delete_attachment_id_list)
     existing_attachment_count = len(entry.attachment_list) - len(delete_attachment_list)
+    # data milik group tetep di group-nya, ga bisa dipindah ke folder
+    if entry.group_id is not None:
+        data_dict = {**data_dict, "category_id": ""}
 
     clean_dict, clean_custom_field_list, prepared_upload_list = prepare_entry_data(
         user, data_dict, custom_field_pair_list, upload_file_list,
         existing_attachment_count=existing_attachment_count, exclude_entry_id=entry.id,
-        current_category_id=entry.category_id, owner=entry.owner,
+        current_category_id=entry.category_id, owner=entry.owner, group_id=entry.group_id,
     )
     # dicek ulang setelah link dikunci (upload barengan ke link yg sama ga boleh lewat batas)
     enforce_entry_attachment_limit(entry, prepared_upload_list, [attachment.id for attachment in delete_attachment_list])
@@ -426,6 +438,7 @@ def get_visible_entry(user, entry_id):
         db.select(AccessEntry)
         .options(
             joinedload(AccessEntry.category),
+            joinedload(AccessEntry.home_group),
             joinedload(AccessEntry.owner),
             selectinload(AccessEntry.custom_field_list),
             selectinload(AccessEntry.attachment_list),
@@ -465,6 +478,7 @@ def build_visible_entry_query(user, keyword=None, category_id=None, is_include_s
         db.select(AccessEntry)
         .options(
             joinedload(AccessEntry.category),
+            joinedload(AccessEntry.home_group),
             joinedload(AccessEntry.owner),
             undefer(AccessEntry.attachment_count),
         )

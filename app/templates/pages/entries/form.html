@@ -27,7 +27,7 @@
     {{ form.hidden_tag() }}
     {% if target_group %}
       <input type="hidden" name="group_id" value="{{ target_group.id }}">
-      <div class="alert alert-info">This data will be added straight to the group <strong>{{ target_group.name }}</strong>.</div>
+      <div class="alert alert-info">This data will be saved in the group <strong>{{ target_group.name }}</strong> only. Its title only has to be unique inside this group.</div>
     {% endif %}
 
     <div class="row row-cards">
@@ -49,6 +49,14 @@
               {% endfor %}
             </div>
 
+            {% if home_group %}
+            {# data milik group: tinggal di group itu, ga masuk folder #}
+            <div class="mb-3">
+              <label class="form-label">Stored in</label>
+              <div class="form-control-plaintext">{{ icon("group") }} Group: <strong>{{ home_group.name }}</strong></div>
+              <input type="hidden" name="category_id" value="">
+            </div>
+            {% else %}
             <div class="mb-3">
               <label class="form-label" for="category_id">Folder</label>
               {# dropdown asli = sumber data & yg dikirim. Kalau JS jalan, diganti dropdown bertingkat (entry_form.js) #}
@@ -63,6 +71,7 @@
                 <div class="invalid-feedback d-block">{{ error }}</div>
               {% endfor %}
             </div>
+            {% endif %}
 
             {{ render_field(form.title, placeholder="Example: HR Portal", autocomplete="off") }}
 

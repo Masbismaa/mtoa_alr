@@ -82,6 +82,8 @@ def build_entry_row(user, entry, back_url, can_delete=False):
         "title": entry.title,
         "detail_url": url_for("entries.detail", entry_id=entry.id, back=back_url),
         "category_label": build_category_label(entry.category, user),
+        # data milik group ga punya folder: kolom Folder nyebut group-nya
+        "group_label": f"Group: {entry.home_group.name}" if entry.home_group else "",
         "category_url": url_for("categories.browse", category_id=entry.category_id) if entry.category_id else None,
         "access_text": build_access_text(entry),
         "description": entry.description or "",

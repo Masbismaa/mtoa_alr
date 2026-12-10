@@ -2,7 +2,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import login_required
 
-from app.extensions import limiter
+from app.extensions import db, limiter
 from app.schemas.access_entry_schema import AccessEntryForm
 from app.security.access_policy import can_add_group_entry, can_edit_entry, is_admin
 from app.security.role_guard import api_login_required
@@ -100,6 +100,8 @@ def render_entry_form(form, category_list, custom_field_pair_list, page_title, f
         attachment_max_size=ATTACHMENT_MAX_SIZE_BYTES,
         attachment_extension_list=ATTACHMENT_EXTENSION_LIST,
         target_group=target_group,
+        # data milik group (baru dibuat dari group / diedit) ga punya folder
+        home_group=target_group or (entry.home_group if entry else None),
     )
 
 @entries_bp.get("/")
@@ -170,7 +172,7 @@ def create():
         try:
             entry = create_access_entry(
                 user, read_form_data(form, FORM_FIELD_NAME_LIST), custom_field_pair_list,
-                upload_file_list=request.files.getlist("attachments"),
+                upload_file_list=request.files.getlist("attachments"), home_group=target_group,
             )
         except ValidationError as error:
             attachment_error_list = attach_error_list(form, error.error_list)
@@ -181,6 +183,9 @@ def create():
                     add_group_entry(user, target_group, entry.id)
                 except (PermissionDeniedError, ValidationError) as error:
                     reason = error.error_list[0]["message"] if isinstance(error, ValidationError) else str(error)
+                    # ga jadi masuk group: datanya jadi data pribadi biasa
+                    entry.group_id = None
+                    db.session.commit()
                     flash(f'Data saved, but it could not be added to group "{target_group.name}": {reason}', "warning")
                     return redirect(url_for("entries.detail", entry_id=entry.id, back=back_url))
                 flash(f'Data saved & added to group "{target_group.name}"', "success")

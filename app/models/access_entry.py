@@ -14,6 +14,9 @@ class AccessEntry(TimestampMixin, db.Model):
     # pemilik data (created by) & folder (kosong = ga di folder mana pun)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=True, index=True)
+    # dibuat lewat halaman group = disimpen di group itu (ga masuk folder, judul cukup unik per group).
+    # group dihapus -> NULL, jadi data pribadi pembuatnya lagi
+    group_id = db.Column(db.Integer, db.ForeignKey("groups.id", ondelete="SET NULL"), nullable=True, index=True)
     # Web / Application / Network / General: nentuin field form
     entry_type = db.Column(db.String(20), nullable=False)
 
@@ -41,6 +44,7 @@ class AccessEntry(TimestampMixin, db.Model):
     # relasi
     owner = db.relationship("User")
     category = db.relationship("Category")
+    home_group = db.relationship("Group")
     custom_field_list = db.relationship(
         "AccessEntryField",
         back_populates="access_entry",

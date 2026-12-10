@@ -1,8 +1,8 @@
 """Test halaman group."""
 from app.extensions import db
-from app.models import GroupEntry, GroupMember
+from app.models import AccessEntry, Category, GroupEntry, GroupMember
 from app.services.access_entry_service import create_access_entry
-from app.services.group_service import accept_invitation, create_group, invite_member
+from app.services.group_service import accept_invitation, create_group, delete_group, invite_member, list_addable_entry
 from app.utils.constants import GROUP_MEMBER_STATUS_INVITED, VISIBILITY_PRIVATE
 from tests.conftest import entry_place
 
@@ -96,3 +96,59 @@ def test_dashboard_counts_group(logged_in_client, registered_user):
     assert "Tim Network" in group_card.group(1)
     assert "1 members" in group_card.group(1)
     assert "0 data" in group_card.group(1)
+
+
+def post_group_entry(client, group, title, **extra_dict):
+    """Helper: bikin data lewat tombol Add Data di halaman group."""
+    return client.post("/entries/new", data={
+        "entry_type": "Web", "title": title, "url": "https://wiki.spindo.com", "group_id": str(group.id), **extra_dict,
+    })
+
+
+def find_entry(title):
+    return db.session.execute(db.select(AccessEntry).where(AccessEntry.title == title)).scalars().all()
+
+
+def test_entry_created_in_group_stays_in_group(logged_in_client, registered_user):
+    """Positive: data dari group disimpen di group itu, ga masuk folder walau ada folder yg dikirim."""
+    folder = Category(parent_id=None, user_id=registered_user.id, name="Kerja", is_active=True)
+    db.session.add(folder)
+    db.session.commit()
+    group = create_group(registered_user, {"name": "Tim Network"})
+    assert post_group_entry(logged_in_client, group, "Wiki Tim", category_id=str(folder.id)).status_code == 302
+    entry = find_entry("Wiki Tim")[0]
+    assert entry.group_id == group.id and entry.category_id is None
+    form_html = logged_in_client.get(f"/entries/{entry.id}/edit").get_data(as_text=True)
+    assert "Group: <strong>Tim Network</strong>" in form_html and 'id="category_id"' not in form_html
+
+
+def test_same_title_allowed_in_other_group_but_not_same_group(logged_in_client, registered_user):
+    """Positive: judul sama di group lain / data pribadi aman. Negative: judul sama di group yg sama ditolak."""
+    group_a = create_group(registered_user, {"name": "Tim A"})
+    group_b = create_group(registered_user, {"name": "Tim B"})
+    create_entry(registered_user, "Web", "Wiki Tim", "https://wiki.spindo.com")
+    assert post_group_entry(logged_in_client, group_a, "Wiki Tim").status_code == 302
+    assert post_group_entry(logged_in_client, group_b, "wiki tim").status_code == 302
+    response = post_group_entry(logged_in_client, group_a, "WIKI TIM")
+    assert response.status_code == 200 and "already" in response.get_data(as_text=True).lower()
+    assert len([entry for entry in AccessEntry.query.all() if entry.title.lower() == "wiki tim"]) == 3
+
+
+def test_group_entry_not_addable_to_other_group(logged_in_client, registered_user):
+    """Negative: data milik group A ga bisa ditambahin ke group B (cukup tinggal di group A)."""
+    group_a = create_group(registered_user, {"name": "Tim A"})
+    group_b = create_group(registered_user, {"name": "Tim B"})
+    post_group_entry(logged_in_client, group_a, "Wiki Tim")
+    entry = find_entry("Wiki Tim")[0]
+    assert entry not in list_addable_entry(registered_user, group_b)
+    logged_in_client.post(f"/groups/{group_b.id}/entries", data={"entry_id": str(entry.id)})
+    assert db.session.execute(db.select(db.func.count(GroupEntry.id)).where(GroupEntry.group_id == group_b.id)).scalar() == 0
+
+
+def test_deleting_group_keeps_its_data_for_creator(logged_in_client, registered_user):
+    """Positive: group dihapus -> data yg dibuat di situ ga ilang, balik jadi data pribadi pembuatnya."""
+    group = create_group(registered_user, {"name": "Tim A"})
+    post_group_entry(logged_in_client, group, "Wiki Tim")
+    delete_group(registered_user, group)
+    entry = find_entry("Wiki Tim")[0]
+    assert entry.group_id is None and entry.user_id == registered_user.id

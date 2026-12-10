@@ -34,8 +34,11 @@ export const COLUMN_RENDERER_DICT = {
       <a href={row.category_url} className="badge bg-secondary-lt text-wrap text-start" title={row.category_label}>
         {row.category_label}
       </a>
+    ) : row.group_label ? (
+      // data milik group (ga punya folder)
+      <span className="badge bg-blue-lt text-wrap text-start">{row.group_label}</span>
     ) : EMPTY_CELL),
-    copyValue: (row) => row.category_label,
+    copyValue: (row) => row.group_label || row.category_label,
   },
   access: {
     render: (row) => (row.access_text ? (
