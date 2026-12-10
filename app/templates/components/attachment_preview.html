@@ -47,6 +47,10 @@
   </div>
 
 {% elif preview.kind == "document" %}
+  {# Word dirender mirip aslinya di browser (frontend/src/docx_preview); isi teks+tabel di bawah = cadangan kalau gagal #}
+  <div class="attachment-viewer-docx" data-docx-src="{{ url_for('attachments.download', attachment_id=attachment.id) }}">
+  <div class="attachment-viewer-docx-pages" data-docx-pages></div>
+  <div class="attachment-viewer-empty attachment-viewer-docx-loading">Opening document…</div>
   <div class="attachment-viewer-page attachment-viewer-document">
     {% if preview.is_cut %}{{ cut_note("Only the beginning of the document is shown.") }}{% endif %}
     {% for block in preview.block_list %}
@@ -66,6 +70,7 @@
     {% else %}
       <div class="attachment-viewer-empty">This document is empty.</div>
     {% endfor %}
+  </div>
   </div>
 
 {% else %}

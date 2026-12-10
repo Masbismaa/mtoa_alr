@@ -358,3 +358,35 @@
     padding: 1rem;
   }
 }
+
+/* Word: lembar-lembar A4 hasil docx-preview, bisa digulir; isi cadangan (teks) cuma tampil kalau render gagal */
+.attachment-viewer-docx {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+
+.attachment-viewer-docx-loading,
+.attachment-viewer-docx:not([data-docx-state="done"]) > .attachment-viewer-docx-pages,
+html[data-docx-preview] .attachment-viewer-docx:not([data-docx-state="failed"]) > .attachment-viewer-document {
+  display: none;
+}
+
+html[data-docx-preview] .attachment-viewer-docx:not([data-docx-state="done"], [data-docx-state="failed"]) > .attachment-viewer-docx-loading {
+  display: block;
+}
+
+.attachment-viewer-docx > .attachment-viewer-document {
+  margin: 0 auto;
+  max-height: none;
+}
+
+.attachment-viewer-docx .docx-wrapper {
+  padding: 0 0 2rem;
+  background: transparent;
+}
+
+.attachment-viewer-docx .docx-wrapper > section.docx {
+  margin-bottom: 1.5rem;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}

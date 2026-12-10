@@ -219,6 +219,8 @@
       <button type="button" class="attachment-viewer-nav is-next" data-viewer-step="1" title="Next (→)" aria-label="Next attachment">{{ icon("chevron_right") }}</button>
     </dialog>
     <script src="{{ url_for('static', filename='js/components/attachment_preview.js') }}" defer></script>
+    {# script kecil; library Word-nya baru diunduh pas ada .docx yg di-preview #}
+    {{ vite_tags("docx_preview") }}
   {% endif %}
   <script src="{{ url_for('static', filename='js/pages/download_folder.js') }}" defer></script>
 {% endblock %}

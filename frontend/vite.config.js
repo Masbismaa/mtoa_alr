@@ -21,6 +21,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         entry_table: fileURLToPath(new URL("./src/entry_table/main.jsx", import.meta.url)),
+        docx_preview: fileURLToPath(new URL("./src/docx_preview/main.js", import.meta.url)),
       },
     },
   },

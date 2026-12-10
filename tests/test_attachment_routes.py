@@ -102,6 +102,8 @@ def test_detail_page_has_preview_button(logged_in_client, registered_user, categ
     html_text = logged_in_client.get(f"/entries/{db.session.get(Attachment, attachment_id).access_entry_id}").get_data(as_text=True)
     assert f'data-attachment-preview="/attachments/{attachment_id}/preview"' in html_text
     assert 'id="attachment_viewer"' in html_text and "attachment_preview.js" in html_text
+    # render Word mirip aslinya (bundle Vite docx_preview)
+    assert '/static/dist/assets/docx_preview-' in html_text
 
 
 def test_preview_text_is_escaped(logged_in_client, registered_user, category_dict, make_file_storage):
@@ -141,6 +143,8 @@ def test_preview_docx_shows_heading_paragraph_table(logged_in_client, registered
     html_text = logged_in_client.get(f"/attachments/{attachment_id}/preview").get_data(as_text=True)
     assert "<h3>Prosedur VPN</h3>" in html_text and "<p>Buka FortiClient.</p>" in html_text
     assert "<td>Port</td><td>443</td>" in html_text
+    # browser ngambil file aslinya buat dirender kayak Word; teks di atas jadi cadangan
+    assert f'data-docx-src="/attachments/{attachment_id}"' in html_text
 
 
 def test_preview_image_and_inline_headers(logged_in_client, registered_user, category_dict, sample_file_dict, make_file_storage):

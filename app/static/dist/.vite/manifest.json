@@ -1,8 +1,33 @@
 {
+  "_rolldown-runtime-W7wSyTde.js": {
+    "file": "assets/rolldown-runtime-W7wSyTde.js",
+    "name": "rolldown-runtime"
+  },
+  "node_modules/docx-preview/dist/docx-preview.mjs": {
+    "file": "assets/docx-preview-DsrFy-nC.js",
+    "name": "docx-preview",
+    "src": "node_modules/docx-preview/dist/docx-preview.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_rolldown-runtime-W7wSyTde.js"
+    ]
+  },
+  "src/docx_preview/main.js": {
+    "file": "assets/docx_preview-4TPY7oHi.js",
+    "name": "docx_preview",
+    "src": "src/docx_preview/main.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "node_modules/docx-preview/dist/docx-preview.mjs"
+    ]
+  },
   "src/entry_table/main.jsx": {
-    "file": "assets/entry_table-DR0KYjfl.js",
+    "file": "assets/entry_table-ar1qHDG4.js",
     "name": "entry_table",
     "src": "src/entry_table/main.jsx",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_rolldown-runtime-W7wSyTde.js"
+    ]
   }
 }

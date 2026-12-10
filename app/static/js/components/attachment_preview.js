@@ -35,7 +35,10 @@
       if (!response.ok) throw new Error("preview failed");
       const html = await response.text();
       // HTML dari template server kita sendiri (isi file udah di-escape Jinja)
-      if (number === requestNumber) bodyEl.innerHTML = html;
+      if (number !== requestNumber) return;
+      bodyEl.innerHTML = html;
+      // kabarin script lain (render Word di docx_preview) kalau isi preview baru kepasang
+      bodyEl.dispatchEvent(new CustomEvent("alr:preview-loaded", { bubbles: true }));
     } catch (error) {
       if (number === requestNumber) showMessage("The preview could not be loaded. Try again, or use Download.");
     }
