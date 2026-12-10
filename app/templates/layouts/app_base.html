@@ -28,11 +28,9 @@
     {% include "components/sidebar.html" %}
 
     <div class="page-wrapper">
-      {# judul layar: panel di atas toolbar aplikasi, garis merah Spindo di kiri (HP: judulnya di toolbar) #}
+      {# judul layar: panel di atas toolbar aplikasi, garis merah Spindo di kiri (HP: judulnya di toolbar).
+         jalur menu (lagi di mana) ada di tengah status bar bawah #}
       <div class="app-titlebar d-none d-lg-block d-print-none">
-        {% if nav_path %}
-          <nav aria-label="Breadcrumb"><ol class="app-titlebar-path">{% for label in nav_path %}<li>{{ label }}</li>{% endfor %}</ol></nav>
-        {% endif %}
         <h1 class="app-titlebar-text">{{ shell_title }}</h1>
       </div>
       {% include "components/app_toolbar.html" %}

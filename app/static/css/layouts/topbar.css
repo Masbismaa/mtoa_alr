@@ -192,22 +192,6 @@
   border-left: 3px solid var(--app-brand-red, #c8102e);
 }
 
-/* jalur menu di atas judul layar: Data › Links › Favorites */
-.app-titlebar-path {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0 0 0.125rem;
-  padding: 0 0 0 0.8125rem;
-  list-style: none;
-  font-size: 0.75rem;
-  color: var(--tblr-secondary);
-}
-
-.app-titlebar-path li + li::before {
-  content: "›";
-  padding: 0 0.375rem;
-}
-
 /* layar besar: tombol standar di toolbar aplikasi udah pindah ke toolbar sistem */
 @media (min-width: 992px) {
   .app-toolbar-std {

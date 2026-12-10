@@ -207,6 +207,43 @@
   color: var(--tblr-danger);
 }
 
+/* kanan: mode, environment, user, jam */
+.app-statusbar-end {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* layar besar: 3 bagian, jalur menu (lagi di mana) pas di tengah status bar */
+@media (min-width: 992px) {
+  .app-statusbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .app-statusbar-end {
+    justify-content: flex-end;
+  }
+}
+
+.app-statusbar-path ol {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--app-title-color);
+}
+
+.app-statusbar-path li + li::before {
+  content: "›";
+  padding: 0 0.375rem;
+  font-weight: 400;
+  color: var(--app-label-color);
+}
+
 .app-statusbar-item {
   flex-shrink: 0;
   padding-left: 0.75rem;

@@ -50,8 +50,8 @@ def test_page_header_remarked(logged_in_client):
 
 
 def get_nav_path(html_text):
-    """Helper: jalur menu di title bar atas (kosong kalau ga ada)."""
-    match = re.search(r'<ol class="app-titlebar-path">(.*?)</ol>', html_text)
+    """Helper: jalur menu di tengah status bar bawah (kosong kalau ga ada)."""
+    match = re.search(r'aria-label="Breadcrumb" title="You are here">\s*<ol>(.*?)</ol>', html_text)
     return re.findall(r"<li>([^<]*)</li>", match.group(1)) if match else []
 
 def test_screen_identity_follows_menu(logged_in_client, registered_user, category_dict):
