@@ -387,6 +387,13 @@ html[data-docx-preview] .attachment-viewer-docx:not([data-docx-state="done"], [d
 }
 
 .attachment-viewer-docx .docx-wrapper > section.docx {
+  /* gambar "di belakang teks" (z-index:-1, sering dipake logo header) tetep di atas kertas putih, kayak di Word */
+  isolation: isolate;
   margin-bottom: 1.5rem;
   box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.5);
+}
+
+/* gambar melayang dibungkus wadah 0x0 sama docx-preview: batas max-width bawaan halaman bikin lebarnya jadi 0 */
+.attachment-viewer-docx section.docx img {
+  max-width: none;
 }

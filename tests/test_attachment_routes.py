@@ -1,5 +1,6 @@
 """Test lampiran lewat halaman: upload dari form & download."""
 import io
+import struct
 import subprocess
 import zipfile
 from pathlib import Path
@@ -149,7 +150,7 @@ def test_preview_docx_shows_heading_paragraph_table(logged_in_client, registered
     assert "<h3>Prosedur VPN</h3>" in html_text and "<p>Buka FortiClient.</p>" in html_text
     assert "<td>Port</td><td>443</td>" in html_text
     # browser ngambil file aslinya buat dirender kayak Word; teks di atas jadi cadangan
-    assert f'data-docx-src="/attachments/{attachment_id}"' in html_text
+    assert f'data-docx-src="/attachments/{attachment_id}/docx"' in html_text
 
 
 def test_preview_image_and_inline_headers(logged_in_client, registered_user, category_dict, sample_file_dict, make_file_storage):
@@ -237,7 +238,7 @@ def test_word_preview_falls_back_when_conversion_fails(app, logged_in_client, re
         fake_soffice(monkeypatch, tmp_path, [], is_fail=True)
     attachment_id = upload_one(registered_user, sample_file_dict["docx"], "rusak.docx", make_file_storage)
     response = logged_in_client.get(f"/attachments/{attachment_id}/preview")
-    assert response.status_code == 200 and f'data-docx-src="/attachments/{attachment_id}"' in response.get_data(as_text=True)
+    assert response.status_code == 200 and f'data-docx-src="/attachments/{attachment_id}/docx"' in response.get_data(as_text=True)
     assert logged_in_client.get(f"/attachments/{attachment_id}/pdf").status_code == 404
 
 
@@ -276,3 +277,54 @@ def test_copy_without_external_link(tmp_path):
         assert zip_file.read("word/document.xml") == b"<isi/>"
     assert 'Id="r1"' in relation_text and 'Id="r3"' in relation_text and "10.0.0.1" not in relation_text
     assert "<Relationships " in relation_text
+
+
+def build_bitmap_emf(extra_record=b""):
+    """EMF kecil isi 1 bitmap 1x1 (kayak logo header Word yg di-paste dari gambar)."""
+    info = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0)
+    bits = b"\x00\x00\xff\x00"
+    record_size = 80 + len(info) + len(bits)
+    stretch_record = struct.pack("<II", 81, record_size) + b"\x00" * 40 + struct.pack("<IIII", 80, len(info), 80 + len(info), len(bits)) + b"\x00" * 16
+    return struct.pack("<II", 1, 16) + b"\x00" * 8 + stretch_record + info + bits + extra_record + struct.pack("<II", 14, 20) + b"\x00" * 12
+
+
+def test_convert_emf_to_bmp():
+    """Positive: EMF bungkus bitmap -> BMP valid. Negative: EMF vektor (ada record gambar garis) ga diubah."""
+    bmp_bytes = attachment_preview_service.convert_emf_to_bmp(build_bitmap_emf())
+    assert bmp_bytes.startswith(b"BM") and struct.unpack_from("<I", bmp_bytes, 2)[0] == len(bmp_bytes)
+    assert struct.unpack_from("<I", bmp_bytes, 10)[0] == 14 + 40 and bmp_bytes.endswith(b"\x00\x00\xff\x00")
+    polyline_record = struct.pack("<II", 4, 8)
+    assert attachment_preview_service.convert_emf_to_bmp(build_bitmap_emf(polyline_record)) is None
+    assert attachment_preview_service.convert_emf_to_bmp(b"bukan emf") is None
+
+
+def test_browser_docx_turns_emf_logo_into_bmp(logged_in_client, registered_user, category_dict, make_file_storage):
+    """Positive: logo EMF di header Word jadi BMP di salinan buat browser (file aslinya ga diubah)."""
+    source_bytes = build_office_zip_bytes("word/")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(source_bytes)) as source_zip, zipfile.ZipFile(buffer, "w") as target_zip:
+        for info in source_zip.infolist():
+            target_zip.writestr(info, source_zip.read(info))
+        target_zip.writestr("word/media/image3.emf", build_bitmap_emf())
+        target_zip.writestr("word/_rels/header1.xml.rels", (
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image3.emf"/></Relationships>'))
+    attachment_id = upload_one(registered_user, buffer.getvalue(), "SOP.docx", make_file_storage)
+    response = logged_in_client.get(f"/attachments/{attachment_id}/docx")
+    assert response.status_code == 200 and "no-store" in response.headers["Cache-Control"]
+    with zipfile.ZipFile(io.BytesIO(response.data)) as zip_file:
+        assert zip_file.read("word/media/image3.bmp").startswith(b"BM") and "word/media/image3.emf" not in zip_file.namelist()
+        assert 'Target="media/image3.bmp"' in zip_file.read("word/_rels/header1.xml.rels").decode()
+        assert 'Extension="bmp" ContentType="image/bmp"' in zip_file.read("[Content_Types].xml").decode()
+    stored_path = get_stored_file_path(db.session.get(Attachment, attachment_id).stored_filename)
+    with zipfile.ZipFile(stored_path) as zip_file:
+        assert "word/media/image3.emf" in zip_file.namelist()
+
+
+def test_browser_docx_rejects_other_type_and_other_user(logged_in_client, registered_user, other_user, category_dict,
+                                                        sample_file_dict, make_file_storage):
+    """Negative (security): salinan Word cuma buat docx yg boleh diliat."""
+    own_id = upload_one(registered_user, sample_file_dict["txt"], "a.txt", make_file_storage)
+    other_id = upload_one(other_user, sample_file_dict["docx"], "rahasia.docx", make_file_storage)
+    assert logged_in_client.get(f"/attachments/{own_id}/docx").status_code == 404
+    assert logged_in_client.get(f"/attachments/{other_id}/docx").status_code == 404

@@ -1,7 +1,10 @@
 """Isi preview lampiran (ala Google Drive): gambar/PDF dibuka browser, Word diubah ke PDF (LibreOffice) biar apa adanya,
 txt/xlsx dibaca server jadi teks/tabel."""
+import io
 import os
+import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import uuid
@@ -38,6 +41,65 @@ def find_soffice():
         return current_app.config["SOFFICE_PATH"] if Path(current_app.config["SOFFICE_PATH"]).is_file() else None
     search_path = os.pathsep.join([os.environ.get("PATH", ""), *SOFFICE_FALLBACK_DIR_LIST])
     return shutil.which("soffice", path=search_path) or shutil.which("libreoffice", path=search_path)
+
+
+# EMF (gambar khusus Windows, sering dipake logo header Word) ga bisa ditampilin browser
+EMF_STRETCH_DIB_RECORD = 81
+# record EMF yg ngegambar garis/bentuk/teks: kalau ada, EMF-nya bukan sekadar bungkus bitmap
+EMF_VECTOR_RECORD_SET = {2, 3, 4, 5, 6, 7, 8, 27, 29, 42, 43, 44, 45, 46, 47, 54, 55, 56, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 96}
+CONTENT_TYPE_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/content-types"
+
+
+def convert_emf_to_bmp(emf_bytes):
+    """EMF yg isinya cuma 1 bitmap -> file BMP (bisa dibaca browser). None kalau EMF-nya gambar vektor beneran."""
+    offset, bitmap_record = 0, None
+    while offset + 8 <= len(emf_bytes):
+        record_type, record_size = struct.unpack_from("<II", emf_bytes, offset)
+        if record_size < 8 or offset + record_size > len(emf_bytes) or record_type in EMF_VECTOR_RECORD_SET:
+            return None
+        if record_type == EMF_STRETCH_DIB_RECORD:
+            if bitmap_record is not None:
+                return None
+            bitmap_record = emf_bytes[offset:offset + record_size]
+        offset += record_size
+    if bitmap_record is None or len(bitmap_record) < 80:
+        return None
+    # EMR_STRETCHDIBITS: offBmiSrc, cbBmiSrc, offBitsSrc, cbBitsSrc ada di byte 48-63 (dihitung dari awal record)
+    info_offset, info_size, bits_offset, bits_size = struct.unpack_from("<IIII", bitmap_record, 48)
+    if not info_size or not bits_size or max(info_offset + info_size, bits_offset + bits_size) > len(bitmap_record):
+        return None
+    info = bitmap_record[info_offset:info_offset + info_size]
+    bits = bitmap_record[bits_offset:bits_offset + bits_size]
+    file_header = b"BM" + struct.pack("<IHHI", 14 + len(info) + len(bits), 0, 0, 14 + len(info))
+    return file_header + info + bits
+
+
+def build_browser_docx(file_path):
+    """Salinan docx buat dirender di browser: logo/gambar EMF bitmap diganti BMP biar muncul. Return bytes."""
+    with zipfile.ZipFile(file_path) as source_zip:
+        part_dict = {info.filename: read_zip_part(source_zip, info.filename) for info in source_zip.infolist()}
+    renamed_dict = {}
+    for name in [name for name in part_dict if name.lower().endswith(".emf")]:
+        bmp_bytes = convert_emf_to_bmp(part_dict[name])
+        if bmp_bytes:
+            new_name = name[:-4] + ".bmp"
+            part_dict[new_name] = bmp_bytes
+            del part_dict[name]
+            renamed_dict[name.rsplit("/", 1)[-1]] = new_name.rsplit("/", 1)[-1]
+    if renamed_dict:
+        pattern = re.compile(r'(Target="[^"]*?)(' + "|".join(re.escape(old) for old in renamed_dict) + r')"')
+        for name in [name for name in part_dict if name.endswith(".rels")]:
+            text = part_dict[name].decode("utf-8")
+            part_dict[name] = pattern.sub(lambda match: f'{match.group(1)}{renamed_dict[match.group(2)]}"', text).encode("utf-8")
+        type_text = part_dict["[Content_Types].xml"].decode("utf-8")
+        if 'Extension="bmp"' not in type_text:
+            type_text = type_text.replace("</Types>", '<Default Extension="bmp" ContentType="image/bmp"/></Types>')
+            part_dict["[Content_Types].xml"] = type_text.encode("utf-8")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for name, content_bytes in part_dict.items():
+            target_zip.writestr(name, content_bytes)
+    return buffer.getvalue()
 
 
 def copy_without_external_link(source_path, target_path):
