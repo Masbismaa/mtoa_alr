@@ -187,14 +187,18 @@ def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
     assert 'aria-expanded="false">Account</button>' not in html_text
     assert 'aria-expanded="false">Tools</button>' not in html_text
     system_html = html_text.split('aria-label="System toolbar"')[1].split("</header>")[0]
-    assert 'title="Save changes" aria-label="Save"' in system_html and 'aria-label="Cancel"' in system_html
+    # Save ga ada di toolbar sistem, cuma di toolbar layar (deket form)
+    assert 'aria-label="Save"' not in system_html and 'aria-label="Cancel"' in system_html
     assert "data-fkey" not in system_html
     # tiap tombol toolbar sistem ada tulisannya, ga cuma ikon
-    for label in ("Save", "Back", "Exit", "Cancel", "Find", "Help", "Appearance"):
+    for label in ("Back", "Exit", "Cancel", "Find", "Help", "Appearance"):
         assert f'<span class="app-system-label">{label}</span>' in system_html
     # layar besar: tombol Save bertulisan juga ada di toolbar layar (layar Display ga ada)
     assert 'app-toolbar-save d-none d-lg-inline-flex" title="Save changes"' in html_text
-    assert 'app-toolbar-save d-none d-lg-inline-flex" title="Save changes"' not in get_html(logged_in_client, "/entries/")
+    search_html = get_html(logged_in_client, "/entries/")
+    assert 'app-toolbar-save d-none d-lg-inline-flex" title="Save changes"' not in search_html
+    # Search Data punya tombol Add Link
+    assert '<a href="/entries/new" class="btn btn-primary">' in search_html.split('class="app-toolbar-actions"')[1]
 
 # EASY ACCESS (layar awal)
 def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_in_client, registered_user, other_user, category_dict):

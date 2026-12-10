@@ -3,7 +3,7 @@
 {% from "components/user_menu.html" import user_menu with context %}
 {# bagian atas jendela ala SAP GUI (layar besar), 2 baris:
    1. menu bar: Overview/Data/Manage/Administration (dari sidebar), lonceng + profil di kanan
-   2. toolbar sistem: Enter + command field (kode transaksi), Save/Back/Exit/Cancel, Find, Help/Customize
+   2. toolbar sistem: Back/Exit/Cancel, Find, Help/Customize (Save cuma di toolbar layar, deket form)
    tombol standar pake URL yg sama kayak toolbar aplikasi (variabel dari layouts/app_base.html).
    sengaja ga pake class navbar-expand, biar Tabler ga nyembunyiin sidebar #}
 {% macro menu_link(url, label, icon_name="") %}
@@ -59,12 +59,6 @@
   </nav>
 
   <div class="app-systembar" role="toolbar" aria-label="System toolbar">
-    {% if toolbar_save_form %}
-      <button type="submit" form="{{ toolbar_save_form }}" class="btn btn-icon app-system-btn app-tone-blue" title="Save changes" aria-label="Save">{{ icon("save") }}<span class="app-system-label">Save</span></button>
-    {% else %}
-      <span class="btn btn-icon app-system-btn disabled" aria-disabled="true" aria-label="Save" title="Save is not available on this screen">{{ icon("save") }}<span class="app-system-label">Save</span></span>
-    {% endif %}
-    <span class="app-systembar-divider" aria-hidden="true"></span>
     {{ system_link(toolbar_back_url, "back_circle", "Back", "Back one level up (Help explains where)", "green") }}
     {{ system_link(toolbar_exit_url, "exit_circle", "Exit", "Exit this screen to Home", "orange") }}
     {{ system_link(toolbar_cancel_url, "cancel_circle", "Cancel", "Discard changes & close this screen", "red") }}

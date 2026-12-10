@@ -15,6 +15,7 @@
 
 {% block page_actions %}
   {{ selection_toolbar(url_for("entries.index", _anchor="daftar_link")) }}
+  <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Link</a>
 {% endblock %}
 
 {% block content %}

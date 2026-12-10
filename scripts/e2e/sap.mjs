@@ -56,7 +56,7 @@ await runScenario("monitor", async () => {
   // 5. Save di form edit
   const editUrl = BASE + detailUrl.replace(/\?.*$/, "") + "/edit";
   await navigate(editUrl);
-  await waitLoad(() => clickSelector('.app-systembar button[aria-label="Save"]'));
+  await waitLoad(() => clickSelector('.app-toolbar-save'));
   check("Save di form edit -> kesimpen", (await evaluate("document.body.innerText")).includes("Changes saved"));
 
   // 6. shortcut keyboard udah dihapus total: F1, F3, Shift+F3, F8, F12, Ctrl+S, Shift+F2, "/" ga ngapa-ngapain
