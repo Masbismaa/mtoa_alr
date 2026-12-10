@@ -57,10 +57,22 @@ DATA_ROW_HEIGHT = 20
 UNUSED_FILL = PatternFill("lightUp", fgColor="B8C2CF", bgColor="EEF1F5")
 REQUIRED_FILL = PatternFill("solid", fgColor="FFF2CC", bgColor="FFF2CC")
 WRONG_FILL = PatternFill("solid", fgColor="F8D7DA", bgColor="F8D7DA")
+READY_FILL = PatternFill("solid", fgColor="E3F4E8", bgColor="E3F4E8")
+READY_TEXT = "✓ Ready"
+ROW_CHECK_HEADER = "Row check"
+# sheet Example: satu baris contoh per type, urutannya sama dgn IMPORT_COLUMN_LIST
+EXAMPLE_ROW_LIST = [
+    ["HR Portal", "Web", "", "https://hr.spindo.com", "", "", "hr.admin", "Login via SSO", "Payroll & leave portal"],
+    ["SAP GUI Production", "Application", "", "https://sap.spindo.com", "10.10.1.20", "", "sap.user", "Use SAP Logon pad", "ERP production"],
+    ["Core Switch Lt. 2", "Network", "", "", "10.0.0.1", 22, "netadmin", "SSH from the ICT VLAN", "Core switch, 2nd floor"],
+    ["Vendor Support Hotline", "General", "", "", "", "", "", "", "Call 1500-123, ask for the ICT account"],
+]
 QUICK_START_LIST = [
     "Choose the Type of each row first (dropdown in the Type column). It decides which columns you fill.",
     "Fill the white cells. Yellow cells are required for that Type and still empty; hatched grey cells are not "
     "used by that Type, so leave them empty (Excel blocks typing there, and a red cell will be rejected).",
+    "Look at the Row check column: every filled row should show ✓ Ready. The numbers at the top count the rows "
+    "that are ready and the rows that still need attention. The Example sheet shows a filled template.",
     "Choose a Folder from the dropdown (optional), save the file, and upload it on the Import Data screen.",
 ]
 RULE_LIST = [
@@ -196,25 +208,102 @@ def add_row_required_rule(sheet, letter, first_letter, last_letter, last_row):
 
 
 # SHEET
-def build_data_sheet(sheet, category_count, column_list):
-    """Sheet isian: kop, panduan 3 langkah + legenda warna, header navy, 500 baris bersih, dropdown & aturan per Type."""
-    last_column = len(column_list)
-    last_row = FIRST_DATA_ROW + IMPORT_MAX_ROW_COUNT - 1
-    start_sheet(sheet, "Data", COLOR_RED, [column.width for column in column_list])
-    write_letterhead(sheet, last_column, "Access Data Import", f"{REPORT_SUBTITLE}  ·  Import template")
+def build_row_check_formula(letter_dict, row):
+    """Rumus kolom Row check: masalah pertama di baris ini (aturan sama dgn import), atau ✓ Ready."""
+    cell = {key: f"{letter}{row}" for key, letter in letter_dict.items()}
+    type_cell = cell["entry_type"]
+    check_list = [
+        (f'{cell["title"]}=""', '"Title is required"'),
+        (f'{type_cell}=""', '"Choose a Type"'),
+        (f"NOT({build_type_condition(TYPE_LIST, type_cell)})", '"Unknown Type, choose from the list"'),
+        (f'LEN({cell["title"]})>{MAX_TITLE_LENGTH}', f'"Title is longer than {MAX_TITLE_LENGTH} characters"'),
+    ]
+    for field in TYPE_FIELD_LIST:
+        used_list, _ = describe_field_type(field)
+        check_list.append((f'AND({cell[field]}<>"",NOT({build_type_condition(used_list, type_cell)}))',
+                           f'"Remove {FIELD_LABEL_DICT[field]} (not used by "&{type_cell}&")"'))
+    for field in TYPE_FIELD_LIST:
+        _, required_list = describe_field_type(field)
+        if required_list:
+            check_list.append((f'AND({cell[field]}="",{build_type_condition(required_list, type_cell)})',
+                               f'"{FIELD_LABEL_DICT[field]} is required for "&{type_cell}'))
+    url, port = cell["url"], cell["port"]
+    check_list += [
+        (f'AND({url}<>"",LEFT(LOWER({url}),7)<>"http://",LEFT(LOWER({url}),8)<>"https://")', '"URL must start with http:// or https://"'),
+        (f'AND({port}<>"",OR(NOT(ISNUMBER({port})),{port}<1,{port}>65535))', '"Port must be a number from 1 to 65535"'),
+    ]
+    formula = f'"{READY_TEXT}"'
+    for condition, message in reversed(check_list):
+        formula = f"IF({condition},{message},{formula})"
+    first, last = cell["title"], cell["description"]
+    return f'=IF(COUNTA({first}:{last})=0,"",{formula})'
 
-    # baris 4: langkah singkat (kiri) + legenda warna (3 kolom terakhir)
+
+def write_formula(sheet, row, column, formula, font, alignment, fill=None, border=None):
+    """Sel rumus buatan template sendiri (write_cell sengaja ngubah teks berawalan = jadi teks biasa, anti formula injection)."""
+    cell = sheet.cell(row=row, column=column, value=formula)
+    cell.font, cell.alignment = font, alignment
+    if fill:
+        cell.fill = fill
+    if border:
+        cell.border = border
+    return cell
+
+
+def write_kpi(sheet, column, label, formula, color):
+    """Angka ringkasan di kop (baris 2) + labelnya (baris 3), ikut berubah pas user ngisi."""
+    write_formula(sheet, 2, column, formula, make_font(16, is_bold=True, color=color), CENTER_ALIGNMENT, fill=SOFT_FILL)
+    write_cell(sheet, 3, column, label, font=make_font(8, is_bold=True, color=COLOR_MUTED), fill=SOFT_FILL, alignment=CENTER_ALIGNMENT)
+    sheet.cell(row=3, column=column).border = Border(bottom=Side(style="medium", color=COLOR_RED))
+
+
+def hide_outside(sheet, last_column, last_row):
+    """Kanvas bersih: kolom & baris di luar tabel disembunyiin, jadi kerasa kayak form."""
+    sheet.column_dimensions.group(get_column_letter(last_column + 1), "XFD", hidden=True)
+    sheet.sheet_format.zeroHeight = True
+    for row in range(1, last_row + 1):
+        if sheet.row_dimensions[row].height is None:
+            sheet.row_dimensions[row].height = 15
+
+
+def build_data_sheet(sheet, category_count, column_list, title="Data", row_count=IMPORT_MAX_ROW_COUNT, example_row_list=()):
+    """Sheet isian: kop + ringkasan, langkah + legenda, header navy, baris bersih, dropdown, aturan per Type, kolom Row check.
+    example_row_list diisi = sheet contoh (ga ikut ke-import, import cuma baca sheet pertama)."""
+    is_example = bool(example_row_list)
+    data_column = len(column_list)
+    check_column = data_column + 1
+    last_row = FIRST_DATA_ROW + row_count - 1
+    start_sheet(sheet, title, COLOR_GREEN if is_example else COLOR_RED, [column.width for column in column_list] + [34])
+    subtitle = "Example: how a filled template looks (this sheet is not imported)" if is_example else "Import template"
+    write_letterhead(sheet, check_column, "Access Data Import", f"{REPORT_SUBTITLE}  ·  {subtitle}")
+
+    check_letter = get_column_letter(check_column)
+    check_range = f"{check_letter}{FIRST_DATA_ROW}:{check_letter}{last_row}"
+    filled = f'SUMPRODUCT(--({check_range}<>""))'
+    ready = f'COUNTIF({check_range},"{READY_TEXT}")'
+    for column, label, formula, color in [(check_column - 2, "ROWS FILLED", f"={filled}", COLOR_NAVY),
+                                          (check_column - 1, "READY", f"={ready}", COLOR_GREEN),
+                                          (check_column, "NEED ATTENTION", f"={filled}-{ready}", COLOR_RED)]:
+        write_kpi(sheet, column, label, formula, color)
+
+    # baris 4: langkah singkat (kiri) + legenda warna + keterangan kolom Row check
     sheet.row_dimensions[4].height = 30
-    sheet.merge_cells(start_row=4, start_column=1, end_row=4, end_column=last_column - 3)
-    write_cell(sheet, 4, 1, "①  Choose the Type     ②  Fill the white cells     ③  Save and upload on Import Data",
-               font=make_font(10, is_bold=True, color=COLOR_NAVY), fill=SOFT_FILL, alignment=Alignment(vertical="center", indent=1))
+    sheet.merge_cells(start_row=4, start_column=1, end_row=4, end_column=data_column - 3)
+    step_text = ("Example only. Fill your own data on the Data sheet." if is_example
+                 else "①  Choose the Type     ②  Fill the white cells     ③  Check Row check shows ✓ Ready, then upload")
+    write_cell(sheet, 4, 1, step_text, font=make_font(10, is_bold=True, color=COLOR_NAVY), fill=SOFT_FILL,
+               alignment=Alignment(vertical="center", indent=1))
     legend_list = [("Not used by the Type", UNUSED_FILL, COLOR_MUTED), ("Required, still empty", REQUIRED_FILL, COLOR_TEXT),
                    ("Will be rejected", WRONG_FILL, COLOR_RED)]
-    for column, (text, fill, color) in enumerate(legend_list, start=last_column - 2):
+    for column, (text, fill, color) in enumerate(legend_list, start=data_column - 2):
         write_cell(sheet, 4, column, text, font=make_font(9, is_bold=True, color=color), fill=fill, border=BODY_BORDER,
                    alignment=CENTER_ALIGNMENT)
+    write_cell(sheet, 4, check_column, "Filled in automatically", font=make_font(9, is_italic=True, color=COLOR_MUTED),
+               alignment=CENTER_ALIGNMENT)
 
-    write_header(sheet, HEADER_ROW, [column.header + (" *" if column.is_required else "") for column in column_list])
+    write_header(sheet, HEADER_ROW, [column.header + (" *" if column.is_required else "") for column in column_list] + [ROW_CHECK_HEADER])
+    sheet.cell(row=HEADER_ROW, column=check_column).fill = PatternFill("solid", fgColor=COLOR_ACCENT)
+    column_letter_dict = {column.key: get_column_letter(index) for index, column in enumerate(column_list, start=1)}
     for index, column in enumerate(column_list, start=1):
         # kolom teks dibikin format Text biar Excel ga ngubah isian (misal 0812... / tanggal)
         number_format = "0" if column.key == "port" else "@"
@@ -227,9 +316,17 @@ def build_data_sheet(sheet, category_count, column_list):
             cell.font = make_font(10, color=COLOR_TEXT)
     for row in range(FIRST_DATA_ROW, last_row + 1):
         sheet.row_dimensions[row].height = DATA_ROW_HEIGHT
+        write_formula(sheet, row, check_column, build_row_check_formula(column_letter_dict, row),
+                      make_font(9, is_bold=True, color=COLOR_RED), BODY_ALIGNMENT, border=BODY_BORDER)
+    for offset, value_list in enumerate(example_row_list):
+        for column, value in enumerate(value_list, start=1):
+            if value != "":
+                sheet.cell(row=FIRST_DATA_ROW + offset, column=column, value=value)
+    sheet.conditional_formatting.add(check_range, FormulaRule(
+        formula=[f'{check_letter}{FIRST_DATA_ROW}="{READY_TEXT}"'], fill=READY_FILL, font=Font(color=COLOR_GREEN, bold=True)))
+    sheet.conditional_formatting.add(check_range, FormulaRule(formula=[f'{check_letter}{FIRST_DATA_ROW}<>""'], fill=WRONG_FILL))
 
-    column_letter_dict = {column.key: get_column_letter(index) for index, column in enumerate(column_list, start=1)}
-    first_letter, last_letter = get_column_letter(1), get_column_letter(last_column)
+    first_letter, last_letter = get_column_letter(1), get_column_letter(data_column)
     add_validation(sheet, DataValidation(
         type="textLength", operator="lessThanOrEqual", formula1=str(MAX_TITLE_LENGTH), allow_blank=True,
         showErrorMessage=True, errorTitle="Title too long", error=f"Title is at most {MAX_TITLE_LENGTH} characters.",
@@ -253,6 +350,12 @@ def build_data_sheet(sheet, category_count, column_list):
     add_validation(sheet, DataValidation(
         showInputMessage=True, promptTitle="Description (optional)", prompt="Short note about the data.",
     ), column_letter_dict["description"], last_row)
+    # Row check diisi rumus: ga bisa diketik
+    add_validation(sheet, DataValidation(
+        type="custom", formula1="FALSE", showErrorMessage=True, errorTitle="Filled in automatically",
+        error="Row check is filled in automatically. Fix the cells of this row instead.",
+        showInputMessage=True, promptTitle=ROW_CHECK_HEADER, prompt="Shows whether this row is ready to import, or what to fix.",
+    ), check_letter, last_row)
     for column in column_list:
         if column.key in TYPE_FIELD_LIST:
             add_type_rule(sheet, column, column_letter_dict, last_row)
@@ -261,7 +364,8 @@ def build_data_sheet(sheet, category_count, column_list):
     sheet.freeze_panes = f"B{FIRST_DATA_ROW}"
     sheet.sheet_view.selection[0].activeCell = f"A{FIRST_DATA_ROW}"
     sheet.sheet_view.selection[0].sqref = f"A{FIRST_DATA_ROW}"
-    setup_print(sheet, last_column, last_row, "landscape", title_row=HEADER_ROW)
+    hide_outside(sheet, check_column, last_row)
+    setup_print(sheet, check_column, last_row, "landscape", title_row=HEADER_ROW)
 
 
 def build_guide_sheet(sheet, column_list, rule_list):
@@ -337,9 +441,12 @@ def build_import_template(user):
     workbook.properties.title = "Access Data Import Template"
     workbook.properties.creator = "ALR · ICT Spindo"
     build_data_sheet(workbook.active, len(category_list), IMPORT_COLUMN_LIST)
+    build_data_sheet(workbook.create_sheet(), len(category_list), IMPORT_COLUMN_LIST, "Example", len(EXAMPLE_ROW_LIST), EXAMPLE_ROW_LIST)
     build_guide_sheet(workbook.create_sheet(), IMPORT_COLUMN_LIST, RULE_LIST)
     build_type_sheet(workbook.create_sheet())
     build_folder_sheet(workbook.create_sheet(), category_list)
+    # rumus Row check & ringkasan dihitung pas file dibuka
+    workbook.calculation.fullCalcOnLoad = True
     buffer = BytesIO()
     workbook.save(buffer)
     buffer.seek(0)

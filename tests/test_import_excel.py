@@ -56,9 +56,10 @@ def test_template_download_has_columns_types_and_folders(logged_in_client, regis
     response = logged_in_client.get("/entries/import/template")
     assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
     workbook = load_workbook(io.BytesIO(response.data))
-    assert workbook.sheetnames == ["Data", "Guide", "Types", "Folders"]
+    assert workbook.sheetnames == ["Data", "Example", "Guide", "Types", "Folders"]
     header_list = [cell.value for cell in workbook["Data"][5]]
-    assert header_list == ["Title *", "Type *"] + HEADER_LIST[2:]
+    # kolom terakhir Row check (rumus pengecek baris), diabaikan import
+    assert header_list == ["Title *", "Type *"] + HEADER_LIST[2:] + ["Row check"]
     type_list = [row[0] for row in workbook["Types"].iter_rows(min_row=6, max_row=9, values_only=True)]
     assert type_list == ["Web", "Application", "Network", "General"]
     folder_list = [row[0] for row in workbook["Folders"].iter_rows(min_row=6, values_only=True)]
@@ -84,6 +85,22 @@ def test_template_columns_follow_type(logged_in_client, category_dict):
     assert matrix["Web"] == ("Required", "-", "-", "Optional", "Optional")
     assert matrix["Network"] == ("-", "Required", "Optional", "Optional", "Optional")
     assert matrix["General"] == ("-", "-", "-", "-", "-")
+
+
+def test_template_row_check_and_example_sheet(logged_in_client, registered_user, category_dict):
+    """Positive: tiap baris punya rumus Row check + ringkasan di kop; sheet Example keisi tapi ga ikut ke-import."""
+    template_bytes = logged_in_client.get("/entries/import/template").data
+    workbook = load_workbook(io.BytesIO(template_bytes))
+    row_check = workbook["Data"]["J6"].value
+    assert row_check.startswith('=IF(COUNTA(A6:I6)=0,""') and "✓ Ready" in row_check
+    assert '"Remove URL (not used by "&B6&")"' in row_check and '"URL is required for "&B6' in row_check
+    assert workbook["Data"]["J505"].value.startswith('=IF(COUNTA(A505:I505)=0')
+    assert workbook["Data"]["I2"].value == '=COUNTIF(J6:J505,"✓ Ready")'
+    example_title_list = [row[0] for row in workbook["Example"].iter_rows(min_row=6, max_row=9, values_only=True)]
+    assert example_title_list == ["HR Portal", "SAP GUI Production", "Core Switch Lt. 2", "Vendor Support Hotline"]
+    # template kosong (sheet Example keisi) tetep ga ada yg ke-import
+    assert "no data to import" in post_import(logged_in_client, template_bytes).get_data(as_text=True)
+    assert count_entry() == 0
 
 
 def test_admin_template_lists_public_folder(admin_client, category_dict):
