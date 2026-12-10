@@ -133,21 +133,141 @@
   min-width: 0;
 }
 
-.ea-image .app-brand-logo {
-  width: 40%;
+/* panel kanan Home: sapaan + logo kecil, 4 kartu aksi, data yg terakhir diubah */
+.ea-start {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: min(760px, 100%);
+  padding: 1.5rem;
+}
+
+.ea-welcome {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.ea-welcome .app-brand-logo {
+  width: 96px;
   height: auto;
 }
 
+.ea-welcome-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
 .ea-hint {
-  margin: 1rem 0 0;
+  margin: 0.25rem 0 0;
   color: var(--tblr-secondary);
 }
 
-.ea-shortcut-list {
+.ea-action-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ea-action {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
+  color: var(--tblr-body-color);
+  text-decoration: none;
+  background: var(--tblr-bg-surface);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.ea-action:hover,
+.ea-action:focus-visible {
+  color: var(--tblr-body-color);
+  text-decoration: none;
+  border-color: var(--tblr-primary);
+  box-shadow: 0 0.25rem 0.75rem rgba(20, 40, 75, 0.12);
+  transform: translateY(-1px);
+}
+
+.ea-action-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: #fff;
+  background: var(--tblr-primary);
+  border-radius: 50%;
+}
+
+.ea-action-title {
+  display: block;
+  font-weight: 600;
+}
+
+.ea-action-text {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--tblr-secondary);
+}
+
+.ea-recent {
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  background: var(--tblr-bg-surface);
+}
+
+.ea-recent-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+
+.ea-recent-head a {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.ea-recent-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  color: var(--tblr-body-color);
+  text-decoration: none;
+}
+
+.ea-recent-item + .ea-recent-item {
+  border-top: 1px solid var(--tblr-border-color-translucent, var(--tblr-border-color));
+}
+
+.ea-recent-item:hover {
+  text-decoration: none;
+  background: var(--tblr-bg-surface-secondary, rgba(0, 0, 0, 0.03));
+}
+
+.ea-recent-title {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ea-recent-meta {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--tblr-secondary);
+}
+
+.ea-recent-empty {
+  padding: 0.75rem 1rem;
+  color: var(--tblr-secondary);
 }
 
 /* HP: pohon aja, gambar disembunyiin */
@@ -162,8 +282,18 @@
     border-right: 0;
   }
 
-  .ea-image {
+  /* HP: kartu aksi tetep ada di bawah pohon menu, logo & data terakhir disembunyiin biar ringkes */
+  .ea-start {
+    padding: 1rem 0 0;
+  }
+
+  .ea-welcome .app-brand-logo,
+  .ea-recent {
     display: none;
+  }
+
+  .ea-action-list {
+    grid-template-columns: 1fr;
   }
 }
 

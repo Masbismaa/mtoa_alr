@@ -6,6 +6,7 @@ from app.extensions import db, limiter
 from app.models import AuditLog
 from app.services.access_entry_service import (
     list_active_category_option,
+    list_recent_visible_entry,
     list_visible_entries_for_export,
     list_visible_favorite_entry,
 )
@@ -18,6 +19,7 @@ from app.utils.constants import (
     AUDIT_ACTION_EXPORT,
     EASY_ACCESS_FAVORITE_LIMIT,
     EXPORT_MAX_ROW_COUNT,
+    HOME_RECENT_ENTRY_LIMIT,
     XLSX_MIMETYPE,
 )
 from app.utils.data_table import read_sort
@@ -45,7 +47,7 @@ def build_export_filename(user):
 @main_bp.get("/")
 @login_required
 def home():
-    """Layar awal (Home): pohon menu (Favorites + ALR Menu) di kiri, logo di kanan."""
+    """Layar awal (Home): pohon menu (Favorites + ALR Menu) di kiri, kartu aksi + data terakhir diubah di kanan."""
     # link lama yg bawa kriteria (/?q=...) dilempar ke Daftar Link, query string diterusin apa adanya
     if request.query_string:
         return redirect(f"{url_for('entries.index')}?{request.query_string.decode('latin-1')}#daftar_link")
@@ -53,6 +55,7 @@ def home():
         "pages/easy_access.html",
         page_title="ALR Home",
         favorite_entry_list=list_visible_favorite_entry(get_current_user(), EASY_ACCESS_FAVORITE_LIMIT),
+        recent_entry_list=list_recent_visible_entry(get_current_user(), HOME_RECENT_ENTRY_LIMIT),
     )
 
 @main_bp.get("/dashboard/")

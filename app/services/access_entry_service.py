@@ -550,6 +550,16 @@ def list_visible_favorite_entry(user, limit):
         .limit(limit)
     ).scalars().all()
 
+def list_recent_visible_entry(user, limit):
+    """Data yg terakhir diubah (yg boleh diliat, ga diarsip) buat layar Home."""
+    return db.session.execute(
+        db.select(AccessEntry)
+        .options(joinedload(AccessEntry.category), joinedload(AccessEntry.home_group))
+        .where(build_visible_entry_filter(user), AccessEntry.is_archived.is_(False))
+        .order_by(AccessEntry.updated_at.desc(), AccessEntry.id.desc())
+        .limit(limit)
+    ).scalars().all()
+
 def toggle_favorite(user, entry):
     """Tandain / lepas favorit. Return True kalau sekarang favorit."""
     favorite = db.session.execute(
