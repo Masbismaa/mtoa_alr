@@ -224,18 +224,10 @@ def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_i
     for label in ("Manage Users", "Data Monitoring", "URL Monitoring", "Audit Logs", "Backup &amp; Restore", "Change Path Backup"):
         assert f'data-locked-message="You are not authorized to open the {label} menu. Admins only."' in tree_html
     assert tree_html.count("ea-leaf-locked") == 6
-    # kartu aksi di kanan pohon buat user baru
-    action_html = html_text.split('class="ea-action-list"')[1].split('class="ea-recent"')[0]
-    assert all(f'href="{url}"' in action_html for url in ("/entries/", "/entries/new", "/categories/", "/entries/import"))
+    # pintasan di kanan pohon buat user baru
+    shortcut_html = html_text.split('class="ea-shortcut-list"')[1].split("</div>")[0]
+    assert all(f'href="{url}"' in shortcut_html for url in ("/entries/", "/categories/", "/dashboard/"))
     assert not any(f'href="{url}"' in tree_html for url in ("/users/", "/link-monitoring/", "/backups/", "/audit-logs/", "/manage/"))
-
-def test_home_lists_recently_updated_data(logged_in_client, registered_user, other_user, category_dict):
-    """Positive: Home nunjukin data yg terakhir diubah (yg boleh diliat aja); belum ada data -> ajakan Add Data."""
-    assert "No data yet." in get_html(logged_in_client, "/")
-    create_entry(registered_user, "Web", "Portal HR")
-    create_entry(other_user, "Web", "Portal Orang")
-    recent_html = get_html(logged_in_client, "/").split('class="ea-recent"')[1]
-    assert "Portal HR" in recent_html and "Portal Orang" not in recent_html
 
 def test_easy_access_admin_tree_has_admin_transactions(admin_client):
     """Positive: admin dapet folder Manage lengkap di pohon."""

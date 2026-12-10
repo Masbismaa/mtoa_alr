@@ -276,8 +276,6 @@ DASHBOARD_TEAM_ACTIVITY_LIMIT = 8
 DASHBOARD_ATTENTION_LIMIT = 5
 # folder Favorites di Easy Access: sisanya dibuka lewat Search Links filter Favorites
 EASY_ACCESS_FAVORITE_LIMIT = 20
-# jumlah data "Recently updated" di layar Home
-HOME_RECENT_ENTRY_LIMIT = 5
 DASHBOARD_RECENT_ACTIVITY_LIMIT = 5
 
 # kelola user

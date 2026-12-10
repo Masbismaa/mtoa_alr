@@ -106,42 +106,13 @@
       </ul>
     </nav>
     <div class="ea-image">
-      <div class="ea-start">
-        <div class="ea-welcome">
-          {% include "components/brand_logo.html" %}
-          <div>
-            <h2 class="ea-welcome-title">Welcome, {{ current_user.full_name.split(" ")[0] }}</h2>
-            <p class="ea-hint">What do you want to do? Pick one below, or use the menu on the left.</p>
-          </div>
-        </div>
-        {# pintasan besar buat user baru yg belum kenal pohon menu: menu yg bisa dibuka semua akun #}
-        <div class="ea-action-list">
-          {% for url, icon_name, title, text in [
-            (url_for("entries.index"), "search", "Search Data", "Find an access by title, URL or address"),
-            (url_for("entries.create"), "plus", "Add Data", "Save a new access (web, app, network)"),
-            (url_for("categories.index"), "folder", "My Folders", "Browse your data by folder"),
-            (url_for("entries.import_page"), "upload", "Import from Excel", "Add many data at once from a template"),
-          ] %}
-            <a href="{{ url }}" class="ea-action">
-              <span class="ea-action-icon">{{ icon(icon_name) }}</span>
-              <span><span class="ea-action-title">{{ title }}</span><span class="ea-action-text">{{ text }}</span></span>
-            </a>
-          {% endfor %}
-        </div>
-        <div class="ea-recent">
-          <div class="ea-recent-head">
-            <span>{{ icon("history") }} Recently updated</span>
-            <a href="{{ url_for('entries.index') }}">See all data</a>
-          </div>
-          {% for entry in recent_entry_list %}
-            <a href="{{ url_for('entries.detail', entry_id=entry.id) }}" class="ea-recent-item">
-              <span class="ea-recent-title">{{ entry.title }}</span>
-              <span class="ea-recent-meta">{% if entry.home_group %}Group: {{ entry.home_group.name }}{% elif entry.category %}{{ entry.category | category_label }}{% else %}No folder{% endif %} · {{ entry.updated_at | local_datetime }}</span>
-            </a>
-          {% else %}
-            <div class="ea-recent-empty">No data yet. Start with <a href="{{ url_for('entries.create') }}">Add Data</a> or <a href="{{ url_for('entries.import_page') }}">Import from Excel</a>.</div>
-          {% endfor %}
-        </div>
+      {% include "components/brand_logo.html" %}
+      {# pintasan buat user baru yg belum kenal pohon menu: menu yg bisa dibuka semua akun #}
+      <p class="ea-hint">Pick a menu on the left, or start here:</p>
+      <div class="ea-shortcut-list">
+        <a href="{{ url_for('entries.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("search") }} Search Data</a>
+        <a href="{{ url_for('categories.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("folder") }} My Folders</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm btn-outline-primary">{{ icon("dashboard") }} Dashboard</a>
       </div>
     </div>
   </div>
