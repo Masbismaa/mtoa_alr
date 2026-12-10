@@ -51,22 +51,13 @@
   border-radius: var(--tblr-border-radius) !important;
 }
 
-/* FIELD WAJIB ALA SAP: kotak centang kecil di dalam isian yg wajib & masih kosong, plus bintang merah di label
-   (bawaan Tabler .form-label.required) biar user yg ga kenal SAP tetep ngerti.
-   wajib = atribut required (WTForms) / aria-required="true" (field yg wajibnya ngikut type, entry_form.js) */
+/* FIELD WAJIB: bintang merah di label (bawaan Tabler .form-label.required).
+   wajib = atribut required (WTForms) / aria-required="true" (field yg wajibnya ngikut type, entry_form.js).
+   kotak centang ala SAP di dalam isian dibuang: user non-SAP ngira isiannya udah "dicentang"/beres */
 .page-body .mb-3:has(> .form-control[aria-required="true"]) > .form-label::after {
   margin-inline-start: var(--tblr-form-label-required-gap);
   color: var(--tblr-red);
   content: "*";
-}
-
-.page-body .form-control:is([required], [aria-required="true"]):placeholder-shown,
-.page-body .form-control[required]:not([placeholder]):invalid {
-  padding-left: 1.75rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='1.5' width='13' height='13' rx='1.5' fill='%23ffffff' stroke='%23537190'/%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-5' fill='none' stroke='%232b6cb0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: left 0.45rem center;
-  background-size: 0.875rem;
 }
 
 /* LABEL DI KIRI ALA SAP (layar lebar): label | isian, pesan error di bawah isian */

@@ -241,7 +241,11 @@
                 <div class="row align-items-center g-2">
                   <div class="col-auto">{{ audit_action_badge(audit_log.action) }}</div>
                   <div class="col text-truncate">
-                    {{ audit_log.entity_type | audit_entity_label }}{% if audit_log.entity_id %} <span class="text-secondary">#{{ audit_log.entity_id }}</span>{% endif %}
+                    {# nama yg diubah (judul data / nama group) lebih kebaca daripada nomor id #}
+                    {% set target_name = audit_log | audit_target_name %}
+                    {% if audit_log.action in ("login", "logout") %}Your account
+                    {% elif target_name %}<span class="text-secondary">{{ audit_log.entity_type | audit_entity_label }}:</span> <span title="{{ target_name }}">{{ target_name }}</span>
+                    {% else %}{{ audit_log.entity_type | audit_entity_label }}{% if audit_log.entity_id %} <span class="text-secondary">#{{ audit_log.entity_id }}</span>{% endif %}{% endif %}
                   </div>
                   <div class="col-auto small text-secondary">{{ audit_log.created_at | local_datetime }}</div>
                 </div>

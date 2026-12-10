@@ -163,3 +163,14 @@ def test_user_entry_does_not_see_admin_activity(app, registered_user, other_user
 
     log_audit(AUDIT_ACTION_PASSWORD_CHANGE, "users", user=other_user, is_commit=True)
     assert list_team_activity(registered_user) == []
+
+
+def test_recent_activity_shows_names(logged_in_client, registered_user, category_dict):
+    """Positive: aktivitas terakhir nunjukin judul data yg diubah, bukan nomor id; login = 'Your account'."""
+    create_access_entry(registered_user, {
+        **entry_place("Web"), "title": "Portal Payroll", "url": "https://payroll.spindo.com", "address": "", "port": "",
+        "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE,
+    })
+    html_text = logged_in_client.get("/dashboard/").get_data(as_text=True)
+    assert '<span title="Portal Payroll">Portal Payroll</span>' in html_text
+    assert "Your account" in html_text

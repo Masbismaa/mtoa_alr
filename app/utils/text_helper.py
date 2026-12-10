@@ -59,6 +59,14 @@ def get_audit_entity_label(entity_type):
     """Ubah nama tabel di audit log jadi label, misal 'access_entries' -> 'Link'."""
     return AUDIT_ENTITY_LABEL_DICT.get(entity_type, entity_type)
 
+def get_audit_target_name(audit_log):
+    """Nama yg diubah di satu catatan audit (judul data, nama group/folder, nama akun), kosong kalau ga kecatat."""
+    data_dict = audit_log.new_data or audit_log.old_data or {}
+    for key in ("title", "name", "full_name", "path", "email"):
+        if isinstance(data_dict.get(key), str) and data_dict[key].strip():
+            return data_dict[key]
+    return ""
+
 def get_user_status_label(status):
     # ubah code status akun jdi label contoh "active" -> "Active"
     return USER_STATUS_LABEL_DICT.get(status, status)

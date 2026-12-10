@@ -199,7 +199,7 @@ def register_template_helpers(app):
     from app.utils.constants import FONT_FAMILY_OPTION_LIST
     from app.services.category_service import build_category_label
     from app.utils.datetime_helper import format_local_datetime, format_time_ago
-    from app.utils.navigation import build_nav_path, build_sidebar_section_list
+    from app.utils.navigation import build_nav_path, build_sidebar_section_list, is_nav_path_exact
     from app.utils.sanitizer import render_rich_text
     from app.utils.text_helper import (
         format_file_size,
@@ -208,6 +208,7 @@ def register_template_helpers(app):
         get_role_label,
         get_audit_action_label,
         get_audit_entity_label,
+        get_audit_target_name,
         get_user_status_label
     )
 
@@ -219,6 +220,7 @@ def register_template_helpers(app):
     app.add_template_filter(format_file_size, "file_size")
     app.add_template_filter(get_audit_action_label, "audit_action_label")
     app.add_template_filter(get_audit_entity_label, "audit_entity_label")
+    app.add_template_filter(get_audit_target_name, "audit_target_name")
     # label kategori ngikut yg lagi login: sub-kategori pribadi orang lain cuma tampil nama kategori utamanya
     app.add_template_filter(
         lambda category: build_category_label(category, current_user if current_user.is_authenticated else None),
@@ -281,6 +283,7 @@ def register_template_helpers(app):
             "ui_preference_dict": build_preference_dict(preference),
             "sidebar_section_list": sidebar_sections,
             "nav_path": build_nav_path(sidebar_sections, request.endpoint),
+            "is_nav_path_exact": is_nav_path_exact(sidebar_sections),
             "font_family_option_list": FONT_FAMILY_OPTION_LIST,
             "unread_notification_count": count_unread_notification(user),
             "notification_list": list_recent_notification(user),

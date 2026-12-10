@@ -9,7 +9,9 @@
     <span class="app-statusbar-text" data-status-text role="status">Ready</span>
   </button>
   <nav class="app-statusbar-path d-none d-lg-block" aria-label="Breadcrumb" title="You are here">
-    {% if nav_path %}<ol>{% for label in nav_path %}<li>{{ label }}</li>{% endfor %}</ol>{% endif %}
+    {# halaman turunan (tambah/edit/detail) ikut menu induknya + judul layarnya, biar ga keliatan kayak masih di menu induk #}
+    {% set crumb_list = nav_path if is_nav_path_exact or not shell_title else nav_path + [shell_title] %}
+    {% if nav_path %}<ol>{% for label in crumb_list %}<li>{{ label }}</li>{% endfor %}</ol>{% endif %}
   </nav>
   <div class="app-statusbar-end">
   <span class="app-statusbar-item" title="Screen mode">Mode: <strong>{{ page_mode }}</strong></span>

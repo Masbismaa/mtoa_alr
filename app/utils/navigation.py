@@ -76,6 +76,12 @@ def build_sidebar_section_list(user, active_endpoint):
         })
     return section_list
 
+def is_nav_path_exact(section_list):
+    """True kalau halaman ini emang salah satu menu (bukan halaman turunan kayak tambah/edit/detail)."""
+    return any(child.get("is_active") for section in section_list for item in section["item_list"]
+               for child in item.get("child_list") or [item])
+
+
 def build_nav_path(section_list, endpoint):
     """Jalur menu halaman ini (Bagian > Menu > Submenu) buat penanda posisi; halaman di luar menu ikut menu blueprint-nya."""
     blueprint = (endpoint or "").split(".")[0]
