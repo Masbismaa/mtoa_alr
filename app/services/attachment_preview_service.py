@@ -1,11 +1,20 @@
-"""Isi preview lampiran (ala Google Drive): gambar/PDF dibuka browser, txt/xlsx/docx dibaca server jadi teks/tabel."""
+"""Isi preview lampiran (ala Google Drive): gambar/PDF dibuka browser, Word diubah ke PDF (LibreOffice) biar apa adanya,
+txt/xlsx dibaca server jadi teks/tabel."""
+import os
+import shutil
+import subprocess
+import tempfile
+import uuid
 import zipfile
+from pathlib import Path
+from xml.etree import ElementTree as XmlWriter
 
 from defusedxml import ElementTree
 from flask import current_app
 from openpyxl import load_workbook
 
 from app.security.file_validator import get_file_extension, read_zip_part
+from app.services.attachment_service import get_preview_pdf_path
 
 # batas biar file gede tetep cepet dibuka; sisanya cukup di-download
 MAX_TEXT_BYTES = 200 * 1024
@@ -17,6 +26,63 @@ MAX_SCAN_ROW_COUNT = 5000
 MAX_DOCUMENT_BLOCK_COUNT = 1000
 INLINE_EXTENSION_SET = {"jpg", "jpeg", "png", "pdf"}
 WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+RELATIONSHIP_NAMESPACE = "http://schemas.openxmlformats.org/package/2006/relationships"
+# tempat LibreOffice biasa dipasang; service systemd di server PATH-nya cuma .venv/bin
+SOFFICE_FALLBACK_DIR_LIST = ["/usr/bin", "/usr/local/bin", "/opt/libreoffice/program", r"C:\Program Files\LibreOffice\program"]
+CONVERT_TIMEOUT_SECONDS = 90
+
+
+def find_soffice():
+    """Lokasi LibreOffice: SOFFICE_PATH kalau diisi, selain itu PATH + folder standar. None = belum dipasang."""
+    if current_app.config["SOFFICE_PATH"]:
+        return current_app.config["SOFFICE_PATH"] if Path(current_app.config["SOFFICE_PATH"]).is_file() else None
+    search_path = os.pathsep.join([os.environ.get("PATH", ""), *SOFFICE_FALLBACK_DIR_LIST])
+    return shutil.which("soffice", path=search_path) or shutil.which("libreoffice", path=search_path)
+
+
+def copy_without_external_link(source_path, target_path):
+    """Salinan docx tanpa relasi External (gambar/template dari URL/jaringan) selain hyperlink,
+    biar LibreOffice ga ngambil apa-apa dari luar pas konversi (anti SSRF). Gambar yg ditanam di file tetep utuh."""
+    # shortcut: field INCLUDEPICTURE berisi URL ga dibuang; kalau app ini dibuka buat pengguna luar, jalanin soffice tanpa jaringan
+    XmlWriter.register_namespace("", RELATIONSHIP_NAMESPACE)
+    with zipfile.ZipFile(source_path) as source_zip, zipfile.ZipFile(target_path, "w", zipfile.ZIP_DEFLATED) as target_zip:
+        for info in source_zip.infolist():
+            content_bytes = read_zip_part(source_zip, info.filename)
+            if info.filename.endswith(".rels"):
+                root = ElementTree.fromstring(content_bytes)
+                for relationship in list(root):
+                    if relationship.get("TargetMode") == "External" and not relationship.get("Type", "").endswith("/hyperlink"):
+                        root.remove(relationship)
+                content_bytes = XmlWriter.tostring(root, encoding="UTF-8", xml_declaration=True)
+            target_zip.writestr(info.filename, content_bytes)
+
+
+def build_word_pdf(attachment, file_path):
+    """Word -> PDF lewat LibreOffice, hasilnya di-cache (file lampiran ga pernah berubah). None = LibreOffice ga ada."""
+    pdf_path = get_preview_pdf_path(attachment.stored_filename)
+    if pdf_path.is_file():
+        return pdf_path
+    soffice = find_soffice()
+    if soffice is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="alr-preview-") as work_text:
+        work_folder = Path(work_text)
+        source_path = work_folder / "document.docx"
+        copy_without_external_link(file_path, source_path)
+        # profil LibreOffice sendiri tiap konversi: 2 konversi barengan ga rebutan kunci profil
+        subprocess.run(
+            [soffice, f"-env:UserInstallation={(work_folder / 'profile').as_uri()}", "--headless", "--norestore",
+             "--nolockcheck", "--nodefault", "--nologo", "--convert-to", "pdf", "--outdir", str(work_folder), str(source_path)],
+            check=True, capture_output=True, timeout=CONVERT_TIMEOUT_SECONDS,
+        )
+        result_path = work_folder / "document.pdf"
+        if not result_path.is_file():
+            raise RuntimeError("LibreOffice ga ngasilin PDF")
+        # ditulis ke nama sementara dulu biar request lain ga pernah baca PDF setengah jadi
+        temporary_path = pdf_path.with_name(f"{pdf_path.name}.{uuid.uuid4().hex}.tmp")
+        shutil.move(result_path, temporary_path)
+        os.replace(temporary_path, pdf_path)
+    return pdf_path
 
 
 def read_text_preview(file_path):
@@ -110,6 +176,11 @@ def build_attachment_preview(attachment, file_path):
         if extension == "xlsx":
             return {"kind": "sheet", "sheet_list": read_sheet_preview(file_path)}
         if extension == "docx":
+            try:
+                if build_word_pdf(attachment, file_path):
+                    return {"kind": "word_pdf"}
+            except Exception:  # noqa: BLE001 - konversi gagal/kelamaan: turun ke tampilan Word di browser
+                current_app.logger.warning("Konversi Word lampiran %s ke PDF gagal", attachment.id, exc_info=True)
             block_list, is_cut = read_document_preview(file_path)
             return {"kind": "document", "block_list": block_list, "is_cut": is_cut}
     except Exception:  # noqa: BLE001 - file rusak cukup ga bisa di-preview, download tetep jalan

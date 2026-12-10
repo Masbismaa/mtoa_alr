@@ -8,6 +8,10 @@
 {% elif preview.kind == "pdf" %}
   <iframe class="attachment-viewer-frame" src="{{ inline_url }}" title="{{ attachment.original_filename }}"></iframe>
 
+{% elif preview.kind == "word_pdf" %}
+  {# Word yg udah diubah LibreOffice ke PDF: tampilannya persis kayak di Word (logo header, gambar EMF, font, tata letak) #}
+  <iframe class="attachment-viewer-frame" src="{{ url_for('attachments.word_pdf', attachment_id=attachment.id) }}#view=FitH" title="{{ attachment.original_filename }}"></iframe>
+
 {% elif preview.kind == "text" %}
   <div class="attachment-viewer-page">
     {% if preview.is_cut %}{{ cut_note("Only the first 200 KB is shown.") }}{% endif %}

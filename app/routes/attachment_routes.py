@@ -1,9 +1,11 @@
 """Download & preview lampiran. Wajib login + boleh liat data induknya."""
-from flask import Blueprint, abort, render_template, send_file
+from pathlib import Path
+
+from flask import Blueprint, abort, current_app, render_template, send_file
 from flask_login import login_required
 
 from app.security.file_validator import get_file_extension
-from app.services.attachment_preview_service import INLINE_EXTENSION_SET, build_attachment_preview
+from app.services.attachment_preview_service import INLINE_EXTENSION_SET, build_attachment_preview, build_word_pdf
 from app.services.attachment_service import get_stored_file_path, get_visible_attachment
 from app.utils.request_helper import get_current_user
 
@@ -19,6 +21,13 @@ def get_attachment_file(attachment_id):
     if not file_path.is_file():
         abort(404)
     return attachment, file_path
+
+
+def allow_preview_frame(response):
+    """Cuma boleh dibingkai halaman ALR sendiri (PDF tampil di iframe jendela preview)."""
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+    return response
 
 
 def send_attachment(attachment, file_path, as_attachment):
@@ -53,8 +62,24 @@ def inline(attachment_id):
     attachment, file_path = get_attachment_file(attachment_id)
     if get_file_extension(attachment.original_filename) not in INLINE_EXTENSION_SET:
         abort(404)
-    response = send_attachment(attachment, file_path, as_attachment=False)
-    # cuma boleh dibingkai halaman ALR sendiri (PDF tampil di iframe jendela preview)
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
-    return response
+    return allow_preview_frame(send_attachment(attachment, file_path, as_attachment=False))
+
+
+@attachments_bp.get("/<int:attachment_id>/pdf")
+@login_required
+def word_pdf(attachment_id):
+    """Word yg udah diubah ke PDF (LibreOffice), biar preview-nya persis kayak dibuka di Word."""
+    attachment, file_path = get_attachment_file(attachment_id)
+    if get_file_extension(attachment.original_filename) != "docx":
+        abort(404)
+    try:
+        pdf_path = build_word_pdf(attachment, file_path)
+    except Exception:  # noqa: BLE001 - jendela preview udah pake cadangan kalau gagal
+        current_app.logger.warning("Konversi Word lampiran %s ke PDF gagal", attachment.id, exc_info=True)
+        pdf_path = None
+    if pdf_path is None:
+        abort(404)
+    response = send_file(pdf_path, mimetype="application/pdf", download_name=f"{Path(attachment.original_filename).stem}.pdf", max_age=0)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "private, no-store"
+    return allow_preview_frame(response)

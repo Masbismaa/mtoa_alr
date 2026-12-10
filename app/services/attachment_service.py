@@ -21,6 +21,13 @@ def get_upload_folder():
     return get_storage_folder("UPLOAD_FOLDER")
 
 
+def get_preview_pdf_path(stored_filename):
+    """PDF hasil konversi preview Word, disimpen di uploads/.preview (backup & cleanup cuma ngurus file langsung di uploads)."""
+    folder = get_upload_folder() / ".preview"
+    folder.mkdir(exist_ok=True)
+    return folder / f"{get_stored_file_path(stored_filename).name}.pdf"
+
+
 def get_stored_file_path(stored_filename):
     """Path lengkap file di disk. Dicek biar ga bisa keluar dari folder uploads."""
     upload_folder = get_upload_folder()
@@ -131,7 +138,8 @@ def remove_file_path_list(file_path_list):
 
 def remove_stored_file_list(stored_filename_list):
     """Hapus file lampiran berdasarkan nama di disk."""
-    remove_file_path_list([get_stored_file_path(stored_filename) for stored_filename in stored_filename_list])
+    remove_file_path_list([get_stored_file_path(stored_filename) for stored_filename in stored_filename_list]
+                          + [get_preview_pdf_path(stored_filename) for stored_filename in stored_filename_list])
 
 def pick_entry_attachment_list(entry, raw_id_list):
     """Ambil lampiran yg mau dihapus, TAPI cuma yg emang punya entry ini (anti IDOR)."""

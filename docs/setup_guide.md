@@ -29,6 +29,14 @@ Access note disimpan sebagai teks biasa (isinya petunjuk akses, bukan password),
 Database lama yang masih terenkripsi: isi `ENCRYPTION_KEY` lama selama `flask --app run db upgrade`, abis itu hapus.
 Isian lain boleh dibiarkan sesuai `.env.example` untuk development (email & kode reset dicetak ke terminal, rate limit di memori).
 
+**Preview Word** (tombol Preview di lampiran .docx) ditampilkan apa adanya (logo header, gambar EMF, font, tata letak)
+dengan mengubahnya ke PDF lewat LibreOffice. Pasang di server Ubuntu:
+`sudo apt install -y libreoffice-writer-nogui fonts-crosextra-carlito fonts-crosextra-caladea`
+(Carlito/Caladea = pengganti Calibri/Cambria dengan ukuran huruf yang sama, biar baris & halaman ga bergeser).
+Di Windows pasang LibreOffice biasa. Kalau ga ketemu otomatis, isi `SOFFICE_PATH` (path lengkap `soffice`).
+Tanpa LibreOffice preview Word tetap jalan, tapi tampilannya perkiraan (gambar format lama/EMF bisa ga muncul).
+PDF hasil konversi disimpan di `uploads/.preview` dan ikut terhapus saat lampirannya dihapus.
+
 **Backup & Restore** (menu admin, atau `flask --app run backup` / `flask --app run restore FILE`) butuh `pg_dump` dan `pg_restore`
 dengan versi minimal sama dengan server PostgreSQL. Kalau belum masuk PATH, isi `PG_BIN_DIR` (misal `C:\Program Files\PostgreSQL\17\bin`).
 Backup dipisah dua jenis, masing-masing punya folder sendiri di dalam `BACKUP_FOLDER` (default `backups/`):

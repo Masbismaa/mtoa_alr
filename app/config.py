@@ -32,6 +32,8 @@ class BaseConfig:
     BACKUP_FOLDER = os.environ.get("BACKUP_FOLDER") or str(BASE_DIR / "backups")
     # Folder pg_dump / pg_restore kalau belum masuk PATH (misal C:\Program Files\PostgreSQL\17\bin)
     PG_BIN_DIR = os.environ.get("PG_BIN_DIR", "")
+    # LibreOffice (soffice) buat preview Word apa adanya (diubah ke PDF). Kosong = cari di PATH + folder standar
+    SOFFICE_PATH = os.environ.get("SOFFICE_PATH", "")
 
     # Keamanan cookie session: tidak bisa dibaca JavaScript (anti XSS pencurian session)
     SESSION_COOKIE_HTTPONLY = True

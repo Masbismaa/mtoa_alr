@@ -1,12 +1,17 @@
 """Test lampiran lewat halaman: upload dari form & download."""
 import io
+import subprocess
+import zipfile
+from pathlib import Path
 
+from flask import current_app
 from openpyxl import Workbook
 
 from app.extensions import db
 from app.models import AccessEntry, Attachment
 from app.services.access_entry_service import create_access_entry
-from app.services.attachment_service import get_stored_file_path
+from app.services import attachment_preview_service
+from app.services.attachment_service import get_preview_pdf_path, get_stored_file_path, remove_stored_file_list
 from app.utils.constants import VISIBILITY_PRIVATE
 from tests.conftest import build_office_zip_bytes, entry_place
 
@@ -186,3 +191,88 @@ def test_preview_broken_file_falls_back(logged_in_client, registered_user, categ
     response = logged_in_client.get(f"/attachments/{attachment_id}/preview")
     assert response.status_code == 200 and "could not be read" in response.get_data(as_text=True)
     assert logged_in_client.get(f"/attachments/{attachment_id}").status_code == 200
+
+
+def fake_soffice(monkeypatch, tmp_path, call_list, is_fail=False):
+    """LibreOffice palsu: nyatet perintahnya & nulis document.pdf di --outdir (laptop/CI ga wajib punya LibreOffice)."""
+    soffice_path = tmp_path / "soffice"
+    soffice_path.write_text("palsu")
+    monkeypatch.setitem(current_app.config, "SOFFICE_PATH", str(soffice_path))
+
+    def run(command, **_):
+        call_list.append(command)
+        if is_fail:
+            raise subprocess.CalledProcessError(1, command)
+        output_folder = Path(command[command.index("--outdir") + 1])
+        (output_folder / "document.pdf").write_bytes(b"%PDF-1.4\n%hasil konversi\n")
+    monkeypatch.setattr(attachment_preview_service.subprocess, "run", run)
+
+
+def test_word_preview_uses_libreoffice_pdf(app, logged_in_client, registered_user, category_dict, sample_file_dict,
+                                           make_file_storage, monkeypatch, tmp_path):
+    """Positive: Word diubah ke PDF (apa adanya), di-cache, cuma boleh dibingkai ALR, ikut kehapus bareng lampirannya."""
+    call_list = []
+    with app.app_context():
+        fake_soffice(monkeypatch, tmp_path, call_list)
+    attachment_id = upload_one(registered_user, sample_file_dict["docx"], "SOP VPN.docx", make_file_storage)
+    html_text = logged_in_client.get(f"/attachments/{attachment_id}/preview").get_data(as_text=True)
+    assert f'src="/attachments/{attachment_id}/pdf#view=FitH"' in html_text and "data-docx-src" not in html_text
+    response = logged_in_client.get(f"/attachments/{attachment_id}/pdf")
+    assert response.status_code == 200 and response.mimetype == "application/pdf"
+    assert response.data.startswith(b"%PDF") and "SOP VPN.pdf" in response.headers["Content-Disposition"]
+    assert response.headers["X-Frame-Options"] == "SAMEORIGIN" and "no-store" in response.headers["Cache-Control"]
+    response.close()  # Windows: file yg masih kebuka ga bisa dihapus
+    # profil LibreOffice terpisah + tanpa jendela; konversi cuma sekali (berikutnya dari cache)
+    assert len(call_list) == 1 and "--headless" in call_list[0] and call_list[0][1].startswith("-env:UserInstallation=")
+    stored_filename = db.session.get(Attachment, attachment_id).stored_filename
+    assert get_preview_pdf_path(stored_filename).is_file()
+    remove_stored_file_list([stored_filename])
+    assert not get_preview_pdf_path(stored_filename).exists()
+
+
+def test_word_preview_falls_back_when_conversion_fails(app, logged_in_client, registered_user, category_dict, sample_file_dict,
+                                                       make_file_storage, monkeypatch, tmp_path):
+    """Negative: LibreOffice gagal -> tampilan Word di browser (bukan error 500), route PDF 404."""
+    with app.app_context():
+        fake_soffice(monkeypatch, tmp_path, [], is_fail=True)
+    attachment_id = upload_one(registered_user, sample_file_dict["docx"], "rusak.docx", make_file_storage)
+    response = logged_in_client.get(f"/attachments/{attachment_id}/preview")
+    assert response.status_code == 200 and f'data-docx-src="/attachments/{attachment_id}"' in response.get_data(as_text=True)
+    assert logged_in_client.get(f"/attachments/{attachment_id}/pdf").status_code == 404
+
+
+def test_word_preview_without_libreoffice(app, logged_in_client, registered_user, category_dict, sample_file_dict,
+                                          make_file_storage, monkeypatch):
+    """Negative: LibreOffice belum dipasang -> tampilan Word di browser."""
+    monkeypatch.setattr(attachment_preview_service, "find_soffice", lambda: None)
+    attachment_id = upload_one(registered_user, sample_file_dict["docx"], "a.docx", make_file_storage)
+    assert "data-docx-src" in logged_in_client.get(f"/attachments/{attachment_id}/preview").get_data(as_text=True)
+
+
+def test_word_pdf_route_rejects_other_type_and_other_user(logged_in_client, registered_user, other_user, category_dict,
+                                                          sample_file_dict, make_file_storage):
+    """Negative (security): route PDF cuma buat docx yg boleh diliat."""
+    own_id = upload_one(registered_user, sample_file_dict["txt"], "a.txt", make_file_storage)
+    other_id = upload_one(other_user, sample_file_dict["docx"], "rahasia.docx", make_file_storage)
+    assert logged_in_client.get(f"/attachments/{own_id}/pdf").status_code == 404
+    assert logged_in_client.get(f"/attachments/{other_id}/pdf").status_code == 404
+
+
+def test_copy_without_external_link(tmp_path):
+    """Security (SSRF): gambar/template External dibuang sebelum dikasih ke LibreOffice, hyperlink & isi lain utuh."""
+    source_path = tmp_path / "a.docx"
+    with zipfile.ZipFile(source_path, "w") as zip_file:
+        zip_file.writestr("word/document.xml", "<isi/>")
+        zip_file.writestr("word/_rels/document.xml.rels", (
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>'
+            '<Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="http://10.0.0.1/x.png" TargetMode="External"/>'
+            '<Relationship Id="r3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://spindo.com" TargetMode="External"/>'
+            '</Relationships>'))
+    target_path = tmp_path / "b.docx"
+    attachment_preview_service.copy_without_external_link(source_path, target_path)
+    with zipfile.ZipFile(target_path) as zip_file:
+        relation_text = zip_file.read("word/_rels/document.xml.rels").decode()
+        assert zip_file.read("word/document.xml") == b"<isi/>"
+    assert 'Id="r1"' in relation_text and 'Id="r3"' in relation_text and "10.0.0.1" not in relation_text
+    assert "<Relationships " in relation_text
