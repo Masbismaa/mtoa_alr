@@ -224,6 +224,16 @@ def read_document_preview(file_path):
     return block_list, False
 
 
+def find_matching_pdf(attachment):
+    """PDF yg dilampirin bareng dgn nama sama (SOP.docx + SOP.pdf): hasil Save as PDF dari Word = tampilannya persis."""
+    stem = Path(attachment.original_filename).stem.lower()
+    for other in attachment.access_entry.attachment_list:
+        if (other.id != attachment.id and get_file_extension(other.original_filename) == "pdf"
+                and Path(other.original_filename).stem.lower() == stem):
+            return other
+    return None
+
+
 def build_attachment_preview(attachment, file_path):
     """Data buat template preview. kind: image / pdf / text / sheet / document / none."""
     extension = get_file_extension(attachment.original_filename)
@@ -238,6 +248,9 @@ def build_attachment_preview(attachment, file_path):
         if extension == "xlsx":
             return {"kind": "sheet", "sheet_list": read_sheet_preview(file_path)}
         if extension == "docx":
+            matching_pdf = find_matching_pdf(attachment)
+            if matching_pdf:
+                return {"kind": "matching_pdf", "pdf_attachment": matching_pdf}
             try:
                 if build_word_pdf(attachment, file_path):
                     return {"kind": "word_pdf"}

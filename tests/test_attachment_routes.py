@@ -328,3 +328,16 @@ def test_browser_docx_rejects_other_type_and_other_user(logged_in_client, regist
     other_id = upload_one(other_user, sample_file_dict["docx"], "rahasia.docx", make_file_storage)
     assert logged_in_client.get(f"/attachments/{own_id}/docx").status_code == 404
     assert logged_in_client.get(f"/attachments/{other_id}/docx").status_code == 404
+
+
+def test_word_preview_uses_matching_pdf(logged_in_client, registered_user, category_dict, sample_file_dict, make_file_storage):
+    """Positive: SOP.docx + SOP.pdf di data yg sama -> preview Word nampilin PDF-nya (apa adanya); nama beda ga dipake."""
+    entry = create_access_entry(registered_user, build_service_dict("Web"), upload_file_list=[
+        make_file_storage(sample_file_dict["docx"], "SOP VPN.docx"),
+        make_file_storage(sample_file_dict["pdf"], "sop vpn.pdf"),
+        make_file_storage(sample_file_dict["docx"], "Lain.docx"),
+    ])
+    word_id, pdf_id, other_id = [attachment.id for attachment in sorted(entry.attachment_list, key=lambda item: item.id)]
+    html_text = logged_in_client.get(f"/attachments/{word_id}/preview").get_data(as_text=True)
+    assert f'src="/attachments/{pdf_id}/inline"' in html_text and "Showing sop vpn.pdf" in html_text
+    assert f'/attachments/{pdf_id}/inline' not in logged_in_client.get(f"/attachments/{other_id}/preview").get_data(as_text=True)

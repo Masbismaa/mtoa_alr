@@ -8,6 +8,13 @@
 {% elif preview.kind == "pdf" %}
   <iframe class="attachment-viewer-frame" src="{{ inline_url }}" title="{{ attachment.original_filename }}"></iframe>
 
+{% elif preview.kind == "matching_pdf" %}
+  {# Word yg PDF-nya ikut dilampirin (nama sama): PDF hasil Word itu yg ditampilin, 100% apa adanya #}
+  <div class="attachment-viewer-pdf-pair">
+    <div class="attachment-viewer-source">Showing {{ preview.pdf_attachment.original_filename }}, the PDF version of this document.</div>
+    <iframe class="attachment-viewer-frame" src="{{ url_for('attachments.inline', attachment_id=preview.pdf_attachment.id) }}" title="{{ attachment.original_filename }}"></iframe>
+  </div>
+
 {% elif preview.kind == "word_pdf" %}
   {# Word yg udah diubah LibreOffice ke PDF: tampilannya persis kayak di Word (logo header, gambar EMF, font, tata letak) #}
   <iframe class="attachment-viewer-frame" src="{{ url_for('attachments.word_pdf', attachment_id=attachment.id) }}#view=FitH" title="{{ attachment.original_filename }}"></iframe>
