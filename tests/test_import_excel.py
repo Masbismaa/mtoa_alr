@@ -56,14 +56,14 @@ def test_template_download_has_columns_types_and_folders(logged_in_client, regis
     response = logged_in_client.get("/entries/import/template")
     assert response.status_code == 200 and "attachment" in response.headers["Content-Disposition"]
     workbook = load_workbook(io.BytesIO(response.data))
-    assert workbook.sheetnames == ["Links", "Guide", "Types", "Folders"]
-    header_list = [cell.value for cell in workbook["Links"][5]]
+    assert workbook.sheetnames == ["Data", "Guide", "Types", "Folders"]
+    header_list = [cell.value for cell in workbook["Data"][5]]
     assert header_list == ["Title *", "Type *"] + HEADER_LIST[2:]
     type_list = [row[0] for row in workbook["Types"].iter_rows(min_row=6, values_only=True)]
     assert type_list == ["Web", "Application", "Network", "General"]
     folder_list = [row[0] for row in workbook["Folders"].iter_rows(min_row=6, values_only=True)]
     assert folder_list == ["Kantor", "Kantor › SAP"]
-    validation_range_list = [str(validation.sqref) for validation in workbook["Links"].data_validations.dataValidation]
+    validation_range_list = [str(validation.sqref) for validation in workbook["Data"].data_validations.dataValidation]
     assert "B6:B505" in validation_range_list and "C6:C505" in validation_range_list
     guide_text = " ".join(str(cell) for row in workbook["Guide"].iter_rows(values_only=True) for cell in row if cell)
     assert "only admins can import into it" in guide_text
@@ -79,7 +79,7 @@ def test_filled_official_template_imports(logged_in_client, registered_user, cat
     """Positive: template resmi (header di bawah kop) diisi pake nilai dropdown -> ke-import sebagai Private."""
     sap = make_office_folder(registered_user)
     workbook = load_workbook(io.BytesIO(logged_in_client.get("/entries/import/template").data))
-    sheet = workbook["Links"]
+    sheet = workbook["Data"]
     for column_index, value in enumerate(["SAP Prod", "Web", "Kantor › SAP", "https://sap.spindo.com", "", None, "", "", ""], start=1):
         sheet.cell(row=6, column=column_index, value=value)
     buffer = io.BytesIO()
@@ -93,7 +93,7 @@ def test_filled_official_template_imports(logged_in_client, registered_user, cat
 def test_empty_official_template_has_nothing_to_import(logged_in_client, category_dict):
     """Negative: template belum diisi (ga ada baris contoh yg ikut ke-import) -> pesan jelas, ga ada yg kesimpen."""
     template_bytes = logged_in_client.get("/entries/import/template").data
-    assert "no links to import" in post_import(logged_in_client, template_bytes).get_data(as_text=True)
+    assert "no data to import" in post_import(logged_in_client, template_bytes).get_data(as_text=True)
     assert count_entry() == 0
 
 
@@ -152,7 +152,7 @@ def test_duplicate_title_inside_file_and_against_database(logged_in_client, regi
     ])
     html_text = post_import(logged_in_client, content).get_data(as_text=True)
     assert "Row 3: Same Title as row 2" in html_text
-    assert "Row 4: Title already used by another link in this folder" in html_text
+    assert "Row 4: Title already used by other data in this folder" in html_text
     assert count_entry() == 1
 
 def test_unknown_folder_and_bad_type(admin_client, category_dict):
@@ -193,14 +193,14 @@ def test_missing_columns_and_empty_file(logged_in_client, category_dict):
     """Negative: kolom wajib ga ada / file kosong -> pesan jelas."""
     no_type = build_xlsx([["A", "https://a.spindo.com"]], header_list=["Title", "URL"])
     assert "Missing column(s): Type" in post_import(logged_in_client, no_type).get_data(as_text=True)
-    assert "no links to import" in post_import(logged_in_client, build_xlsx([])).get_data(as_text=True)
+    assert "no data to import" in post_import(logged_in_client, build_xlsx([])).get_data(as_text=True)
 
 
 def test_row_limit(logged_in_client, category_dict, monkeypatch):
     """Negative: lewat batas baris -> ditolak semua (biar server ga berat)."""
     monkeypatch.setattr(import_service, "IMPORT_MAX_ROW_COUNT", 2)
     content = build_xlsx([web_row(f"L{index}", f"https://l{index}.spindo.com") for index in range(3)])
-    assert "Up to 2 links per import" in post_import(logged_in_client, content).get_data(as_text=True)
+    assert "Up to 2 data per import" in post_import(logged_in_client, content).get_data(as_text=True)
     assert count_entry() == 0
 
 
@@ -279,7 +279,7 @@ def test_create_category_option_creates_missing_paths(logged_in_client, register
         AuditLog.entity_type == "categories", AuditLog.action == AUDIT_ACTION_CREATE)).scalar()
     assert category_log_count == 4
     html_text = logged_in_client.get(response.location).get_data(as_text=True)
-    assert "3 links imported, 4 new folders: HR, HR › Absensi, Proyek X and 1 more" in html_text
+    assert "3 data imported, 4 new folders: HR, HR › Absensi, Proyek X and 1 more" in html_text
 
 
 def test_new_folder_rolled_back_when_type_rule_fails(logged_in_client, registered_user, category_dict):
@@ -330,6 +330,6 @@ def test_template_category_dropdown_only_warns(logged_in_client, registered_user
     """Positive: dropdown Folder di template cuma peringatan (jalur folder baru tetep bisa diketik), Type ditolak kalau ngasal."""
     make_office_folder(registered_user)
     workbook = load_workbook(io.BytesIO(logged_in_client.get("/entries/import/template").data))
-    validation_dict = {str(validation.sqref)[0]: validation for validation in workbook["Links"].data_validations.dataValidation}
+    validation_dict = {str(validation.sqref)[0]: validation for validation in workbook["Data"].data_validations.dataValidation}
     assert validation_dict["C"].errorStyle == "warning"
     assert validation_dict["B"].errorStyle != "warning"

@@ -205,7 +205,7 @@ def validate_custom_field_list(entry_type, custom_field_pair_list):
         clean_list.append({"field_label": clean_label, "field_content": clean_content, "sort_order": field_number})
     return clean_list, error_list
 
-DUPLICATE_TITLE_MESSAGE = "Title already used by another link in this folder"
+DUPLICATE_TITLE_MESSAGE = "Title already used by other data in this folder"
 
 def build_same_folder_filter(category_id_set):
     """Link di salah satu folder ini; None = link tanpa folder."""
@@ -250,7 +250,7 @@ def prepare_entry_data(user, data_dict, custom_field_pair_list, upload_file_list
     # naruh link di folder Public cuma admin; link Public lama punya user biasa boleh tetep di foldernya
     if (clean_dict.get("visibility") == VISIBILITY_PUBLIC and not is_admin(user)
             and clean_dict["category_id"] != current_category_id):
-        error_list.append(build_error("category_id", "Only admins can put links in the Public folder"))
+        error_list.append(build_error("category_id", "Only admins can put data in the Public folder"))
 
     clean_custom_field_list = []
     if clean_dict:
@@ -331,7 +331,7 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
                         upload_file_list=None, delete_attachment_id_list=None):
     """Ubah data link, bisa sekalian nambah & hapus lampiran."""
     if not can_edit_entry(user, entry):
-        raise PermissionDeniedError("You don't have access to change this link")
+        raise PermissionDeniedError("You don't have access to change this data")
 
     # lampiran yg mau dihapus (cuma yg emang punya entry ini)
     delete_attachment_list = pick_entry_attachment_list(entry, delete_attachment_id_list)
@@ -346,7 +346,7 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
     enforce_entry_attachment_limit(entry, prepared_upload_list, [attachment.id for attachment in delete_attachment_list])
     # keluar-masuk folder Public (= ganti siapa yg bisa liat) cuma boleh pemiliknya
     if not is_entry_owner(user, entry) and clean_dict["visibility"] != entry.visibility:
-        raise ValidationError([build_error("category_id", "Only the owner can move this link in or out of the Public folder")])
+        raise ValidationError([build_error("category_id", "Only the owner can move this data in or out of the Public folder")])
 
     old_data_dict = build_entry_audit_dict(entry)
     old_target = (entry.url, entry.address, entry.port)
@@ -369,7 +369,7 @@ def update_access_entry(user, entry, data_dict, custom_field_pair_list=None,
 def delete_access_entry(user, entry):
     """Hapus data link + field tambahan + lampiran (DB & file)."""
     if not can_edit_entry(user, entry):
-        raise PermissionDeniedError("You don't have access to delete this link")
+        raise PermissionDeniedError("You don't have access to delete this data")
 
     old_data_dict = build_entry_audit_dict(entry)
     stored_filename_list = [attachment.stored_filename for attachment in entry.attachment_list]
@@ -556,7 +556,7 @@ def toggle_favorite(user, entry):
 def toggle_archive(user, entry):
     """Pindahin link ke arsip / balikin lagi (yg boleh edit aja). Return True kalau sekarang diarsip."""
     if not can_edit_entry(user, entry):
-        raise PermissionDeniedError("You don't have access to change this link")
+        raise PermissionDeniedError("You don't have access to change this data")
     old_data_dict = build_entry_audit_dict(entry)
     entry.is_archived = not entry.is_archived
     log_audit(

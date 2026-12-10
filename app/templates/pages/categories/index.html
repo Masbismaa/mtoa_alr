@@ -6,7 +6,7 @@
 {% block screen_title %}My Folders{% endblock %}
 
 {% block page_subtitle %}
-  <div class="text-secondary mt-1">Folders here are private: only you can see them and the links inside. Links everyone should see go in the <b>Public</b> folder (admins only). Up to {{ max_category_depth }} levels. Click a folder's arrow to expand or collapse it.</div>
+  <div class="text-secondary mt-1">Folders here are private: only you can see them and the data inside. Data everyone should see go in the <b>Public</b> folder (admins only). Up to {{ max_category_depth }} levels. Click a folder's arrow to expand or collapse it.</div>
 {% endblock %}
 
 {% block page_actions %}
@@ -24,7 +24,7 @@
     {% endif %}
     {% if node.can_manage and not node.is_default %}
       {% if category.is_active %}
-        <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}" data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Link form. Existing links stay safe." data-confirm-ok="Yes, deactivate">
+        <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}" data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Data form. Existing data stays safe." data-confirm-ok="Yes, deactivate">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button type="submit" class="btn btn-sm">{{ icon("eye_off") }} Deactivate</button>
         </form>
@@ -34,7 +34,7 @@
           <button type="submit" class="btn btn-sm">{{ icon("eye") }} Activate</button>
         </form>
       {% endif %}
-      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Links inside are moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
+      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Data inside is moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-sm btn-ghost-danger" aria-label="Delete folder {{ category.name }}">{{ icon("trash") }} Delete</button>
       </form>
@@ -50,7 +50,7 @@
         {{ icon("globe" if node.is_default else "folder", "text-secondary") }}
         <a href="{{ url_for('categories.browse', category_id=category.id) }}" class="fw-medium{% if not category.is_active %} text-secondary{% else %} text-reset{% endif %}">{{ category.name }}</a>
         {% if node.is_default %}<span class="badge bg-primary-lt" title="Built-in folder, its name & status are locked">{{ icon("lock") }} Built-in</span>{% endif %}
-        <span class="badge bg-secondary-lt" title="Links directly in this folder">{{ node.entry_count }} links</span>
+        <span class="badge bg-secondary-lt" title="Data directly in this folder">{{ node.entry_count }} data</span>
         {% if not category.is_active %}<span class="badge bg-secondary-lt">Inactive</span>{% endif %}
       </div>
       {% if category.description %}<div class="small text-secondary mt-1">{{ category.description }}</div>{% endif %}

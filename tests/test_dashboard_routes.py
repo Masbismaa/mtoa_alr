@@ -83,7 +83,7 @@ def test_dashboard_is_summary_only(logged_in_client, registered_user, category_d
 def test_user_entry_dashboard_has_no_private_card(logged_in_client, category_dict):
     """Positive: kartu Private dibuang buat User Entry, udah diwakili Your links."""
     html_text = logged_in_client.get("/dashboard/").get_data(as_text=True)
-    assert 'small">Your links</div>' in html_text and 'small">Private</div>' not in html_text
+    assert 'small">Your data</div>' in html_text and 'small">Private</div>' not in html_text
 
 def test_dashboard_old_filter_url_redirects(logged_in_client):
     """Positive: link lama /?q=... dilempar ke Daftar Link + kriterianya tetep, langsung ke tabel."""
@@ -94,7 +94,7 @@ def test_dashboard_old_filter_url_redirects(logged_in_client):
 def test_entry_list_heading_shows_scope(logged_in_client, registered_user, category_dict):
     """Positive: judul tabel bedain seluruh data vs hasil pencarian."""
     create_access_entry(registered_user, build_entry_dict("Web", "Portal HR", "https://hr.spindo.com"))
-    assert "All links: 1" in logged_in_client.get("/entries/?run=1").get_data(as_text=True)
+    assert "All data: 1" in logged_in_client.get("/entries/?run=1").get_data(as_text=True)
     assert "Search results: 0" in logged_in_client.get("/entries/?q=zzzz").get_data(as_text=True)
 
 
@@ -105,7 +105,7 @@ def test_team_activity_groups_public_links(app, registered_user, admin_user, cat
         ))
     activity = list_team_activity(registered_user)
     assert len(activity) == 1
-    assert activity[0]["text"] == "added 3 public links"
+    assert activity[0]["text"] == "added 3 public data"
     assert activity[0]["actor_name"] == admin_user.full_name
     assert activity[0]["entry_id"] is None
     assert activity[0]["is_admin_only"] is False
@@ -134,7 +134,7 @@ def test_admin_activity_only_summarizes_private_links(app, admin_user, other_use
         "Web", "Secret private title", "https://admin-summary.example",
         username="private.user", access_note="Login via SSO",
     ))
-    activity = [item for item in list_team_activity(admin_user) if item["text"] == "added a link"]
+    activity = [item for item in list_team_activity(admin_user) if item["text"] == "added data"]
     assert len(activity) == 1
     assert activity[0]["is_admin_only"] is True
     assert activity[0]["title_text"] == ""

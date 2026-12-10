@@ -87,7 +87,7 @@ def render_entry_form(form, category_list, custom_field_pair_list, page_title, f
         "pages/entries/form.html",
         form=form,
         page_title=page_title,
-        screen_title=f"Edit Access Link: {entry.title}" if entry else "Create Access Link",
+        screen_title=f"Edit Access Data: {entry.title}" if entry else "Create Access Data",
         form_action=form_action,
         cancel_url=cancel_url,
         category_option_list=build_category_option_list(category_list),
@@ -137,16 +137,16 @@ def bulk_delete():
     """Hapus banyak link dari tabel (centang baris), khusus admin. Body JSON: {"entry_id_list": [1, 2, ...]}."""
     user = get_current_user()
     if not is_admin(user):
-        return error_response("Only admins can delete several links at once", 403)
+        return error_response("Only admins can delete several data at once", 403)
     payload = request.get_json(silent=True)
     raw_id_list = payload.get("entry_id_list") if isinstance(payload, dict) else None
     if not isinstance(raw_id_list, list) or not raw_id_list or len(raw_id_list) > BULK_DELETE_MAX_COUNT:
-        return error_response(f"Select 1-{BULK_DELETE_MAX_COUNT} links to delete", 400)
+        return error_response(f"Select 1-{BULK_DELETE_MAX_COUNT} data to delete", 400)
     entry_id_list = [parse_positive_int(value) for value in raw_id_list]
     if None in entry_id_list:
-        return error_response("Invalid link id", 400)
+        return error_response("Invalid data id", 400)
     deleted_count = delete_access_entry_list(user, set(entry_id_list))
-    return success_response(data={"deleted_count": deleted_count}, message=f"{deleted_count} links deleted")
+    return success_response(data={"deleted_count": deleted_count}, message=f"{deleted_count} data deleted")
 
 @entries_bp.route("/new", methods=["GET", "POST"])
 @login_required
@@ -181,11 +181,11 @@ def create():
                     add_group_entry(user, target_group, entry.id)
                 except (PermissionDeniedError, ValidationError) as error:
                     reason = error.error_list[0]["message"] if isinstance(error, ValidationError) else str(error)
-                    flash(f'Link saved, but it could not be added to group "{target_group.name}": {reason}', "warning")
+                    flash(f'Data saved, but it could not be added to group "{target_group.name}": {reason}', "warning")
                     return redirect(url_for("entries.detail", entry_id=entry.id, back=back_url))
-                flash(f'Link saved & added to group "{target_group.name}"', "success")
+                flash(f'Data saved & added to group "{target_group.name}"', "success")
                 return redirect(url_for("groups.detail", group_id=target_group.id))
-            flash("Link saved", "success")
+            flash("Data saved", "success")
             return redirect(url_for("entries.detail", entry_id=entry.id, back=back_url))
     if target_group is not None:
         cancel_url = url_for("groups.detail", group_id=target_group.id)
@@ -195,7 +195,7 @@ def create():
         cancel_url = back_url or (url_for("categories.browse", category_id=folder_id) if folder_id else url_for("entries.index"))
     return render_entry_form(
         form, category_list, custom_field_pair_list,
-        page_title="Add Link", form_action=url_for("entries.create", back=back_url), cancel_url=cancel_url,
+        page_title="Add Data", form_action=url_for("entries.create", back=back_url), cancel_url=cancel_url,
         attachment_error_list=attachment_error_list, target_group=target_group,
     )
 
@@ -228,7 +228,7 @@ def import_page():
 
 def build_import_message(imported_count, new_category_label_list):
     """'3 links imported, 1 new folder: HR › Absensi'. Folder baru disebut maks. 3, sisanya jumlahnya aja."""
-    message = f"{imported_count} links imported"
+    message = f"{imported_count} data imported"
     if new_category_label_list:
         noun = "folder" if len(new_category_label_list) == 1 else "folders"
         shown_text = ", ".join(new_category_label_list[:IMPORT_SHOWN_CATEGORY_COUNT])
@@ -252,7 +252,7 @@ def detail(entry_id):
     is_editable = can_edit_entry(user, entry)
     return render_template(
         "pages/entries/detail.html",
-        page_title="Detail Link",
+        page_title="Detail Data",
         entry=entry,
         can_edit=is_editable,
         is_favorite=is_favorite_entry(user, entry),
@@ -320,7 +320,7 @@ def edit(entry_id):
     # konteks daftar asal ikut kebawa: Simpan & Batal balik ke detail yg masih inget tabel asalnya
     return render_entry_form(
         form, category_list, custom_field_pair_list,
-        page_title="Edit Link",
+        page_title="Edit Data",
         form_action=url_for("entries.edit", entry_id=entry.id, back=back_url),
         cancel_url=url_for("entries.detail", entry_id=entry.id, back=back_url),
         entry=entry,
@@ -339,6 +339,6 @@ def delete(entry_id):
     entry_title = entry.title
     back_url = read_back_url() or build_entry_home_url(user, entry)
     delete_access_entry(user, entry)
-    flash(f'Link "{entry_title}" deleted', "success")
+    flash(f'Data "{entry_title}" deleted', "success")
     # balik ke tabel asal (filter & urutan tetep), kalau ga ada ke folder link itu
     return redirect(back_url)

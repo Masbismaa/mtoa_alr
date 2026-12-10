@@ -41,7 +41,7 @@ from app.utils.exceptions import ValidationError, build_error
 # kolom template; header dicocokin tanpa beda huruf & tanda *
 ImportColumn = namedtuple("ImportColumn", ["header", "key", "is_required", "width", "guide", "example"])
 IMPORT_COLUMN_LIST = [
-    ImportColumn("Title", "title", True, 30, "Name of the link (max 150 characters).", "HR Portal"),
+    ImportColumn("Title", "title", True, 30, "Name of the data (max 150 characters).", "HR Portal"),
     ImportColumn("Type", "entry_type", True, 14, "Web, Application, Network or General (the Types sheet shows which fields each one uses).", "Web"),
     ImportColumn("Folder", "category", False, 26, "Empty = no folder. Pick from the dropdown, or type a new path and tick "
                  "\"Create folders that don't exist yet\" when importing. Only admins can use the Public folder.", "HR > Payroll"),
@@ -50,7 +50,7 @@ IMPORT_COLUMN_LIST = [
     ImportColumn("Port", "port", False, 9, "Number from 1 to 65535.", "22"),
     ImportColumn("Username", "username", False, 20, "Login username (not used by General).", "hr.admin"),
     ImportColumn("Access Note", "access_note", False, 26, "Access hint, not a password (not used by General).", "Login via SSO"),
-    ImportColumn("Description", "description", False, 40, "Short note about the link.", "Payroll & leave portal"),
+    ImportColumn("Description", "description", False, 40, "Short note about the data.", "Payroll & leave portal"),
 ]
 REQUIRED_HEADER_LIST = [column.key for column in IMPORT_COLUMN_LIST if column.is_required]
 # kop template makan beberapa baris di atas header, jadi header dicari di sekian baris pertama
@@ -129,12 +129,12 @@ def read_import_row_list(file_storage):
             if not any(row_dict.values()):
                 continue
             if len(row_list) >= IMPORT_MAX_ROW_COUNT:
-                raise ValidationError([build_error("import_file", f"Up to {IMPORT_MAX_ROW_COUNT} links per import; split the file.")])
+                raise ValidationError([build_error("import_file", f"Up to {IMPORT_MAX_ROW_COUNT} data per import; split the file.")])
             row_list.append((row_number, row_dict))
     except (ValueError, KeyError, OSError, IndexError):
         raise ValidationError([build_error("import_file", "The file can't be read as an Excel template")]) from None
     if not row_list:
-        raise ValidationError([build_error("import_file", "The file has no links to import")])
+        raise ValidationError([build_error("import_file", "The file has no data to import")])
     return row_list
 
 

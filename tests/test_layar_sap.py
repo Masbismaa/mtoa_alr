@@ -27,9 +27,9 @@ def test_access_link_screen_titles(logged_in_client, registered_user, category_d
     """Positive: layar Data Link judulnya Access Link, form diawali Create/Edit."""
     entry = create_entry(registered_user, "Web", "Portal HR")
     assert get_screen_title(get_html(logged_in_client, "/entries/")) == "Search Data"
-    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Access Link: Portal HR"
-    assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Link"
-    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Edit Access Link: Portal HR"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}")) == "Access Data: Portal HR"
+    assert get_screen_title(get_html(logged_in_client, "/entries/new")) == "Create Access Data"
+    assert get_screen_title(get_html(logged_in_client, f"/entries/{entry.id}/edit")) == "Edit Access Data: Portal HR"
 
 def test_other_screen_titles(logged_in_client, registered_user):
     """Positive: layar lain ikut pola Create/Edit, Dashboard & Settings tetep namanya."""
@@ -61,8 +61,8 @@ def test_screen_identity_follows_menu(logged_in_client, registered_user, categor
         ("/entries/", ["Data", "Search Data"], "Search Data"),
         ("/entries/?favorite=1", ["Data", "Favorites"], "Favorites"),
         ("/categories/public", ["Folders", "Public"], "Folder: Public"),
-        (f"/entries/{entry.id}", ["Data", "Search Data"], "Access Link: Portal HR"),
-        ("/entries/import", ["Data", "Import Data"], "Import Access Links"),
+        (f"/entries/{entry.id}", ["Data", "Search Data"], "Access Data: Portal HR"),
+        ("/entries/import", ["Data", "Import Data"], "Import Access Data"),
         ("/groups/", ["Manage", "Manage Groups"], "Groups"),
         ("/categories/", ["Folders", "My Folders"], "My Folders"),
         ("/dashboard/", ["Overview", "Dashboard"], "Dashboard"),
@@ -97,7 +97,7 @@ def test_entry_list_shows_table_after_run(logged_in_client, registered_user, cat
     assert 'id="daftar_link"' in html_text and "data-selection-hint" not in html_text
     payload = read_entry_table(logged_in_client, "/entries/?run=1")
     assert [row["title"] for row in payload["rows"]] == ["Portal HR"]
-    assert payload["heading"]["text"] == "All links: 1"
+    assert payload["heading"]["text"] == "All data: 1"
     assert payload["query"] == {"run": ["1"]}
     assert {column["key"]: column["next_sort"] for column in payload["columns"]}["title"] == "title"
 
@@ -166,13 +166,13 @@ def test_menu_lists_only_allowed_menu_without_code(logged_in_client):
     assert {"Dashboard", "Public", "My Folders", "Search Data", "Favorites", "Import Data", "Manage Groups", "Manage Folders"} <= set(label_list)
     # menu Links lama (All Links / Add Link) udah diganti Folders
     assert not {"All Links", "Add Link"} & set(label_list)
-    assert not {"Manage Users", "Data Monitoring", "Link Monitoring", "Backup & Restore", "Audit Logs", "Change Path Backup"} & set(label_list)
+    assert not {"Manage Users", "Data Monitoring", "URL Monitoring", "Backup & Restore", "Audit Logs", "Change Path Backup"} & set(label_list)
     assert "data-command-input" not in html_text and "Menu code" not in html_text
 
 def test_menu_admin_gets_admin_menu(admin_client):
     """Positive: admin dapet menu kelola juga."""
     html_text = get_html(admin_client, "/")
-    assert {"Manage Users", "Data Monitoring", "Link Monitoring", "Backup & Restore", "Change Path Backup", "My Folders", "Audit Logs"} <= set(get_menu_label_list(html_text))
+    assert {"Manage Users", "Data Monitoring", "URL Monitoring", "Backup & Restore", "Change Path Backup", "My Folders", "Audit Logs"} <= set(get_menu_label_list(html_text))
     assert 'aria-expanded="false">Administration</button>' in html_text
 
 def test_menu_bar_and_system_toolbar_on_every_screen(logged_in_client):
@@ -219,7 +219,7 @@ def test_easy_access_tree_shows_favorites_and_locked_admin_transactions(logged_i
     # lebar pohon paten: ga ada garis geser
     assert "data-easy-access-splitter" not in html_text
     assert "<span>Search Data</span>" in tree_html and "ea-code" not in tree_html
-    for label in ("Manage Users", "Data Monitoring", "Link Monitoring", "Audit Logs", "Backup &amp; Restore", "Change Path Backup"):
+    for label in ("Manage Users", "Data Monitoring", "URL Monitoring", "Audit Logs", "Backup &amp; Restore", "Change Path Backup"):
         assert f'data-locked-message="You are not authorized to open the {label} menu. Admins only."' in tree_html
     assert tree_html.count("ea-leaf-locked") == 6
     # pintasan di kanan pohon buat user baru

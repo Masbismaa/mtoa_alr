@@ -18,7 +18,7 @@ ENTRY_COLUMN_LIST = [
     TableColumn("access", "URL / Address", 170, filter_key="access"),
     TableColumn("description", "Description", 180, is_sortable=False, is_default_hidden=True),
     TableColumn("entry_type", "Type", 90, filter_key="entry_type"),
-    TableColumn("status", "Link Status", 110, filter_key="status"),
+    TableColumn("status", "URL Status", 110, filter_key="status"),
     TableColumn("attachment", "Attachments", 80, is_sortable=False, is_default_hidden=True),
     TableColumn("owner", "Created By", 110, filter_key="owner"),
     TableColumn("created", "Created", 150),

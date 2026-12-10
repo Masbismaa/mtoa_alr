@@ -156,7 +156,7 @@ def test_category_api_only_direct_entries(logged_in_client, registered_user, cat
     data = get_api_data(logged_in_client, f"/categories/{web.id}/table-data")
     assert [row["title"] for row in data["rows"]] == ["Langsung Kantor"]
     assert "category" not in {column["key"] for column in data["columns"]}
-    assert data["export_url"] is None and data["heading"] == {"icon": "link", "text": "Links in Kantor", "count_text": "1 links"}
+    assert data["export_url"] is None and data["heading"] == {"icon": "link", "text": "Data in Kantor", "count_text": "1 data"}
     assert data["api_url"] == f"/categories/{web.id}/table-data" and data["page_url"] == f"/categories/{web.id}"
     assert "run" not in data["query"]
 
@@ -165,7 +165,7 @@ def test_category_api_empty_text_mentions_sub_category(logged_in_client, registe
     web = make_sub_category(registered_user, None, "Kantor")
     make_sub_category(registered_user, web, "SAP")
     data = get_api_data(logged_in_client, f"/categories/{web.id}/table-data")
-    assert data["empty"]["subtitle"] == "Other links are in the sub-folders above."
+    assert data["empty"]["subtitle"] == "Other data is in the sub-folders above."
 
 def test_category_api_not_found_and_inactive(logged_in_client, registered_user, category_dict):
     """Negative: kategori ga ada / nonaktif (buat user biasa) -> 404 JSON."""

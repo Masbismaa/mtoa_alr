@@ -15,7 +15,7 @@
 
 {% block page_actions %}
   {{ selection_toolbar(url_for("entries.index", _anchor="daftar_link")) }}
-  <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Link</a>
+  <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Data</a>
 {% endblock %}
 
 {% block content %}
@@ -24,7 +24,7 @@
 
   {# ala Select Screen SAP: tabel baru muncul abis Jalankan #}
   {% if entry_table_payload is none %}
-    <p class="text-secondary selection-hint" data-selection-hint>{{ icon("info") }} Fill in the criteria, then click <b>Execute</b> to show the links. Empty criteria = all links you can see.</p>
+    <p class="text-secondary selection-hint" data-selection-hint>{{ icon("info") }} Fill in the criteria, then click <b>Execute</b> to show the data. Empty criteria = all data you can see.</p>
   {% else %}
     {{ entry_table(entry_table_payload) }}
   {% endif %}

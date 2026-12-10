@@ -30,17 +30,17 @@ HEADER_ROW = 5
 FIRST_DATA_ROW = HEADER_ROW + 1
 FIELD_LABEL_DICT = {"url": "URL", "address": "Address", "port": "Port"}
 RULE_LIST = [
-    "Fill one link per row on the Links sheet, starting right below the header.",
-    f"Up to {IMPORT_MAX_ROW_COUNT} links per file. Empty rows are skipped.",
-    "Every row is checked with the same rules as Add Link. If any row has an error, nothing is imported; "
+    "Fill one data per row on the Data sheet, starting right below the header.",
+    f"Up to {IMPORT_MAX_ROW_COUNT} data per file. Empty rows are skipped.",
+    "Every row is checked with the same rules as Add Data. If any row has an error, nothing is imported; "
     "fix the rows listed on screen and upload again.",
-    "A link whose Title (upper/lower case is ignored) already exists in the same folder, or "
+    "Data whose Title (upper/lower case is ignored) already exists in the same folder, or "
     "appears twice in the same folder in the file, is rejected. The same title in a different "
-    "folder is allowed, and the same URL or Address may be used by several links.",
+    "folder is allowed, and the same URL or Address may be used by several data.",
     "A folder not listed on the Folders sheet is created as your own folder only if you tick "
     "\"Create folders that don't exist yet\" when importing; otherwise the row is rejected.",
-    "Links in the Public folder can be viewed by every account; only admins can import into it. Other links are only visible to you.",
-    "You become the owner of every imported link.",
+    "Data in the Public folder can be viewed by every account; only admins can import into it. Other data is only visible to you.",
+    "You become the owner of every imported data.",
 ]
 
 
@@ -55,12 +55,12 @@ def build_link_sheet(sheet, category_count, column_list):
     """Sheet isian: kop, header (+ catatan di tiap judul), 500 baris bergaris, dropdown & batas angka."""
     last_column = len(column_list)
     last_row = FIRST_DATA_ROW + IMPORT_MAX_ROW_COUNT - 1
-    sheet.title = "Links"
+    sheet.title = "Data"
     sheet.sheet_properties.tabColor = COLOR_RED
     sheet.sheet_view.showGridLines = False
-    write_letterhead(sheet, 1, last_column, "Access Link Import", f"{REPORT_SUBTITLE}  |  Import template")
+    write_letterhead(sheet, 1, last_column, "Access Data Import", f"{REPORT_SUBTITLE}  |  Import template")
     write_sheet_note(sheet, 4, last_column,
-                     "Fill one link per row below. * = required. Hover a column title for help, see the Guide sheet for examples.")
+                     "Fill one data per row below. * = required. Hover a column title for help, see the Guide sheet for examples.")
     write_table_header(sheet, HEADER_ROW, 1, [column.header + (" *" if column.is_required else "") for column in column_list])
 
     for index, column in enumerate(column_list, start=1):
@@ -182,7 +182,7 @@ def build_import_template(user):
     """File template siap download. Return BytesIO."""
     category_list = list_usable_category(user)
     workbook = Workbook()
-    workbook.properties.title = "Access Link Import Template"
+    workbook.properties.title = "Access Data Import Template"
     build_link_sheet(workbook.active, len(category_list), IMPORT_COLUMN_LIST)
     build_guide_sheet(workbook.create_sheet(), IMPORT_COLUMN_LIST, RULE_LIST)
     build_type_sheet(workbook.create_sheet())

@@ -195,7 +195,7 @@ def update_member_permission(group_id, member_id):
     except ValidationError as error:
         flash_error_list(error.error_list)
     else:
-        status_text = "can now add links" if can_add_entry else "can now only view"
+        status_text = "can now add data" if can_add_entry else "can now only view"
         flash(f"{member.user.full_name} {status_text}", "success")
     return redirect(url_for("groups.detail", group_id=group.id))
 
@@ -252,7 +252,7 @@ def add_entry(group_id):
     except ValidationError as error:
         flash_error_list(error.error_list)
     else:
-        flash("Link added to the group", "success")
+        flash("Data added to the group", "success")
     return redirect(url_for("groups.detail", group_id=group.id))
 
 
@@ -267,7 +267,7 @@ def remove_entry(group_id, group_entry_id):
     except ValidationError as error:
         flash_error_list(error.error_list)
     else:
-        flash("Link removed from the group", "success")
+        flash("Data removed from the group", "success")
     return redirect(url_for("groups.detail", group_id=group.id))
 
 
@@ -295,7 +295,7 @@ def entry_viewers(group_id, group_entry_id):
             return redirect(url_for("groups.detail", group_id=group.id))
     return render_template(
         "pages/groups/viewers.html",
-        page_title="Link Access Settings",
+        page_title="Data Access Settings",
         group=group,
         group_entry=group_entry,
         candidate_member_list=list_viewer_candidate(group),

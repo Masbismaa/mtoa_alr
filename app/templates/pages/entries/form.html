@@ -11,7 +11,7 @@
 {% block toolbar_cancel %}{{ cancel_url }}{% endblock %}
 
 {% block page_help %}
-  <p>Fields marked <b>*</b> are required. The fields shown depend on the selected type. Links in the <b>Public</b> folder can be viewed by every account.</p>
+  <p>Fields marked <b>*</b> are required. The fields shown depend on the selected type. Data in the <b>Public</b> folder can be viewed by every account.</p>
   <p>Click <b>Save</b> in the toolbar to save. <b>Cancel</b> / <b>Back</b> leave without saving; if anything changed, you are asked first.</p>
 {% endblock %}
 
@@ -27,14 +27,14 @@
     {{ form.hidden_tag() }}
     {% if target_group %}
       <input type="hidden" name="group_id" value="{{ target_group.id }}">
-      <div class="alert alert-info">This link will be added straight to the group <strong>{{ target_group.name }}</strong>.</div>
+      <div class="alert alert-info">This data will be added straight to the group <strong>{{ target_group.name }}</strong>.</div>
     {% endif %}
 
     <div class="row row-cards">
       <div class="col-lg-8">
         <div class="card mb-3">
           <div class="card-header">
-            <h3 class="card-title">{{ icon("link") }} Link Data</h3>
+            <h3 class="card-title">{{ icon("link") }} Access Data</h3>
           </div>
           <div class="card-body">
             <div class="mb-3">

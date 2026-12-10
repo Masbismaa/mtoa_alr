@@ -24,7 +24,7 @@
           </div>
           <div class="col-auto category-forum-count">
             <div class="h2 mb-0">{{ row.entry_count }}</div>
-            <div class="small text-secondary">links</div>
+            <div class="small text-secondary">data</div>
           </div>
           <div class="col-12 col-md-4 col-xl-3 category-forum-latest">
             {% if row.latest_entry %}
@@ -36,12 +36,12 @@
                 </div>
               </div>
             {% else %}
-              <span class="small text-secondary">No links yet</span>
+              <span class="small text-secondary">No data yet</span>
             {% endif %}
           </div>
           {% if row.can_delete %}
             <div class="col-auto">
-              <form method="post" action="{{ url_for('categories.delete', category_id=row.category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ row.category.name }}&quot; and its sub-folders will be permanently deleted. Links inside are moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
+              <form method="post" action="{{ url_for('categories.delete', category_id=row.category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ row.category.name }}&quot; and its sub-folders will be permanently deleted. Data inside is moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-sm btn-ghost-danger" aria-label="Delete folder {{ row.category.name }}">{{ icon("trash") }} Delete</button>
               </form>

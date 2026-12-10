@@ -27,13 +27,13 @@ def test_user_can_browse_category(logged_in_client, registered_user, category_di
     html_text = logged_in_client.get(f"/categories/{office.id}").get_data(as_text=True)
     assert "Sub-folders" in html_text
     assert "SAP" in html_text
-    assert "Add Link here" in html_text
+    assert "Add Data here" in html_text
 
 def test_user_can_browse_public_but_not_add(logged_in_client, category_dict):
     """Positive + negative: folder Public bisa dibuka user biasa, tapi tombol tambah link/sub-folder ga ada."""
     html_text = logged_in_client.get("/categories/public").get_data(as_text=True)
     assert '<h1 class="app-titlebar-text">Folder: Public</h1>' in html_text
-    assert "Add Link here" not in html_text and "/sub/new" not in html_text
+    assert "Add Data here" not in html_text and "/sub/new" not in html_text
 
 def test_user_can_create_sub_via_form(logged_in_client, registered_user, category_dict):
     """Positive: user biasa nambah sub-folder di folder sendiri lewat form."""
@@ -98,7 +98,7 @@ def test_owner_deletes_sub_with_links_via_page(logged_in_client, registered_user
     # tombol Delete ada di baris sub-folder di halaman induknya
     assert f'action="/categories/{sap.id}/delete"' in logged_in_client.get(f"/categories/{office.id}").get_data(as_text=True)
     response = logged_in_client.post(f"/categories/{sap.id}/delete", follow_redirects=True)
-    assert "1 link(s) moved to Kantor" in response.get_data(as_text=True)
+    assert "1 data moved to Kantor" in response.get_data(as_text=True)
     assert get_category_by_name("SAP") is None
     assert db.session.get(AccessEntry, entry.id).category_id == office.id
 
@@ -113,7 +113,7 @@ def test_owner_deletes_main_folder_links_become_folderless(logged_in_client, reg
         "port": "", "username": "", "access_note": "", "description": "", "visibility": "private",
     })
     response = logged_in_client.post(f"/categories/{office.id}/delete", follow_redirects=True)
-    assert "1 link(s) moved to no folder" in response.get_data(as_text=True)
+    assert "1 data moved to no folder" in response.get_data(as_text=True)
     assert db.session.get(AccessEntry, entry.id).category_id is None
 
 def test_browse_shows_explorer_tree(logged_in_client, registered_user, other_user, category_dict):

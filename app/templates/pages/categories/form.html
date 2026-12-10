@@ -26,11 +26,11 @@
           {% endif %}
           {% if is_name_locked %}
             {{ render_field(form.name, readonly=true) }}
-            <div class="form-hint mt-n2 mb-3">{{ icon("lock") }} The Public folder name is locked because everyone uses it to find shared links.</div>
+            <div class="form-hint mt-n2 mb-3">{{ icon("lock") }} The Public folder name is locked because everyone uses it to find shared data.</div>
           {% else %}
             {{ render_field(form.name, placeholder="Example: SAP", autocomplete="off") }}
           {% endif %}
-          {{ render_field(form.description, placeholder="What kind of links this folder is for (optional)", rows=3) }}
+          {{ render_field(form.description, placeholder="What kind of data this folder is for (optional)", rows=3) }}
         </div>
       </form>
     </div>

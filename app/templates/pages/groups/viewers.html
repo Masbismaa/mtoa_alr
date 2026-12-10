@@ -3,7 +3,7 @@
 
 {% block title %}Access Settings {{ group_entry.access_entry.title }}{% endblock %}
 
-{% block screen_title %}Edit Link Access: {{ group_entry.access_entry.title }}{% endblock %}
+{% block screen_title %}Edit Data Access: {{ group_entry.access_entry.title }}{% endblock %}
 
 {% block toolbar_save %}viewer_form{% endblock %}
 {% block toolbar_cancel %}{{ url_for('groups.detail', group_id=group.id) }}{% endblock %}
@@ -22,7 +22,7 @@
         </div>
 
         <div class="card-body">
-          <label class="form-label">Who can see this link in the group?</label>
+          <label class="form-label">Who can see this data in the group?</label>
           <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column mb-3">
             <label class="form-selectgroup-item flex-fill">
               <input type="radio" name="is_restricted" value="0" class="form-selectgroup-input"{% if not group_entry.is_restricted %} checked{% endif %}>
@@ -40,7 +40,7 @@
                 <div class="me-3"><span class="form-selectgroup-check"></span></div>
                 <div class="text-start">
                   <div class="fw-medium">Selected members</div>
-                  <div class="small text-secondary">Only the members picked below. You, whoever added the link, and the link owner can always see it.</div>
+                  <div class="small text-secondary">Only the members picked below. You, whoever added the data, and the data owner can always see it.</div>
                 </div>
               </div>
             </label>

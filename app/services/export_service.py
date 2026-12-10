@@ -35,7 +35,7 @@ DETAIL_COLUMN_LIST = [
     ("Username", 18, False),
     ("Access Note", 30, False),
     ("Description", 40, False),
-    ("Link Status", 13, True),
+    ("URL Status", 13, True),
     ("Attachments", 10, True),
     ("Created By", 22, False),
     ("Created", 18, True),
@@ -189,8 +189,8 @@ def write_meta_block(sheet, start_row, user, filter_text_list, total):
     meta_list = [
         ("Exported by", f"{user.full_name} ({user.email})"),
         ("Export time", to_excel_time(utc_now())),
-        ("Filter", ", ".join(filter_text_list) or "All accessible links"),
-        ("Link count", f"{total} links"),
+        ("Filter", ", ".join(filter_text_list) or "All accessible data"),
+        ("Data count", f"{total} data"),
     ]
     for offset, (label, value) in enumerate(meta_list):
         row = start_row + offset
@@ -206,7 +206,7 @@ def write_kpi_tiles(sheet, row, summary_dict):
     """4 kotak angka besar: total, aktif, tidak aktif, belum dicek (+ persennya)."""    
     total = summary_dict["total"]
     status_counter = summary_dict["status_counter"]
-    tile_list = [("Total Links", total, COLOR_DARK, None)]
+    tile_list = [("Total Data", total, COLOR_DARK, None)]
     for status in (LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN):
         tile_list.append((get_link_status_label(status), status_counter[status], STATUS_COLOR_DICT[status], status))
     sheet.row_dimensions[row].height = 34
@@ -259,11 +259,11 @@ def build_summary_sheet(sheet, entry_list, user, filter_text_list):
 
     write_letterhead(sheet, 2, last_column, REPORT_TITLE, REPORT_SUBTITLE)
     row = write_meta_block(sheet, SUMMARY_META_START_ROW, user, filter_text_list, summary_dict["total"]) + 1
-    write_section_title(sheet, row, 2, "Link Status")
+    write_section_title(sheet, row, 2, "URL Status")
     row = write_kpi_tiles(sheet, row + 1, summary_dict) + 1
     write_section_title(sheet, row, 2, "By Type")
     row = write_category_table(sheet, row + 1, summary_dict) + 1
-    write_cell(sheet, row, 2, "Full details for each link are in the \"Detail\" sheet.", font=make_font(9, is_italic=True, color=COLOR_GRAY_TEXT))
+    write_cell(sheet, row, 2, "Full details for each data are in the \"Detail\" sheet.", font=make_font(9, is_italic=True, color=COLOR_GRAY_TEXT))
     write_cell(sheet, row + 1, 2, NOTE_TEXT, font=make_font(9, is_italic=True, color=COLOR_GRAY_TEXT))
     setup_print(sheet, last_column, row + 1, "portrait")
 
@@ -316,7 +316,7 @@ def build_detail_sheet(sheet, entry_list, user, filter_text_list):
     subtitle = f"{REPORT_SUBTITLE}  |  Exported {format_local_datetime(utc_now())} by {user.full_name}"
     write_letterhead(sheet, 1, last_column, "Detail Access Link Register", subtitle)
     write_cell(
-        sheet, 4, 1, f"Filter: {', '.join(filter_text_list) or 'All accessible links'}",
+        sheet, 4, 1, f"Filter: {', '.join(filter_text_list) or 'All accessible data'}",
         font=make_font(9, color=COLOR_GRAY_TEXT),
     )
     write_table_header(sheet, DETAIL_HEADER_ROW, 1, [title for title, _, _ in DETAIL_COLUMN_LIST])
@@ -328,7 +328,7 @@ def build_detail_sheet(sheet, entry_list, user, filter_text_list):
     last_row = DETAIL_HEADER_ROW + len(entry_list)
     if not entry_list:
         sheet.merge_cells(start_row=last_row + 1, start_column=1, end_row=last_row + 1, end_column=last_column)
-        write_cell(sheet, last_row + 1, 1, "No links match the filter.", font=make_font(10, is_italic=True, color=COLOR_GRAY_TEXT),
+        write_cell(sheet, last_row + 1, 1, "No data matches the filter.", font=make_font(10, is_italic=True, color=COLOR_GRAY_TEXT),
                    alignment=Alignment(horizontal="center"))
         last_row += 1
     sheet.auto_filter.ref = f"A{DETAIL_HEADER_ROW}:{last_column_letter}{max(last_row, DETAIL_HEADER_ROW)}"

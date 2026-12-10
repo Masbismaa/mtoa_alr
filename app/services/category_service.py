@@ -312,7 +312,7 @@ def delete_category(user, category):
     except IntegrityError:
         # sub-kategori / link baru masuk pas detik yg sama (database nolak karena foreign key)
         db.session.rollback()
-        raise ValidationError([build_error("category", "The folder just got a new link or sub-folder. Reload and try again.")]) from None
+        raise ValidationError([build_error("category", "The folder just got new data or a sub-folder. Reload and try again.")]) from None
     clear_request_category_cache()
     return len(moved_entry_id_list)
 

@@ -7,7 +7,7 @@
 
 {# keterangan halaman (tampil di atas konten) #}
 {% block page_subtitle %}
-  <div class="text-secondary mt-1">A summary of all data you can see. Click a number to open those links. Search &amp; work with data in the <a href="{{ url_for('entries.index') }}">Search Data</a>.</div>
+  <div class="text-secondary mt-1">A summary of all data you can see. Click a number to open that data. Search &amp; work with data in the <a href="{{ url_for('entries.index') }}">Search Data</a>.</div>
 {% endblock %}
 
 {% block content %}
@@ -20,8 +20,8 @@
         <span class="badge {{ account_access.color_class }} mb-2">{{ account_access.label }}</span>
         <h2 class="mb-1" id="dashboard-welcome-title">{{ dashboard_dict.greeting }}, {{ current_user.full_name }}!</h2>
         <p class="text-secondary mb-0">
-          {% if account_access.kind == "admin" %}Manage accounts, folders, and link monitoring.
-          {% else %}Your links, favorites, and groups in one place.{% endif %}
+          {% if account_access.kind == "admin" %}Manage accounts, folders, and URL monitoring.
+          {% else %}Your data, favorites, and groups in one place.{% endif %}
         </p>
       </div>
     </div>
@@ -36,13 +36,13 @@
       ("Users", user_summary.total, "user", "bg-primary", url_for("users.index")),
       ("Locked", user_summary.locked, "alert_triangle", "bg-yellow", url_for("users.index", status="locked")),
       ("Inactive", user_summary.inactive, "eye_off", "bg-secondary", url_for("users.index", status="inactive")),
-      ("All links", monitor_summary.total_count, "link", "bg-azure", url_for("entries.index", run=1)),
+      ("All data", monitor_summary.total_count, "link", "bg-azure", url_for("entries.index", run=1)),
       ("Up", monitor_summary.up_count, "check", "bg-green", url_for("link_monitor.index")),
       ("Down", monitor_summary.down_count, "alert_triangle", "bg-red", url_for("link_monitor.index")),
     ] %}
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <h3 class="h4 mb-0">{{ icon("settings") }} System Overview</h3>
-      <span class="small text-secondary">Last link check: {{ (monitor_summary.last_checked_at | time_ago) if monitor_summary.last_checked_at else "never" }}{% if admin_panel.monitor_state in ("queued", "running") %} · <span class="text-primary">a check is {{ admin_panel.monitor_state }}</span>{% endif %}</span>
+      <span class="small text-secondary">Last URL check: {{ (monitor_summary.last_checked_at | time_ago) if monitor_summary.last_checked_at else "never" }}{% if admin_panel.monitor_state in ("queued", "running") %} · <span class="text-primary">a check is {{ admin_panel.monitor_state }}</span>{% endif %}</span>
     </div>
     <div class="row row-cards mb-3">
       {% for stat_label, stat_count, stat_icon, stat_color, stat_url in system_stat_list %}
@@ -64,8 +64,8 @@
   {% else %}
     {# angka ringkas: diklik langsung buka Search Links dgn filter yg sesuai #}
     {% set stat_list = [
-      ("All links", summary.total, "link", "bg-primary", url_for("entries.index", run=1)),
-      ("Your links", dashboard_dict.own_count, "user", "bg-azure", url_for("entries.index", run=1, owner=current_user.email)),
+      ("All data", summary.total, "link", "bg-primary", url_for("entries.index", run=1)),
+      ("Your data", dashboard_dict.own_count, "user", "bg-azure", url_for("entries.index", run=1, owner=current_user.email)),
       ("Public folder", summary.public, "globe", "bg-green", url_for("categories.public")),
       ("Favorites", dashboard_dict.favorite_count, "star", "bg-yellow", url_for("entries.index", run=1, favorite=1)),
       ("Down", dashboard_dict.down_count, "alert_triangle", "bg-red", url_for("entries.index", run=1, status="down")),
@@ -94,9 +94,9 @@
       <div class="card mb-3 dashboard-start">
         <div class="card-body">
           <h3 class="card-title mb-1">{{ icon("plus") }} Get started</h3>
-          <p class="text-secondary mb-3">You don't have any links yet. Save the links and access you use every day, so you and your team can find them quickly.</p>
+          <p class="text-secondary mb-3">You don't have any data yet. Save the data and access you use every day, so you and your team can find them quickly.</p>
           <div class="btn-list">
-            <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add your first link</a>
+            <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add your first data</a>
             <a href="{{ url_for('entries.import_page') }}" class="btn">{{ icon("upload") }} Import from Excel</a>
             <a href="{{ url_for('categories.public') }}" class="btn">{{ icon("globe") }} Open Public folder</a>
           </div>
@@ -121,12 +121,12 @@
           {% endfor %}
           {% if monitor_summary.down_count %}
             <a href="{{ url_for('entries.index', run=1, status='down') }}" class="list-group-item list-group-item-action">
-              {{ icon("alert_triangle", "text-red") }} <strong>{{ monitor_summary.down_count }}</strong> {{ "link was" if monitor_summary.down_count == 1 else "links were" }} down at the last check.
+              {{ icon("alert_triangle", "text-red") }} <strong>{{ monitor_summary.down_count }}</strong> {{ "data was" if monitor_summary.down_count == 1 else "data were" }} down at the last check.
             </a>
           {% endif %}
           {% if monitor_summary.unknown_count %}
             <a href="{{ url_for('link_monitor.index') }}" class="list-group-item list-group-item-action">
-              {{ icon("refresh", "text-secondary") }} <strong>{{ monitor_summary.unknown_count }}</strong> {{ "link has" if monitor_summary.unknown_count == 1 else "links have" }} never been checked. Run a check from Link Monitoring.
+              {{ icon("refresh", "text-secondary") }} <strong>{{ monitor_summary.unknown_count }}</strong> {{ "data has" if monitor_summary.unknown_count == 1 else "data have" }} never been checked. Run a check from URL Monitoring.
             </a>
           {% endif %}
           {% if dashboard_dict.invitation_count %}
@@ -163,7 +163,7 @@
           {% endfor %}
           {% if dashboard_dict.unknown_count %}
             <a href="{{ url_for('entries.index', run=1, status='unknown') }}" class="list-group-item list-group-item-action text-secondary small">
-              {{ icon("info") }} {{ dashboard_dict.unknown_count }} {{ "link you can see has" if dashboard_dict.unknown_count == 1 else "links you can see have" }} never been checked.
+              {{ icon("info") }} {{ dashboard_dict.unknown_count }} {{ "data you can see has" if dashboard_dict.unknown_count == 1 else "data you can see have" }} never been checked.
             </a>
           {% endif %}
           {% if not (dashboard_dict.invitation_count or dashboard_dict.own_down_entry_list or dashboard_dict.unknown_count) %}
@@ -208,7 +208,7 @@
         {% endif %}
         <div class="card-footer small text-secondary">
           Last {{ DASHBOARD_ACTIVITY_DAY_COUNT }} days. Repeated activity is grouped into one update per person and day.
-          {% if is_admin(current_user) %}Restricted activity is shown as an admin-only summary, without private link details.{% else %}Only Public folder link and folder updates are shared here.{% endif %}
+          {% if is_admin(current_user) %}Restricted activity is shown as an admin-only summary, without private data details.{% else %}Only Public folder data and folder updates are shared here.{% endif %}
         </div>
       </div>
     </div>
@@ -270,7 +270,7 @@
                   <div class="col-auto"><span class="avatar avatar-sm bg-primary-lt">{{ group.name | initials }}</span></div>
                   <div class="col text-truncate">
                     <div class="text-truncate">{{ group.name }}</div>
-                    <div class="small text-secondary">{{ dashboard_dict.active_member_count_dict.get(group.id, 0) }} members · {{ dashboard_dict.group_entry_count_dict.get(group.id, 0) }} links</div>
+                    <div class="small text-secondary">{{ dashboard_dict.active_member_count_dict.get(group.id, 0) }} members · {{ dashboard_dict.group_entry_count_dict.get(group.id, 0) }} data</div>
                   </div>
                   <div class="col-auto">{{ icon("chevron_right", "text-secondary") }}</div>
                 </div>

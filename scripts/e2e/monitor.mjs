@@ -1,4 +1,4 @@
-// Link Monitoring dgn worker beneran: peringatan muncul sendiri kalau worker mati, progres jalan sendiri
+// URL Monitoring dgn worker beneran: peringatan muncul sendiri kalau worker mati, progres jalan sendiri
 // tanpa reload, halaman muat ulang otomatis pas selesai & ringkasan keupdate.
 import { join } from "node:path";
 import {
@@ -34,7 +34,7 @@ await runScenario("monitor", async (server) => {
 
   // 3. selesai -> reload otomatis, ringkasan keupdate
   check("selesai -> halaman muat ulang sendiri & bilang selesai", await waitFor(`((document.querySelector("[data-monitor-message]") || {}).textContent || "").includes("Check finished")`, 30000), await statusText());
-  check("selesai: 60 data diperiksa", (await statusText()).includes("60 links"));
+  check("selesai: 60 data diperiksa", (await statusText()).includes("60 data"));
   check("tombol cek bisa diklik lagi", !(await evaluate(`document.querySelector("form[action$='/run'] button").disabled`)));
   check("ringkasan: 45 aktif, 15 tidak aktif", (await evaluate("document.body.innerText")).match(/Up\s+45[\s\S]*Down\s+15/) !== null);
   await screenshot("monitor_2_selesai.png");

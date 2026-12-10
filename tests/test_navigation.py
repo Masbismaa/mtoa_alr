@@ -20,7 +20,7 @@ def test_admin_section_locked_for_user(app, registered_user, admin_user):
     assert not any(item.get("is_locked") for item in admin_manage_item_list)
     assert get_title_list(user_section_list) == ["Overview", "Folders", "Data", "Manage", "Administration"]
     user_admin_item_list = user_section_list[-1]["item_list"]
-    assert [item["label"] for item in user_admin_item_list] == ["Data Monitoring", "Link Monitoring", "Audit Logs", "Backup & Restore", "Change Path Backup"]
+    assert [item["label"] for item in user_admin_item_list] == ["Data Monitoring", "URL Monitoring", "Audit Logs", "Backup & Restore", "Change Path Backup"]
     assert all(item.get("is_locked") for item in user_admin_item_list)
 
 

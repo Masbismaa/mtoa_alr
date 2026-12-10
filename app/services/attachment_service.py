@@ -40,7 +40,7 @@ def prepare_upload_list(file_storage_list, existing_count=0):
     if existing_count + len(upload_list) > ATTACHMENT_MAX_COUNT:
         return [], [build_error(
             ATTACHMENT_FIELD,
-            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {existing_count})",
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per data (already attached: {existing_count})",
         )]
 
     prepared_list = []
@@ -94,7 +94,7 @@ def enforce_entry_attachment_limit(entry, prepared_list, removed_id_list=()):
     if remaining_count + len(prepared_list) > ATTACHMENT_MAX_COUNT:
         raise ValidationError([build_error(
             ATTACHMENT_FIELD,
-            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {remaining_count})",
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per data (already attached: {remaining_count})",
         )])
 
 def store_prepared_attachment_list(entry, user, prepared_list):

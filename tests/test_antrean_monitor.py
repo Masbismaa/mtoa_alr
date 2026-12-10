@@ -96,7 +96,7 @@ def test_status_api_reports_progress(admin_client):
     set_run_age("running", 5, processed=3, total=12)
     data = admin_client.get("/link-monitoring/status").get_json()["data"]
     assert (data["state"], data["is_active"], data["percent"], data["warning"]) == ("running", True, 25, None)
-    assert data["message"] == "Check running: 3 of 12 links."
+    assert data["message"] == "Check running: 3 of 12 data."
 
 
 @pytest.mark.parametrize(("state", "seconds_ago", "has_warning"), [

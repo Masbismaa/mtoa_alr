@@ -98,23 +98,23 @@ def build_entry_row(user, entry, back_url, can_delete=False):
 def build_heading(scope, total, is_filtered):
     """Judul kartu tabel. Daftar Link nyebut jumlah di judul, halaman kategori pake badge."""
     if scope.category is not None:
-        return {"icon": "link", "text": f"Links in {scope.category.name}", "count_text": f"{total} links"}
+        return {"icon": "link", "text": f"Data in {scope.category.name}", "count_text": f"{total} data"}
     if is_filtered:
         return {"icon": "search", "text": f"Search results: {total}", "count_text": None}
-    return {"icon": "link", "text": f"All links: {total}", "count_text": None}
+    return {"icon": "link", "text": f"All data: {total}", "count_text": None}
 
 def build_empty_state(user, scope, query_dict, is_filtered):
     """Isi kartu kalau ga ada data: beda antara 'ga ada yg cocok' & 'emang belum ada data'."""
     if scope.category is not None:
         category = scope.category
         if is_filtered:
-            return {"icon": "search", "title": "No matching links",
+            return {"icon": "search", "title": "No matching data",
                     "subtitle": "Try changing the search criteria, or use * (e.g. portal*).", "action": None}
         return {
-            "icon": "link", "title": "No links directly in here yet",
-            "subtitle": ("Other links are in the sub-folders above." if scope.has_sub_category
-                         else "Be the first to add a link to this folder."),
-            "action": ({"url": url_for("entries.create", category_id=category.id), "label": "Add Link here",
+            "icon": "link", "title": "No data directly in here yet",
+            "subtitle": ("Other data is in the sub-folders above." if scope.has_sub_category
+                         else "Be the first to add data to this folder."),
+            "action": ({"url": url_for("entries.create", category_id=category.id), "label": "Add Data here",
                         "icon": "plus", "is_primary": True} if category.is_active and can_manage_category(user, category) else None),
         }
     if is_filtered:
@@ -127,8 +127,8 @@ def build_empty_state(user, scope, query_dict, is_filtered):
                        "icon": None, "is_primary": False},
         }
     return {
-        "icon": "link", "title": "No links yet", "subtitle": "Add the first link so your team can find it easily.",
-        "action": {"url": url_for("entries.create"), "label": "Add Link", "icon": "plus", "is_primary": True},
+        "icon": "link", "title": "No data yet", "subtitle": "Add the first data so your team can find it easily.",
+        "action": {"url": url_for("entries.create"), "label": "Add Data", "icon": "plus", "is_primary": True},
     }
 
 def build_sort_text(sort):

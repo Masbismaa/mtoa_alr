@@ -36,7 +36,7 @@
   {% if can_manage %}
     <a href="{{ url_for('categories.edit', category_id=category.id) }}" class="btn">{{ icon("edit") }} Edit</a>
     {% if not is_default %}
-      <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}"{% if category.is_active %} data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Link form. Existing links stay safe." data-confirm-ok="Yes, deactivate"{% endif %}>
+      <form method="post" action="{{ url_for('categories.toggle', category_id=category.id) }}"{% if category.is_active %} data-confirm-title="Deactivate folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and all of its sub-folders will no longer appear in the Add Data form. Existing data stays safe." data-confirm-ok="Yes, deactivate"{% endif %}>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="back" value="{{ url_for('categories.browse', category_id=path_list[-2].id) if path_list | length > 1 else url_for('categories.index') }}">
         {% if category.is_active %}
@@ -45,7 +45,7 @@
           <button type="submit" class="btn">{{ icon("eye") }} Activate</button>
         {% endif %}
       </form>
-      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Links inside are moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
+      <form method="post" action="{{ url_for('categories.delete', category_id=category.id) }}" data-confirm-title="Delete folder?" data-confirm-message="Folder &quot;{{ category.name }}&quot; and its sub-folders will be permanently deleted. Data inside is moved to the parent folder (or to no folder), nothing is lost." data-confirm-ok="Yes, delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-ghost-danger" title="Delete">{{ icon("trash") }} Delete</button>
       </form>
@@ -55,7 +55,7 @@
     <a href="{{ url_for('categories.create_sub', category_id=category.id) }}" class="btn">{{ icon("plus") }} Sub-folder</a>
   {% endif %}
   {% if can_manage and category.is_active %}
-    <a href="{{ url_for('entries.create', category_id=category.id) }}" class="btn btn-primary">{{ icon("plus") }} Add Link here</a>
+    <a href="{{ url_for('entries.create', category_id=category.id) }}" class="btn btn-primary">{{ icon("plus") }} Add Data here</a>
   {% endif %}
 {% endblock %}
 

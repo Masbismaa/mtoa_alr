@@ -95,4 +95,4 @@ def test_dashboard_counts_group(logged_in_client, registered_user):
     assert group_card is not None
     assert "Tim Network" in group_card.group(1)
     assert "1 members" in group_card.group(1)
-    assert "0 links" in group_card.group(1)
+    assert "0 data" in group_card.group(1)

@@ -53,11 +53,11 @@
   <div class="alert alert-info" data-download-folder-unsupported hidden>
     This browser cannot choose a download folder. Use Chrome or Edge over HTTPS; until then files go to the browser's Downloads folder.
   </div>
-  {{ local_card("attachment", "Attachment downloads", "paperclip", "Where attachments you download from a link are saved.") }}
+  {{ local_card("attachment", "Attachment downloads", "paperclip", "Where attachments you download from data are saved.") }}
   {{ local_card("backup", "Backup downloads", "database", "Where backups you download from Backup & Restore are saved.") }}
 
   <h3 class="mt-4 mb-2">Folders on the server</h3>
-  {{ server_card("UPLOAD_FOLDER", "Attachment Folder", "paperclip", "Where the server keeps every file uploaded to a link.") }}
+  {{ server_card("UPLOAD_FOLDER", "Attachment Folder", "paperclip", "Where the server keeps every file uploaded to data.") }}
   {{ server_card("BACKUP_FOLDER", "Backup Folder", "database", "Where the server keeps database and website backups.") }}
 {% endblock %}
 

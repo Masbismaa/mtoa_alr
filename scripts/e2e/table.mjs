@@ -14,7 +14,7 @@ await runScenario("table", async ({ info }) => {
 
   await navigate(BASE + "/entries/?run=1");
   check("React render 10 baris dari data awal", await waitFor(`${rowCount} === 10`), String(await evaluate(rowCount)));
-  check("judul jumlah data", (await evaluate(`document.querySelector("#daftar_link .card-title").textContent`)).includes("All links: 25"));
+  check("judul jumlah data", (await evaluate(`document.querySelector("#daftar_link .card-title").textContent`)).includes("All data: 25"));
   check("placeholder 'Memuat tabel' udah ilang", !(await evaluate(`Boolean(document.querySelector("[data-entry-table-loading]"))`)));
   await screenshot("table_1_daftar_link.png");
 

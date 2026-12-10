@@ -26,8 +26,8 @@ await runScenario("monitor", async () => {
   await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).click(); true`);
   check("Delete selected -> dialog konfirmasi muncul", await waitFor(`document.getElementById("confirm_dialog").open`));
   await clickSelector(`#confirm_dialog [data-confirm-ok]`);
-  check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All links: 50")`, 8000), await headingText());
-  check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 links deleted"));
+  check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All data: 50")`, 8000), await headingText());
+  check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 data deleted"));
 
   // 2. tombol Back di detail balik ke tabel
   const detailUrl = await evaluate(`document.querySelector("#daftar_link tbody tr[data-row-url]").dataset.rowUrl`);

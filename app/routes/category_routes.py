@@ -228,6 +228,6 @@ def delete(category_id):
     except ValidationError as error:
         flash_error_list(error.error_list)
         return redirect(url_for("categories.browse", category_id=category.id))
-    moved_text = f". {moved_count} link(s) moved to {parent_label or 'no folder'}" if moved_count else ""
+    moved_text = f". {moved_count} data moved to {parent_label or 'no folder'}" if moved_count else ""
     flash(f'Folder "{category_name}" deleted{moved_text}', "success")
     return redirect(build_back_url(parent_id))

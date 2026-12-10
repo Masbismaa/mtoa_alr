@@ -39,9 +39,9 @@ from app.utils.datetime_helper import to_local_time, utc_now
 ActivityText = namedtuple("ActivityText", ["single", "plural", "is_admin_only"])
 ACTIVITY_TEXT_DICT = {
     # boleh diliat semua user: cuma link Public & kategori (emang udah keliatan semua orang)
-    (AUDIT_ACTION_CREATE, "access_entries"): ActivityText("added a public link", "added {count} public links", False),
-    (AUDIT_ACTION_UPDATE, "access_entries"): ActivityText("updated a public link", "updated public links {count} times", False),
-    (AUDIT_ACTION_DELETE, "access_entries"): ActivityText("deleted a public link", "deleted {count} public links", False),
+    (AUDIT_ACTION_CREATE, "access_entries"): ActivityText("added public data", "added {count} public data", False),
+    (AUDIT_ACTION_UPDATE, "access_entries"): ActivityText("updated public data", "updated public data {count} times", False),
+    (AUDIT_ACTION_DELETE, "access_entries"): ActivityText("deleted public data", "deleted {count} public data", False),
     (AUDIT_ACTION_CREATE, "categories"): ActivityText("added a category", "added {count} categories", False),
     (AUDIT_ACTION_UPDATE, "categories"): ActivityText("changed a category", "changed {count} categories", False),
     (AUDIT_ACTION_DELETE, "categories"): ActivityText("deleted a category", "deleted {count} categories", False),
@@ -51,8 +51,8 @@ ACTIVITY_TEXT_DICT = {
     (AUDIT_ACTION_DELETE, "users"): ActivityText("deleted a user account", "deleted {count} user accounts", True),
     (AUDIT_ACTION_PASSWORD_CHANGE, "users"): ActivityText("changed their password", "changed their password {count} times", True),
     (AUDIT_ACTION_LOGIN_FAILED, "users"): ActivityText("failed to log in", "failed to log in {count} times", True),
-    (AUDIT_ACTION_EXPORT, "access_entries"): ActivityText("exported links to Excel", "exported links to Excel {count} times", True),
-    (AUDIT_ACTION_IMPORT, "access_entries"): ActivityText("imported links from Excel", "imported links from Excel {count} times", True),
+    (AUDIT_ACTION_EXPORT, "access_entries"): ActivityText("exported data to Excel", "exported data to Excel {count} times", True),
+    (AUDIT_ACTION_IMPORT, "access_entries"): ActivityText("imported data from Excel", "imported data from Excel {count} times", True),
 }
 # audit log yg dibaca buat feed dibatesin (feed cuma nampilin beberapa baris hasil gabungan)
 ACTIVITY_SCAN_LIMIT = 300
@@ -140,8 +140,8 @@ def list_team_activity(viewer):
                 continue
             # Admin melihat ringkasan aksi saja; judul, URL, username, access note, dan isi riwayat Private tidak ditampilkan.
             activity_text = ActivityText(
-                activity_text.single.replace("a public link", "a link"),
-                activity_text.plural.replace("public links", "links"), True,
+                activity_text.single.replace("public data", "data"),
+                activity_text.plural.replace("public data", "data"), True,
             )
         local_day = to_local_time(log.created_at).date()
         key = (log.user_id or log.actor_email, log.action, log.entity_type, local_day, activity_text.is_admin_only)

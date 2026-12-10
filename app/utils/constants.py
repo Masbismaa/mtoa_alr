@@ -13,7 +13,7 @@ DEFAULT_FONT_FAMILY = "system"
 # Folder bawaan yang di-seed: satu folder Public bersama, isinya bisa dilihat semua akun
 PUBLIC_FOLDER_NAME = "Public"
 DEFAULT_CATEGORY_LIST = [
-    {"name": PUBLIC_FOLDER_NAME, "description": "Links here can be viewed by every account. Only admins can add links"},
+    {"name": PUBLIC_FOLDER_NAME, "description": "Data here can be viewed by every account. Only admins can add data"},
 ]
 
 # folder bawaan: ga bisa di ganti nama, dinonaktifkan, atau dihapus
@@ -261,12 +261,12 @@ AUDIT_ACTION_LABEL_DICT = {
 AUDIT_ENTITY_LABEL_DICT = {
     "users": "User",
     "user_preferences": "Display Preferences",
-    "access_entries": "Link",
+    "access_entries": "Data",
     "groups": "Group",
     "group_members": "Group Member",
-    "group_entries": "Group Link",
+    "group_entries": "Group Data",
     "categories": "Category",
-    "link_monitor_settings": "Link Monitoring",
+    "link_monitor_settings": "URL Monitoring",
     "backups": "Backup",
 }
 

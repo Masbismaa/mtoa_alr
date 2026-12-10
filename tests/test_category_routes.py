@@ -31,7 +31,7 @@ def test_user_manages_own_categories_on_category_page(logged_in_client, register
 def test_admin_sees_category_table(admin_client, category_dict):
     """Positive: admin buka Public Folder -> ada tanda bawaan + bisa nambah sub-folder & link di sana."""
     html_text = admin_client.get("/categories/public").get_data(as_text=True)
-    assert "Built-in" in html_text and "Add Link here" in html_text
+    assert "Built-in" in html_text and "Add Data here" in html_text
     assert f"/categories/{category_dict['Public'].id}/sub/new" in html_text
 
 def test_admin_sidebar_category_menu_is_link(admin_client, category_dict):

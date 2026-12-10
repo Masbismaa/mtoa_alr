@@ -133,14 +133,14 @@ export default function EntryTable({ initialPayload }) {
 
   async function handleBulkDelete() {
     const idList = [...selectedIdSet];
-    const message = `${idList.length} selected links will be permanently deleted, including their attachments.`;
+    const message = `${idList.length} selected data will be permanently deleted, including their attachments.`;
     const isConfirmed = window.AlrConfirm
-      ? await window.AlrConfirm.open({ title: "Delete selected links?", message, okLabel: "Yes, delete" })
+      ? await window.AlrConfirm.open({ title: "Delete selected data?", message, okLabel: "Yes, delete" })
       : window.confirm(message);
     if (!isConfirmed) return;
     try {
       const data = await postJson(payload.bulk_delete_url, { entry_id_list: idList });
-      showStatus(`${data.deleted_count} links deleted`, "success");
+      showStatus(`${data.deleted_count} data deleted`, "success");
       load(payload.query, payload.page, HISTORY_NONE);
     } catch (deleteError) {
       showStatus(deleteError.message, "danger");
@@ -239,7 +239,7 @@ export default function EntryTable({ initialPayload }) {
               type="button"
               className="btn btn-sm btn-ghost-danger alv-delete"
               disabled={selectedIdSet.size === 0}
-              title="Delete the selected links"
+              title="Delete the selected data"
               onClick={handleBulkDelete}
             >
               <Icon name="trash" /> Delete selected{selectedIdSet.size ? ` (${selectedIdSet.size})` : ""}
@@ -300,7 +300,7 @@ export default function EntryTable({ initialPayload }) {
                         type="checkbox"
                         className="form-check-input m-0"
                         aria-label={`Select ${row.title}`}
-                        title={row.can_delete ? undefined : "You can't delete this link"}
+                        title={row.can_delete ? undefined : "You can't delete this data"}
                         checked={selectedIdSet.has(row.id)}
                         disabled={!row.can_delete}
                         onChange={() => toggleRowSelection(row.id)}

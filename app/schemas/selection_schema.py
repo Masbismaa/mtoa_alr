@@ -39,7 +39,7 @@ def build_entry_field_list(category_option_list=None):
         field_list.append(choice_field("category_id", "Folder", category_option_list))
     return field_list + [
         choice_field("entry_type", "Type", TYPE_LABEL_DICT.items()),
-        choice_field("status", "Link Status", LINK_STATUS_LABEL_DICT.items()),
+        choice_field("status", "URL Status", LINK_STATUS_LABEL_DICT.items()),
         text_field("owner", "Created By", "name or email"),
         ENTRY_CREATED_FIELD,
         choice_field("favorite", "Favorites", FAVORITE_OPTION_DICT.items()),

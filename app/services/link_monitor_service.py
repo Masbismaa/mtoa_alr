@@ -47,8 +47,8 @@ def build_monitor_status():
     message_dict = {
         "idle": "No checks yet.",
         "queued": "Waiting for the check.",
-        "running": f"Check running: {processed_count} of {total_count} links.",
-        "completed": f"Check finished: {processed_count} links checked.",
+        "running": f"Check running: {processed_count} of {total_count} data.",
+        "completed": f"Check finished: {processed_count} data checked.",
         "failed": "The check stopped. Some results may already be updated; contact the server administrator.",
     }
     warning = None
@@ -146,6 +146,6 @@ def run_monitor():
 def build_run_summary_text(status_counter):
     """Hasil pemeriksaan jadi satu kalimat buat flash & output command."""
     return (
-        f"Check finished: {sum(status_counter.values())} links · {status_counter[LINK_STATUS_UP]} up · "
+        f"Check finished: {sum(status_counter.values())} data · {status_counter[LINK_STATUS_UP]} up · "
         f"{status_counter[LINK_STATUS_DOWN]} down · {status_counter[LINK_STATUS_UNKNOWN]} not checked"
     )

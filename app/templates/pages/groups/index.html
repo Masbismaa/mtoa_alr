@@ -68,7 +68,7 @@
             </div>
             <div class="card-footer d-flex gap-3 text-secondary small">
               <span>{{ icon("user") }} {{ active_member_count }} members</span>
-              <span>{{ icon("link") }} {{ visible_entry_count_dict[group.id] }} links</span>
+              <span>{{ icon("link") }} {{ visible_entry_count_dict[group.id] }} data</span>
             </div>
           </a>
         </div>
@@ -87,7 +87,7 @@
       <div class="empty">
         <div class="empty-icon">{{ icon("group") }}</div>
         <p class="empty-title">You don't have any groups yet</p>
-        <p class="empty-subtitle text-secondary">Create a group to collect your team's links!</p>
+        <p class="empty-subtitle text-secondary">Create a group to collect your team's data!</p>
         <div class="empty-action">
           <a href="{{ url_for('groups.create') }}" class="btn btn-primary">{{ icon("plus") }} Create Group</a>
         </div>

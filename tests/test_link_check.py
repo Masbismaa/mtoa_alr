@@ -229,7 +229,7 @@ def test_check_links_command_runs_monitor(app, monkeypatch):
     monkeypatch.setattr(link_monitor_service, "check_all_entry_status", lambda **kwargs: Counter({LINK_STATUS_UP: 2, LINK_STATUS_DOWN: 1}))
     result = app.test_cli_runner().invoke(args=["check-links"])
     assert result.exit_code == 0
-    assert "3 links · 2 up · 1 down" in result.output
+    assert "3 data · 2 up · 1 down" in result.output
 
 def test_stuck_target_does_not_hold_whole_check(app, registered_user, category_dict, monkeypatch):
     """Negative: 1 link macet ga nahan pemeriksaan."""
