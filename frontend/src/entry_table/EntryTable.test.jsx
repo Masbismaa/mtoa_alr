@@ -388,10 +388,16 @@ describe("hapus banyak (admin)", () => {
     return payload;
   }
 
-  it("user biasa (tanpa bulk_delete_url) ga dapet kolom centang & tombol hapus", () => {
+  it("user biasa (tanpa bulk_delete_url) ga dapet tombol hapus, baris yg ga bisa diubah centangnya mati", () => {
     render(<EntryTable initialPayload={makePayload()} />);
-    expect(screen.queryByRole("checkbox", { name: /Select/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Select Link 1" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Delete selected/ })).toBeNull();
+  });
+
+  it("tanpa move_folder_url & bulk_delete_url ga ada kolom centang", () => {
+    render(<EntryTable initialPayload={makePayload({ move_folder_url: null })} />);
+    expect(screen.queryByRole("checkbox", { name: /Select/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change folder/ })).toBeNull();
   });
 
   it("centang semua cuma milih baris yg boleh dihapus, tombol nunjukin jumlahnya", async () => {
@@ -429,6 +435,55 @@ describe("hapus banyak (admin)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Delete selected/ }));
     expect(fetchMock).not.toHaveBeenCalled();
     delete window.AlrConfirm;
+  });
+});
+
+describe("pindah folder (Change folder)", () => {
+  function renderMoveTable() {
+    render(<EntryTable initialPayload={makePayload({
+      rows: [makeRow(1, { can_move: true }), makeRow(2, { can_move: true }), makeRow(3, { can_move: false })],
+    })} />);
+  }
+
+  it("tombol mati sebelum dicentang, centang semua cuma baris yg bisa dipindah", async () => {
+    renderMoveTable();
+    const moveButton = screen.getByRole("button", { name: /Change folder/ });
+    expect(moveButton).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
+    expect(moveButton).toHaveTextContent("Change folder (2)");
+    expect(screen.getByRole("checkbox", { name: "Select Link 3" })).toBeDisabled();
+  });
+
+  it("pilih folder -> kirim id + folder -> data diambil ulang", async () => {
+    renderMoveTable();
+    const fetchMock = vi.fn(async (url) => (url === "/entries/move-folder"
+      ? jsonResponse({ moved_count: 2, skipped_list: [] })
+      : jsonResponse(makePayload({ rows: [makeRow(3)] }))));
+    vi.stubGlobal("fetch", fetchMock);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Link 1" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Link 2" }));
+    await userEvent.click(screen.getByRole("button", { name: /Change folder/ }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /Destination folder/ }), "5");
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(getRowList()).toHaveLength(1));
+    const [, moveOptions] = fetchMock.mock.calls[0];
+    expect(JSON.parse(moveOptions.body)).toEqual({ entry_id_list: [1, 2], category_id: "5" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("klik kanan baris -> Change folder buka dialog buat baris itu aja; Cancel nutup", async () => {
+    renderMoveTable();
+    fireEvent.contextMenu(within(getRowList()[0]).getAllByRole("cell")[1]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Change folder" }));
+    expect(screen.getByText("Move 1 selected data to the folder you choose.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/Move 1 selected data/)).toBeNull();
+  });
+
+  it("baris yg ga bisa dipindah ga punya Change folder di menu klik kanan", () => {
+    renderMoveTable();
+    fireEvent.contextMenu(within(getRowList()[2]).getAllByRole("cell")[1]);
+    expect(screen.queryByRole("menuitem", { name: "Change folder" })).toBeNull();
   });
 });
 

@@ -16,6 +16,7 @@ import { showStatus } from "../shared/statusBar.js";
 import AlvToolbar from "./AlvToolbar.jsx";
 import ColumnMenu from "./ColumnMenu.jsx";
 import EmptyState from "./EmptyState.jsx";
+import MoveFolderDialog from "./MoveFolderDialog.jsx";
 import Pagination from "./Pagination.jsx";
 import RowContextMenu from "./RowContextMenu.jsx";
 import TableHead from "./TableHead.jsx";
@@ -66,10 +67,18 @@ export default function EntryTable({ initialPayload }) {
   const menuRowIndexRef = useRef(null);
   const headingRef = useRef(null);
   const rowElList = useRef([]);
-  // hapus banyak (admin): id baris yg dicentang. Isi tabel ganti -> centangan dikosongin
+  // id baris yg dicentang (buat pindah folder & hapus banyak). Isi tabel ganti -> centangan dikosongin
   const [selectedIdSet, setSelectedIdSet] = useState(() => new Set());
   const isBulkDelete = Boolean(payload.bulk_delete_url);
-  const deletableIdList = payload.rows.filter((row) => row.can_delete).map((row) => row.id);
+  const isMoveFolder = Boolean(payload.move_folder_url);
+  const isSelectable = isBulkDelete || isMoveFolder;
+  const canSelectRow = (row) => (isBulkDelete && row.can_delete) || (isMoveFolder && row.can_move);
+  const selectableIdList = payload.rows.filter(canSelectRow).map((row) => row.id);
+  const pickSelectedIdList = (key) => payload.rows.filter((row) => row[key] && selectedIdSet.has(row.id)).map((row) => row.id);
+  const deleteIdList = pickSelectedIdList("can_delete");
+  const moveIdList = pickSelectedIdList("can_move");
+  // dialog Change folder yg lagi kebuka: { idList }
+  const [moveDialog, setMoveDialog] = useState(null);
   useEffect(() => { setSelectedIdSet(new Set()); }, [payload.rows]);
   // kolom yg lagi dipilih (klik sel / judul kolom) -> dipake tombol Sort di toolbar ALV
   const [selectedColumnKey, setSelectedColumnKey] = useState(null);
@@ -116,7 +125,7 @@ export default function EntryTable({ initialPayload }) {
     if (headingRef.current.getBoundingClientRect().top < 0) headingRef.current.scrollIntoView({ block: "start" });
   }
 
-  // HAPUS BANYAK
+  // CENTANG BARIS, HAPUS BANYAK, PINDAH FOLDER
   function toggleRowSelection(rowId) {
     setSelectedIdSet((current) => {
       const next = new Set(current);
@@ -127,12 +136,12 @@ export default function EntryTable({ initialPayload }) {
   }
 
   function toggleAllSelection() {
-    const isAllChecked = deletableIdList.length > 0 && deletableIdList.every((rowId) => selectedIdSet.has(rowId));
-    setSelectedIdSet(isAllChecked ? new Set() : new Set(deletableIdList));
+    const isAllChecked = selectableIdList.length > 0 && selectableIdList.every((rowId) => selectedIdSet.has(rowId));
+    setSelectedIdSet(isAllChecked ? new Set() : new Set(selectableIdList));
   }
 
   async function handleBulkDelete() {
-    const idList = [...selectedIdSet];
+    const idList = deleteIdList;
     const message = `${idList.length} selected data will be permanently deleted, including their attachments.`;
     const isConfirmed = window.AlrConfirm
       ? await window.AlrConfirm.open({ title: "Delete selected data?", message, okLabel: "Yes, delete" })
@@ -144,6 +153,21 @@ export default function EntryTable({ initialPayload }) {
       load(payload.query, payload.page, HISTORY_NONE);
     } catch (deleteError) {
       showStatus(deleteError.message, "danger");
+    }
+  }
+
+  async function handleMoveFolder(categoryId) {
+    try {
+      const data = await postJson(payload.move_folder_url, { entry_id_list: moveDialog.idList, category_id: categoryId });
+      const folderLabel = (payload.folder_option_list.find((option) => String(option.id) === String(categoryId)) || {}).label;
+      const skippedText = data.skipped_list.length
+        ? `; ${data.skipped_list.length} skipped (${data.skipped_list.map((item) => `${item.title}: ${item.reason}`).join("; ")})`
+        : "";
+      showStatus(`${data.moved_count} data moved to ${folderLabel}${skippedText}`, data.moved_count ? "success" : "warning");
+      setMoveDialog(null);
+      load(payload.query, payload.page, HISTORY_NONE);
+    } catch (moveError) {
+      showStatus(moveError.message, "danger");
     }
   }
 
@@ -168,15 +192,19 @@ export default function EntryTable({ initialPayload }) {
   }
 
   function buildMenuItemList(row, columnKey) {
-    const itemList = [{ label: "Open", onSelect: () => openRow(row) }];
+    const itemList = [{ label: "Open", icon: "eye", onSelect: () => openRow(row) }];
     const column = visibleColumns.find((item) => item.key === columnKey);
     if (column) {
-      itemList.push({ label: "Copy " + column.label, onSelect: () => copyWithStatus(getColumnRenderer(column.key).copyValue(row)) });
+      itemList.push({ label: "Copy " + column.label, icon: "copy", onSelect: () => copyWithStatus(getColumnRenderer(column.key).copyValue(row)) });
     }
     itemList.push({
       label: "Copy row",
+      icon: "copy",
       onSelect: () => copyWithStatus(visibleColumns.map((item) => getColumnRenderer(item.key).copyValue(row)).join("\t")),
     });
+    if (isMoveFolder && row.can_move) {
+      itemList.push({ label: "Change folder", icon: "folder_symlink", onSelect: () => setMoveDialog({ idList: [row.id] }) });
+    }
     return itemList;
   }
 
@@ -234,15 +262,26 @@ export default function EntryTable({ initialPayload }) {
               saveStatus={layout.saveStatus}
             />
           )}
+          moveFolder={isMoveFolder && (
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost-primary alv-move"
+              disabled={moveIdList.length === 0}
+              title="Move the selected data to another folder (tick the rows first)"
+              onClick={() => setMoveDialog({ idList: moveIdList })}
+            >
+              <Icon name="folder_symlink" /> Change folder{moveIdList.length ? ` (${moveIdList.length})` : ""}
+            </button>
+          )}
           bulkDelete={isBulkDelete && (
             <button
               type="button"
               className="btn btn-sm btn-ghost-danger alv-delete"
-              disabled={selectedIdSet.size === 0}
+              disabled={deleteIdList.length === 0}
               title="Delete the selected data"
               onClick={handleBulkDelete}
             >
-              <Icon name="trash" /> Delete selected{selectedIdSet.size ? ` (${selectedIdSet.size})` : ""}
+              <Icon name="trash" /> Delete selected{deleteIdList.length ? ` (${deleteIdList.length})` : ""}
             </button>
           )}
           countText={heading.count_text}
@@ -276,10 +315,10 @@ export default function EntryTable({ initialPayload }) {
               onFilterApply={handleFilterApply}
               isFilterShown={isFilterRowShown}
               applyFiltersRef={applyFiltersRef}
-              selection={isBulkDelete ? {
-                isAllChecked: deletableIdList.length > 0 && deletableIdList.every((rowId) => selectedIdSet.has(rowId)),
-                isSomeChecked: selectedIdSet.size > 0 && selectedIdSet.size < deletableIdList.length,
-                isDisabled: deletableIdList.length === 0,
+              selection={isSelectable ? {
+                isAllChecked: selectableIdList.length > 0 && selectableIdList.every((rowId) => selectedIdSet.has(rowId)),
+                isSomeChecked: selectedIdSet.size > 0 && selectedIdSet.size < selectableIdList.length,
+                isDisabled: selectableIdList.length === 0,
                 onToggleAll: toggleAllSelection,
               } : null}
             />
@@ -294,15 +333,15 @@ export default function EntryTable({ initialPayload }) {
                   onDoubleClick={(event) => { if (!isInteractiveTarget(event.target)) openRow(row); }}
                   onContextMenu={(event) => handleRowContextMenu(event, index)}
                 >
-                  {isBulkDelete && (
+                  {isSelectable && (
                     <td className="cell-select">
                       <input
                         type="checkbox"
                         className="form-check-input m-0"
                         aria-label={`Select ${row.title}`}
-                        title={row.can_delete ? undefined : "You can't delete this data"}
+                        title={canSelectRow(row) ? undefined : "You can't change this data"}
                         checked={selectedIdSet.has(row.id)}
-                        disabled={!row.can_delete}
+                        disabled={!canSelectRow(row)}
                         onChange={() => toggleRowSelection(row.id)}
                       />
                     </td>
@@ -325,7 +364,7 @@ export default function EntryTable({ initialPayload }) {
               ))}
               {!hasRows && payload.empty && (
                 <tr>
-                  <td colSpan={visibleColumns.length + (isBulkDelete ? 1 : 0)}><EmptyState empty={payload.empty} /></td>
+                  <td colSpan={visibleColumns.length + (isSelectable ? 1 : 0)}><EmptyState empty={payload.empty} /></td>
                 </tr>
               )}
             </tbody>
@@ -351,6 +390,16 @@ export default function EntryTable({ initialPayload }) {
           y={menu.y}
           itemList={buildMenuItemList(payload.rows[menu.rowIndex], menu.columnKey)}
           onClose={closeMenu}
+        />,
+        document.body,
+      )}
+
+      {moveDialog && createPortal(
+        <MoveFolderDialog
+          count={moveDialog.idList.length}
+          folderOptionList={payload.folder_option_list}
+          onConfirm={handleMoveFolder}
+          onClose={() => setMoveDialog(null)}
         />,
         document.body,
       )}

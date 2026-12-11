@@ -8,7 +8,7 @@ from app.schemas.selection_schema import build_entry_field_list, read_entry_sele
 from app.schemas.table_schema import TABLE_ENTRY
 from app.security.access_policy import can_edit_entry, is_admin
 from app.services.access_entry_service import list_active_category_option, search_visible_entries
-from app.services.category_service import build_category_label, can_manage_category
+from app.services.category_service import build_category_label, can_manage_category, list_usable_category
 from app.services.preference_service import get_table_layout
 from app.utils.constants import PER_PAGE, TABLE_SORT_DESC_PREFIX, TABLE_SORT_KEY
 from app.utils.data_table import build_table_view
@@ -79,6 +79,8 @@ def build_entry_row(user, entry, back_url, can_delete=False):
     return {
         "id": entry.id,
         "can_delete": can_delete,
+        # data milik group tetep di group-nya, ga bisa pindah folder
+        "can_move": entry.group_id is None and can_edit_entry(user, entry),
         "title": entry.title,
         "detail_url": url_for("entries.detail", entry_id=entry.id, back=back_url),
         "category_label": build_category_label(entry.category, user),
@@ -199,4 +201,9 @@ def build_entry_table_payload(user, args, scope):
         "empty": build_empty_state(user, scope, query_dict, is_filtered) if not pagination.items else None,
         "export_url": url_for("main.export_entries", **query_dict) if has_export else None,
         "bulk_delete_url": url_for("entries.bulk_delete") if is_bulk_delete else None,
+        "move_folder_url": url_for("entries.move_folder"),
+        # pilihan folder tujuan Change folder: id "" = keluar dari folder
+        "folder_option_list": [{"id": "", "label": "No folder"}] + [
+            {"id": category.id, "label": build_category_label(category)} for category in list_usable_category(user)
+        ],
     }

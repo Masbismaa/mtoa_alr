@@ -9,7 +9,7 @@
 {% block page_actions %}
   <form method="post" action="{{ url_for('link_monitor.run_now') }}" data-confirm-title="Check all URLs?" data-confirm-message="The server will check the status of every URL now." data-confirm-ok="Yes, check now">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-primary" {% if monitor_status.is_active %}disabled{% endif %}>{{ icon("refresh") }} Check All URLs Now</button>
+    <button type="submit" class="btn btn-primary" {% if monitor_status.is_active %}disabled{% endif %}>{{ icon("world_check") }} Check All URLs Now</button>
   </form>
 {% endblock %}
 

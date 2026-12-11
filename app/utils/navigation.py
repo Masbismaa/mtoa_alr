@@ -29,11 +29,11 @@ SIDEBAR_SECTION_LIST = [
     ]},
     # Settings & Logout ada di menu profil kanan atas
     {"title": "Administration", "item_list": [
-        {"label": "Data Monitoring", "endpoint": "main.dashboard", "icon": "dashboard", "is_admin_only": True},
-        {"label": "URL Monitoring", "endpoint": "link_monitor.index", "icon": "refresh", "is_admin_only": True},
+        {"label": "Data Monitoring", "endpoint": "main.dashboard", "icon": "chart_bar", "is_admin_only": True},
+        {"label": "URL Monitoring", "endpoint": "link_monitor.index", "icon": "world_check", "is_admin_only": True},
         {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit", "is_admin_only": True},
-        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
-        {"label": "Change Path Backup", "endpoint": "storage.index", "icon": "settings", "is_admin_only": True},
+        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "database_export", "is_admin_only": True},
+        {"label": "Change Path Backup", "endpoint": "storage.index", "icon": "folder_cog", "is_admin_only": True},
     ]},
 ]
 

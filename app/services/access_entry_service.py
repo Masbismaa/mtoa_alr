@@ -412,6 +412,55 @@ def delete_access_entry_list(user, entry_id_list):
     remove_stored_file_list(stored_filename_list)
     return deleted_count
 
+def move_entry_list(user, entry_id_list, raw_category_id):
+    """Pindahin banyak data ke satu folder ('' = tanpa folder), 1 transaksi.
+    Return (jumlah dipindah, [{"title", "reason"}] yg dilewati, folder tujuan)."""
+    category = None
+    if raw_category_id not in (None, ""):
+        category = get_category_from_id(user, raw_category_id)
+        if category is None:
+            raise ValidationError([build_error("category_id", "Invalid folder")])
+    target_category_id = category.id if category is not None else None
+    target_visibility = VISIBILITY_PUBLIC if is_public_category(category) else VISIBILITY_PRIVATE
+    if target_visibility == VISIBILITY_PUBLIC and not is_admin(user):
+        raise ValidationError([build_error("category_id", "Only admins can put data in the Public folder")])
+
+    entry_list = db.session.execute(
+        db.select(AccessEntry)
+        .options(selectinload(AccessEntry.custom_field_list), selectinload(AccessEntry.attachment_list))
+        .where(AccessEntry.id.in_(entry_id_list), build_visible_entry_filter(user))
+        .order_by(AccessEntry.title)
+    ).scalars().all()
+    moved_count = 0
+    skipped_list = []
+    for entry in entry_list:
+        # aturannya sama kayak ganti folder lewat form edit (update_access_entry)
+        if not can_edit_entry(user, entry):
+            reason = "You don't have access to change this data"
+        elif entry.group_id is not None:
+            reason = "Group data stays in its group"
+        elif entry.category_id == target_category_id:
+            reason = "Already in this folder"
+        elif entry.visibility != target_visibility and not is_entry_owner(user, entry):
+            reason = "Only the owner can move this data in or out of the Public folder"
+        # autoflush: data yg barusan dipindah di loop ini ikut kecek, jadi 2 judul sama ga bisa masuk barengan
+        elif find_duplicate_entry(entry.owner, {"title": entry.title, "category_id": target_category_id},
+                                  exclude_entry_id=entry.id) is not None:
+            reason = DUPLICATE_TITLE_MESSAGE
+        else:
+            reason = None
+        if reason:
+            skipped_list.append({"title": entry.title, "reason": reason})
+            continue
+        old_data_dict = build_entry_audit_dict(entry)
+        entry.category_id = target_category_id
+        entry.visibility = target_visibility
+        log_audit(AUDIT_ACTION_UPDATE, AUDIT_ENTITY_TYPE, entity_id=entry.id,
+                  old_data_dict=old_data_dict, new_data_dict=build_entry_audit_dict(entry), user=user)
+        moved_count += 1
+    db.session.commit()
+    return moved_count, skipped_list, category
+
 def delete_private_entry_list(actor, owner):
     """Hapus link Private owner (hapus akun), belum commit. Return (jumlah, nama file lampiran)."""
     entry_list = db.session.execute(

@@ -467,6 +467,7 @@
   background: var(--app-frame-border, var(--tblr-border-color));
 }
 
+.alv-move,
 .alv-delete {
   margin-left: 0.5rem;
 }

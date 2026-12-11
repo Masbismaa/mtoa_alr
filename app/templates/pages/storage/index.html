@@ -34,7 +34,7 @@
         <label class="form-label required" for="path_{{ name }}">New folder</label>
         <div class="input-group">
           <input type="text" class="form-control" id="path_{{ name }}" name="path" required autocomplete="off" placeholder="/data/alr/{{ 'uploads' if name == 'UPLOAD_FOLDER' else 'backups' }}">
-          <button type="submit" class="btn btn-primary">{{ icon("upload") }} Move</button>
+          <button type="submit" class="btn btn-primary">{{ icon("folder_symlink") }} Move</button>
         </div>
         <div class="form-hint">Full path on the server. The folder must be empty (or not exist yet) and writable by the app.</div>
       </form>

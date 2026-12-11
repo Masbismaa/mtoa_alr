@@ -307,6 +307,8 @@ MAX_VARIANT_QUERY_LENGTH = 2000
 
 # hapus banyak link (admin): maks id per permintaan, sama kayak isi 1 halaman tabel paling banyak
 BULK_DELETE_MAX_COUNT = 100
+# maksimal data yg dipindah folder sekaligus (centang di tabel)
+BULK_MOVE_MAX_COUNT = 100
 
 # import dari excel: maks baris per file (semua dicek dulu baru disimpen dalam 1 transaksi)
 IMPORT_MAX_ROW_COUNT = 500

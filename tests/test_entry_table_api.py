@@ -12,10 +12,10 @@ API_URL = "/entries/table-data"
 PAYLOAD_KEY_SET = {
     "table_key", "api_url", "page_url", "layout_url", "anchor", "columns", "layout", "default_layout", "default_width_dict",
     "sort", "query", "page", "pages", "total", "page_list", "rows", "is_filtered", "heading", "empty", "export_url",
-    "bulk_delete_url",
+    "bulk_delete_url", "move_folder_url", "folder_option_list",
 }
 ROW_KEY_SET = {
-    "id", "can_delete", "title", "detail_url", "category_label", "category_url", "group_label", "access_text", "description", "entry_type",
+    "id", "can_delete", "can_move", "title", "detail_url", "category_label", "category_url", "group_label", "access_text", "description", "entry_type",
     "status", "status_label", "status_title", "is_archived", "attachment_count", "owner_name", "created_text",
 }
 COLUMN_KEY_SET = {"key", "label", "width", "is_hidden", "is_sortable", "is_hideable", "sort_state", "next_sort", "filter"}

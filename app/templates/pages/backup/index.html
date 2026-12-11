@@ -12,7 +12,7 @@
       <div class="card-actions">
         <form method="post" action="{{ url_for('backup.create', kind=kind) }}" data-confirm-title="Create a {{ kind }} backup now?" data-confirm-message="This can take a while for large data." data-confirm-ok="Yes, create backup">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-primary">{{ icon("download") }} Back Up {{ title }}</button>
+          <button type="submit" class="btn btn-primary">{{ icon("database_export") }} Back Up {{ title }}</button>
         </form>
       </div>
     </div>

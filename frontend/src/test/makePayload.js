@@ -5,6 +5,7 @@ export function makeRow(id, overrides = {}) {
   return {
     id,
     can_delete: false,
+    can_move: false,
     title: `Link ${id}`,
     detail_url: `/entries/${id}?back=/entries/?run%3D1%23daftar_link`,
     category_label: "Web › SAP",
@@ -54,6 +55,8 @@ export function makePayload(overrides = {}) {
     empty: null,
     export_url: "/export?run=1",
     bulk_delete_url: null,
+    move_folder_url: "/entries/move-folder",
+    folder_option_list: [{ id: "", label: "No folder" }, { id: 2, label: "Web › SAP" }, { id: 5, label: "Network" }],
     ...overrides,
   };
 }

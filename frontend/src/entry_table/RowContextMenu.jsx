@@ -1,6 +1,7 @@
 // menu klik kanan di baris tabel:
-// Buka, Salin <kolom yg diklik>, Salin baris. Panah atas/bawah pindah pilihan, Esc/Tab nutup.
+// Buka, Salin <kolom yg diklik>, Salin baris, Change folder. Panah atas/bawah pindah pilihan, Esc/Tab nutup.
 import { useEffect, useLayoutEffect, useRef } from "react";
+import Icon from "../shared/Icon.jsx";
 
 const SCREEN_MARGIN = 8;
 
@@ -76,6 +77,7 @@ export default function RowContextMenu({ x, y, itemList, onClose }) {
             item.onSelect();
           }}
         >
+          {item.icon && <Icon name={item.icon} className="dropdown-item-icon" />}
           {item.label}
         </button>
       ))}

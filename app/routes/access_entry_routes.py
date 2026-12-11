@@ -15,6 +15,7 @@ from app.services.access_entry_service import (
     get_form_category_list,
     get_visible_entry,
     is_favorite_entry,
+    move_entry_list,
     toggle_archive,
     toggle_favorite,
     update_access_entry,
@@ -29,6 +30,7 @@ from app.utils.constants import (
     ATTACHMENT_MAX_COUNT,
     ATTACHMENT_MAX_SIZE_BYTES,
     BULK_DELETE_MAX_COUNT,
+    BULK_MOVE_MAX_COUNT,
     CUSTOM_FIELD_MAX_COUNT,
     IMPORT_MAX_ROW_COUNT,
 )
@@ -125,6 +127,17 @@ def table_data():
     """API tabel Daftar Link (dipanggil React pas urutan/filter/halaman berubah). Parameter sama kayak halamannya."""
     return success_response(data=build_entry_table_payload(get_current_user(), request.args, build_index_scope()))
 
+def read_entry_id_set(max_count, action_text):
+    """Id data dari body JSON {"entry_id_list": [...]}. Return (set id, pesan error / None)."""
+    payload = request.get_json(silent=True)
+    raw_id_list = payload.get("entry_id_list") if isinstance(payload, dict) else None
+    if not isinstance(raw_id_list, list) or not raw_id_list or len(raw_id_list) > max_count:
+        return None, f"Select 1-{max_count} data to {action_text}"
+    entry_id_list = [parse_positive_int(value) for value in raw_id_list]
+    if None in entry_id_list:
+        return None, "Invalid data id"
+    return set(entry_id_list), None
+
 @entries_bp.post("/bulk-delete")
 @api_login_required
 @limiter.limit("20 per minute")
@@ -133,15 +146,30 @@ def bulk_delete():
     user = get_current_user()
     if not is_admin(user):
         return error_response("Only admins can delete several data at once", 403)
-    payload = request.get_json(silent=True)
-    raw_id_list = payload.get("entry_id_list") if isinstance(payload, dict) else None
-    if not isinstance(raw_id_list, list) or not raw_id_list or len(raw_id_list) > BULK_DELETE_MAX_COUNT:
-        return error_response(f"Select 1-{BULK_DELETE_MAX_COUNT} data to delete", 400)
-    entry_id_list = [parse_positive_int(value) for value in raw_id_list]
-    if None in entry_id_list:
-        return error_response("Invalid data id", 400)
-    deleted_count = delete_access_entry_list(user, set(entry_id_list))
+    entry_id_set, error_message = read_entry_id_set(BULK_DELETE_MAX_COUNT, "delete")
+    if error_message:
+        return error_response(error_message, 400)
+    deleted_count = delete_access_entry_list(user, entry_id_set)
     return success_response(data={"deleted_count": deleted_count}, message=f"{deleted_count} data deleted")
+
+@entries_bp.post("/move-folder")
+@api_login_required
+@limiter.limit("30 per minute")
+def move_folder():
+    """Pindahin data yg dicentang ke folder lain. Body JSON: {"entry_id_list": [1, 2], "category_id": 5 / ""}."""
+    entry_id_set, error_message = read_entry_id_set(BULK_MOVE_MAX_COUNT, "move")
+    if error_message:
+        return error_response(error_message, 400)
+    raw_category_id = (request.get_json(silent=True) or {}).get("category_id")
+    try:
+        moved_count, skipped_list, category = move_entry_list(get_current_user(), entry_id_set, raw_category_id)
+    except ValidationError as error:
+        return error_response(error.error_list[0]["message"], 400)
+    folder_text = category.name if category is not None else "No folder"
+    return success_response(
+        data={"moved_count": moved_count, "skipped_list": skipped_list},
+        message=f"{moved_count} data moved to {folder_text}",
+    )
 
 @entries_bp.route("/new", methods=["GET", "POST"])
 @login_required
