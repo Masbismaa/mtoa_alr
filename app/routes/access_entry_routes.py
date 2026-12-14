@@ -4,7 +4,7 @@ from flask_login import login_required
 
 from app.extensions import db, limiter
 from app.schemas.access_entry_schema import AccessEntryForm
-from app.security.access_policy import can_add_group_entry, can_edit_entry, is_admin
+from app.security.access_policy import can_add_group_entry, can_edit_entry
 from app.security.role_guard import api_login_required
 from app.services.access_entry_service import (
     build_category_option_list,
@@ -142,10 +142,8 @@ def read_entry_id_set(max_count, action_text):
 @api_login_required
 @limiter.limit("20 per minute")
 def bulk_delete():
-    """Hapus banyak link dari tabel (centang baris), khusus admin. Body JSON: {"entry_id_list": [1, 2, ...]}."""
+    """Hapus banyak data dari tabel (centang baris). Body JSON: {"entry_id_list": [1, 2, ...]}."""
     user = get_current_user()
-    if not is_admin(user):
-        return error_response("Only admins can delete several data at once", 403)
     entry_id_set, error_message = read_entry_id_set(BULK_DELETE_MAX_COUNT, "delete")
     if error_message:
         return error_response(error_message, 400)

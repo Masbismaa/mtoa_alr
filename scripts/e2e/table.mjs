@@ -55,7 +55,7 @@ await runScenario("table", async ({ info }) => {
   const clickPoint = await clickSelector('#daftar_link tbody tr[data-row-url]:nth-child(2) td[data-column="owner"]', "right");
   await waitFor(`Boolean(document.querySelector(".row-context-menu"))`);
   const menuItems = await evaluate(`Array.from(document.querySelectorAll(".row-context-menu [role=menuitem]")).map((el) => el.textContent)`);
-  check("klik kanan -> menu baris", JSON.stringify(menuItems) === JSON.stringify(["Open", "Copy Created By", "Copy row"]), JSON.stringify(menuItems));
+  check("klik kanan -> menu baris", JSON.stringify(menuItems) === JSON.stringify(["Open", "Copy Created By", "Copy row", "Change folder", "Delete"]), JSON.stringify(menuItems));
   const menuRect = await evaluate(`(() => { const r = document.querySelector(".row-context-menu").getBoundingClientRect();
     return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, vw: innerWidth, vh: innerHeight}; })()`);
   check("menu muncul di titik klik & utuh di dalam layar",

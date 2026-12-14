@@ -140,8 +140,7 @@ export default function EntryTable({ initialPayload }) {
     setSelectedIdSet(isAllChecked ? new Set() : new Set(selectableIdList));
   }
 
-  async function handleBulkDelete() {
-    const idList = deleteIdList;
+  async function handleBulkDelete(idList) {
     const message = `${idList.length} selected data will be permanently deleted, including their attachments.`;
     const isConfirmed = window.AlrConfirm
       ? await window.AlrConfirm.open({ title: "Delete selected data?", message, okLabel: "Yes, delete" })
@@ -204,6 +203,9 @@ export default function EntryTable({ initialPayload }) {
     });
     if (isMoveFolder && row.can_move) {
       itemList.push({ label: "Change folder", icon: "folder_symlink", onSelect: () => setMoveDialog({ idList: [row.id] }) });
+    }
+    if (isBulkDelete && row.can_delete) {
+      itemList.push({ label: "Delete", icon: "trash", onSelect: () => handleBulkDelete([row.id]) });
     }
     return itemList;
   }
@@ -278,10 +280,10 @@ export default function EntryTable({ initialPayload }) {
               type="button"
               className="btn btn-sm btn-ghost-danger alv-delete"
               disabled={deleteIdList.length === 0}
-              title="Delete the selected data"
-              onClick={handleBulkDelete}
+              title="Delete the selected data (tick the rows first)"
+              onClick={() => handleBulkDelete(deleteIdList)}
             >
-              <Icon name="trash" /> Delete selected{deleteIdList.length ? ` (${deleteIdList.length})` : ""}
+              <Icon name="trash" /> Delete{deleteIdList.length ? ` (${deleteIdList.length})` : ""}
             </button>
           )}
           countText={heading.count_text}

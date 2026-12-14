@@ -378,7 +378,7 @@ describe("baris & menu klik kanan", () => {
   });
 });
 
-describe("hapus banyak (admin)", () => {
+describe("hapus banyak", () => {
   function renderBulkTable() {
     const payload = makePayload({
       bulk_delete_url: "/entries/bulk-delete",
@@ -388,10 +388,10 @@ describe("hapus banyak (admin)", () => {
     return payload;
   }
 
-  it("user biasa (tanpa bulk_delete_url) ga dapet tombol hapus, baris yg ga bisa diubah centangnya mati", () => {
+  it("tanpa bulk_delete_url ga ada tombol hapus, baris yg ga bisa diubah centangnya mati", () => {
     render(<EntryTable initialPayload={makePayload()} />);
     expect(screen.getByRole("checkbox", { name: "Select Link 1" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Delete selected/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
   });
 
   it("tanpa move_folder_url & bulk_delete_url ga ada kolom centang", () => {
@@ -402,11 +402,11 @@ describe("hapus banyak (admin)", () => {
 
   it("centang semua cuma milih baris yg boleh dihapus, tombol nunjukin jumlahnya", async () => {
     renderBulkTable();
-    const deleteButton = screen.getByRole("button", { name: /Delete selected/ });
+    const deleteButton = screen.getByRole("button", { name: /^Delete/ });
     expect(deleteButton).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Select Link 3" })).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox", { name: "Select all rows on this page" }));
-    expect(deleteButton).toHaveTextContent("Delete selected (2)");
+    expect(deleteButton).toHaveTextContent("Delete (2)");
     expect(screen.getByRole("checkbox", { name: "Select Link 3" })).not.toBeChecked();
   });
 
@@ -418,11 +418,27 @@ describe("hapus banyak (admin)", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.AlrConfirm = { open: vi.fn(async () => true) };
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Link 1" }));
-    await userEvent.click(screen.getByRole("button", { name: /Delete selected/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Delete/ }));
     await waitFor(() => expect(getRowList()).toHaveLength(1));
     const [, deleteOptions] = fetchMock.mock.calls[0];
     expect(JSON.parse(deleteOptions.body)).toEqual({ entry_id_list: [1] });
     expect(deleteOptions.headers["X-CSRFToken"]).toBe("token-csrf");
+    delete window.AlrConfirm;
+  });
+
+  it("klik kanan baris -> Delete cuma hapus baris itu; baris yg ga boleh dihapus ga punya Delete", async () => {
+    renderBulkTable();
+    const fetchMock = vi.fn(async (url) => (url === "/entries/bulk-delete"
+      ? jsonResponse({ deleted_count: 1 })
+      : jsonResponse(makePayload({ rows: [makeRow(1)] }))));
+    vi.stubGlobal("fetch", fetchMock);
+    window.AlrConfirm = { open: vi.fn(async () => true) };
+    fireEvent.contextMenu(getRowList()[2].querySelector('td[data-column="title"]'), { clientX: 10, clientY: 10 });
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
+    fireEvent.contextMenu(getRowList()[1].querySelector('td[data-column="title"]'), { clientX: 10, clientY: 10 });
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await waitFor(() => expect(getRowList()).toHaveLength(1));
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ entry_id_list: [2] });
     delete window.AlrConfirm;
   });
 
@@ -432,7 +448,7 @@ describe("hapus banyak (admin)", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.AlrConfirm = { open: vi.fn(async () => false) };
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Link 1" }));
-    await userEvent.click(screen.getByRole("button", { name: /Delete selected/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Delete/ }));
     expect(fetchMock).not.toHaveBeenCalled();
     delete window.AlrConfirm;
   });
@@ -492,7 +508,7 @@ describe("toolbar ALV", () => {
     const { pendingList } = mockFetchSequence();
     localStorage.removeItem("alr_alv_filter_shown");
     render(<EntryTable initialPayload={makePayload()} />);
-    const sortDescButton = screen.getByRole("button", { name: "Sort descending" });
+    const sortDescButton = screen.getByRole("button", { name: "Descending" });
     expect(sortDescButton).toBeDisabled();
     await userEvent.click(within(getRowList()[0]).getAllByRole("cell").find((cellEl) => cellEl.dataset.column === "owner"));
     expect(sortDescButton).toBeEnabled();
@@ -513,7 +529,7 @@ describe("toolbar ALV", () => {
     localStorage.removeItem("alr_alv_filter_shown");
     render(<EntryTable initialPayload={makePayload()} />);
     expect(screen.getByRole("searchbox", { name: "Filter Title" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Filter row" }));
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
     expect(screen.queryByRole("searchbox", { name: "Filter Title" })).toBeNull();
     expect(localStorage.getItem("alr_alv_filter_shown")).toBe("0");
     localStorage.removeItem("alr_alv_filter_shown");

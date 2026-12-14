@@ -320,7 +320,7 @@ The system defines two roles: User Entry and Administrator. Permissions are not 
 | View audit logs | – | ✓ |
 | Manage users | – | ✓ |
 | Run link monitoring | – | ✓ |
-| Delete links in bulk | – | ✓ |
+| Delete links in bulk (only links they may delete) | ✓ | ✓ |
 
 </div>
 
