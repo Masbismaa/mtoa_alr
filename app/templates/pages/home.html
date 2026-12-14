@@ -177,62 +177,10 @@
     <div class="col-lg-7">
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">{{ icon("activity") }} Team Activity</h3>
+          <h3 class="card-title">{{ icon("audit") }} Your Recent Activity</h3>
           {% if is_admin(current_user) %}
             <div class="card-actions"><a href="{{ url_for('audit.index') }}" class="btn btn-sm">{{ icon("audit") }} Audit Logs</a></div>
           {% endif %}
-        </div>
-        {% if dashboard_dict.team_activity_list %}
-          <div class="list-group list-group-flush team-activity">
-            {% for activity in dashboard_dict.team_activity_list %}
-              <div class="list-group-item">
-                <div class="d-flex align-items-start gap-2">
-                  <span class="avatar avatar-sm bg-primary-lt flex-shrink-0">{{ activity.actor_name | initials }}</span>
-                  <div class="flex-fill team-activity-content">
-                    <div class="team-activity-summary">
-                      <strong>{{ activity.actor_name }}</strong> {{ activity.text }}{% if activity.title_text %}:
-                        {% if activity.entry_id %}<a href="{{ url_for('entries.detail', entry_id=activity.entry_id) }}">{{ activity.title_text }}</a>{% else %}<span class="text-secondary">{{ activity.title_text }}</span>{% endif %}
-                      {% endif %}
-                    </div>
-                    <div class="small text-secondary">
-                      {{ activity.created_at | time_ago }}
-                      {% if activity.is_admin_only %}<span class="badge bg-secondary-lt ms-1" title="Only admins see this">{{ icon("lock") }} Admin only</span>{% endif %}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="card-body text-secondary">No team activity in the last {{ DASHBOARD_ACTIVITY_DAY_COUNT }} days.</div>
-        {% endif %}
-        <div class="card-footer small text-secondary">
-          Last {{ DASHBOARD_ACTIVITY_DAY_COUNT }} days. Repeated activity is grouped into one update per person and day.
-          {% if is_admin(current_user) %}Restricted activity is shown as an admin-only summary, without private data details.{% else %}Only Public folder data and folder updates are shared here.{% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="card mb-3" id="kategori">
-    <div class="card-header">
-      <h3 class="card-title">{{ icon("folder") }} Folders</h3>
-      <div class="card-actions">
-        <a href="{{ url_for('categories.index') }}" class="btn btn-sm">{{ icon("settings") }} Manage</a>
-      </div>
-    </div>
-    {% if dashboard_dict.forum_row_list %}
-      {{ category_forum(dashboard_dict.forum_row_list) }}
-    {% else %}
-      <div class="card-body text-secondary">No active folders yet.</div>
-    {% endif %}
-  </div>
-
-  <div class="row row-deck row-cards mt-1">
-    <div class="col-lg-6">
-      <div class="card">
-        <div class="card-header">
-          <h3 class="card-title">{{ icon("audit") }} Your Recent Activity</h3>
         </div>
         {% if dashboard_dict.recent_activity_list %}
           <div class="list-group list-group-flush">
@@ -257,8 +205,24 @@
         {% endif %}
       </div>
     </div>
+  </div>
 
-    <div class="col-lg-6">
+  <div class="card mb-3" id="kategori">
+    <div class="card-header">
+      <h3 class="card-title">{{ icon("folder") }} Folders</h3>
+      <div class="card-actions">
+        <a href="{{ url_for('categories.index') }}" class="btn btn-sm">{{ icon("settings") }} Manage</a>
+      </div>
+    </div>
+    {% if dashboard_dict.forum_row_list %}
+      {{ category_forum(dashboard_dict.forum_row_list) }}
+    {% else %}
+      <div class="card-body text-secondary">No active folders yet.</div>
+    {% endif %}
+  </div>
+
+  <div class="row row-deck row-cards mt-1">
+    <div class="col-12">
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">{{ icon("group") }} Your Groups</h3>

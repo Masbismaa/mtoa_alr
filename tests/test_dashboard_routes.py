@@ -1,7 +1,6 @@
 """Test halaman Daftar Link (search, filter, copy, truncate, pagination) + Dashboard yg sekarang cuma ringkasan."""
 from app.services import entry_table_service
-from app.services.access_entry_service import create_access_entry, update_access_entry
-from app.services.dashboard_service import list_team_activity
+from app.services.access_entry_service import create_access_entry
 from app.utils.constants import VISIBILITY_PRIVATE
 from tests.conftest import entry_place
 
@@ -98,71 +97,12 @@ def test_entry_list_heading_shows_scope(logged_in_client, registered_user, categ
     assert "Search results: 0" in logged_in_client.get("/entries/?q=zzzz").get_data(as_text=True)
 
 
-def test_team_activity_groups_public_links(app, registered_user, admin_user, category_dict):
-    for number in range(3):
-        create_access_entry(admin_user, build_entry_dict(
-            category_dict["Public"], f"Shared portal {number}", f"https://shared-{number}.example",
-        ))
-    activity = list_team_activity(registered_user)
-    assert len(activity) == 1
-    assert activity[0]["text"] == "added 3 public data"
-    assert activity[0]["actor_name"] == admin_user.full_name
-    assert activity[0]["entry_id"] is None
-    assert activity[0]["is_admin_only"] is False
-
-
-def test_team_activity_does_not_publish_private_history(app, registered_user, other_user, category_dict):
-    entry = create_access_entry(other_user, build_entry_dict(
-        "Web", "Secret private title", "https://private-history.example",
-    ))
-    update_access_entry(other_user, entry, build_entry_dict(
-        "Web", "Now public", entry.url, visibility="public",
-    ))
-    assert list_team_activity(registered_user) == []
-
-
-def test_team_activity_hides_links_made_private(app, registered_user, admin_user, category_dict):
-    entry = create_access_entry(admin_user, build_entry_dict(
-        "Web", "Former public portal", "https://formerly-public.example", visibility="public",
-    ))
-    update_access_entry(admin_user, entry, build_entry_dict("Web", entry.title, entry.url))
-    assert list_team_activity(registered_user) == []
-
-
-def test_admin_activity_only_summarizes_private_links(app, admin_user, other_user, category_dict):
-    create_access_entry(other_user, build_entry_dict(
-        "Web", "Secret private title", "https://admin-summary.example",
-        username="private.user", access_note="Login via SSO",
-    ))
-    activity = [item for item in list_team_activity(admin_user) if item["text"] == "added data"]
-    assert len(activity) == 1
-    assert activity[0]["is_admin_only"] is True
-    assert activity[0]["title_text"] == ""
-    assert activity[0]["entry_id"] is None
-
-
-def test_login_noise_cannot_displace_public_activity(app, registered_user, other_user, admin_user, category_dict, monkeypatch):
-    from app.services import dashboard_service
-    from app.services.audit_service import log_audit
-    from app.utils.constants import AUDIT_ACTION_LOGIN_FAILED
-
-    monkeypatch.setattr(dashboard_service, "ACTIVITY_SCAN_LIMIT", 3)
-    create_access_entry(admin_user, build_entry_dict(
-        category_dict["Public"], "Shared update", "https://noise-test.example",
-    ))
-    for _ in range(6):
-        log_audit(AUDIT_ACTION_LOGIN_FAILED, "users", user=other_user, is_commit=True)
-    activity = list_team_activity(registered_user)
-    assert len(activity) == 1
-    assert activity[0]["title_text"] == "Shared update"
-
-
-def test_user_entry_does_not_see_admin_activity(app, registered_user, other_user):
-    from app.services.audit_service import log_audit
-    from app.utils.constants import AUDIT_ACTION_PASSWORD_CHANGE
-
-    log_audit(AUDIT_ACTION_PASSWORD_CHANGE, "users", user=other_user, is_commit=True)
-    assert list_team_activity(registered_user) == []
+def test_dashboard_has_no_team_activity(logged_in_client, admin_client, category_dict):
+    """Positive: Team Activity udah dihapus, Your Recent Activity naik ke baris atas (sebelum Folders)."""
+    for client in (logged_in_client, admin_client):
+        html_text = client.get("/dashboard/").get_data(as_text=True)
+        assert "Team Activity" not in html_text
+        assert html_text.index("Your Recent Activity") < html_text.index('id="kategori"') < html_text.index("Your Groups")
 
 
 def test_recent_activity_shows_names(logged_in_client, registered_user, category_dict):

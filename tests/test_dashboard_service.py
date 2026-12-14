@@ -61,4 +61,4 @@ def test_dashboard_empty_data(app, registered_user):
     assert dashboard_dict["down_count"] == 0
     assert dashboard_dict["unknown_count"] == 0
     assert dashboard_dict["own_down_entry_list"] == []
-    assert dashboard_dict["team_activity_list"] == []
+    assert "team_activity_list" not in dashboard_dict
