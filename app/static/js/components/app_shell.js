@@ -188,16 +188,10 @@
   });
 
   // pesan flash dari server (yg sukses ilang sendiri 5 detik) tetep nempel di status bar.
-  // ga ada pesan baru -> tampilin pesan terakhir dari riwayat
-  const flashList = document.querySelectorAll("[data-flash]");
-  if (flashList.length) {
-    flashList.forEach(function (flashEl) {
-      show(flashEl.querySelector(".flash-text").textContent.trim(), flashEl.dataset.flashCategory);
-    });
-  } else {
-    const lastEntryDict = readHistory().slice(-1)[0];
-    if (lastEntryDict) render(lastEntryDict);
-  }
+  // pindah layar tanpa pesan baru -> status bar balik "Ready", pesan lama cuma ada di riwayat
+  document.querySelectorAll("[data-flash]").forEach(function (flashEl) {
+    show(flashEl.querySelector(".flash-text").textContent.trim(), flashEl.dataset.flashCategory);
+  });
 
   // pesan flash yg dibikin dari JS juga ikut ke status bar
   if (window.AlrFlash) {

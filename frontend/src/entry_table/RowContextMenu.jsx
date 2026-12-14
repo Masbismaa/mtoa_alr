@@ -1,5 +1,5 @@
 // menu klik kanan di baris tabel:
-// Buka, Salin <kolom yg diklik>, Salin baris, Change folder. Panah atas/bawah pindah pilihan, Esc/Tab nutup.
+// Buka, Salin <kolom yg diklik>, Salin baris, Change folder, Delete. Panah atas/bawah pindah pilihan, Esc/Tab nutup.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import Icon from "../shared/Icon.jsx";
 

@@ -1,4 +1,4 @@
-// Nuansa SAP + hapus banyak (admin): centang baris -> Delete selected -> konfirmasi, tombol toolbar (Back, Execute,
+// Nuansa SAP + hapus banyak: centang baris -> Delete selected -> konfirmasi, toolbar bertulisan, Delete di isi folder, tombol toolbar (Back, Execute,
 // Save, Cancel, Exit, Help, Find), shortcut keyboard udah dihapus, Save as Variant / Get Variant, user & jam di status bar.
 // Pake data skenario monitor: e2e.admin punya 60 link Web.
 import { BASE, check, clickSelector, evaluate, login, navigate, path, pressKey, runScenario, screenshot, typeText, waitFor, waitLoad } from "./browser.mjs";
@@ -28,6 +28,24 @@ await runScenario("monitor", async () => {
   await clickSelector(`#confirm_dialog [data-confirm-ok]`);
   check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All data: 50")`, 8000), await headingText());
   check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 data deleted"));
+  const toolbarText = await evaluate(`document.querySelector("#daftar_link .alv-toolbar").innerText`);
+  check("tombol toolbar ada tulisannya", ["Details", "Sort ascending", "Filter", "Export Excel", "Columns", "Change folder", "Delete selected"]
+    .every((label) => toolbarText.includes(label)), toolbarText.replace(/\s+/g, " "));
+  await screenshot("sap_1b_toolbar.png");
+
+  // 1b. isi folder: ada Delete selected + Delete di klik kanan, bukan cuma Change folder
+  const folderUrl = await evaluate(`document.querySelector("#daftar_link tbody td[data-column=category] a").getAttribute("href")`);
+  await navigate(BASE + folderUrl);
+  await waitFor(`${rowCount} > 0`);
+  check("pindah layar -> status bar balik Ready", (await evaluate(`document.querySelector("[data-status-text]").textContent`)) === "Ready");
+  check("isi folder punya Delete selected", await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).some((el) => el.textContent.includes("Delete selected"))`));
+  await evaluate(`document.querySelector("#daftar_link tbody tr[data-row-url] td[data-column=title]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 200, clientY: 300 })); true`);
+  const menuText = await evaluate(`document.querySelector(".row-context-menu")?.innerText || ""`);
+  check("klik kanan di folder ada Delete", menuText.includes("Delete"), menuText.replace(/\s+/g, " "));
+  await pressKey("Escape", "Escape", 27, 0);
+  await screenshot("sap_1c_folder.png");
+  await navigate(BASE + "/entries/?run=1");
+  await waitFor(`${rowCount} === 10`);
 
   // 2. tombol Back di detail balik ke tabel
   const detailUrl = await evaluate(`document.querySelector("#daftar_link tbody tr[data-row-url]").dataset.rowUrl`);

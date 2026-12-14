@@ -393,7 +393,7 @@ def delete_access_entry(user, entry):
     remove_stored_file_list(stored_filename_list)
 
 def delete_access_entry_list(user, entry_id_list):
-    """Admin hapus banyak link yg boleh dia hapus, 1 transaksi. Return jumlahnya."""
+    """Hapus banyak link yg boleh dihapus user, 1 transaksi. Return jumlahnya."""
     entry_list = db.session.execute(
         db.select(AccessEntry)
         .options(*DELETE_LOAD_OPTION_LIST)
