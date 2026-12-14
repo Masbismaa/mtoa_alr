@@ -54,6 +54,7 @@ export function makePayload(overrides = {}) {
     heading: { icon: "link", text: `All links: ${rows.length}`, count_text: null },
     empty: null,
     export_url: "/export?run=1",
+    export_attachment_url: "/export/attachments?run=1",
     bulk_delete_url: null,
     move_folder_url: "/entries/move-folder",
     folder_option_list: [{ id: "", label: "No folder" }, { id: 2, label: "Web › SAP" }, { id: 5, label: "Network" }],

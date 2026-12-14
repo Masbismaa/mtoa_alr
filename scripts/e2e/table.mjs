@@ -1,7 +1,7 @@
 // Tabel link React (Daftar Link & isi kategori): urut, filter kolom, halaman, Back browser, keyboard,
 // menu klik kanan (posisi & Bootstrap), simpan layout, tombol Kembali, sesi habis.
 import {
-  BASE, check, clickSelector, evaluate, login, navigate, pressKey, runScenario, screenshot, typeText, waitFor,
+  BASE, check, clickSelector, evaluate, login, navigate, onEvent, pressKey, runScenario, screenshot, send, typeText, waitFor,
 } from "./browser.mjs";
 
 const rowTitles = `Array.from(document.querySelectorAll("#daftar_link tbody tr[data-row-url] td[data-column=title]")).map((td) => td.textContent)`;
@@ -34,7 +34,17 @@ await runScenario("table", async ({ info }) => {
   check("filter kolom Judul router*", await evaluate(`(${rowTitles}).every((t) => t.startsWith("Router"))`), (await evaluate(rowTitles)).join(","));
   check("panel kriteria isian Judul ikut keisi", (await evaluate(`document.querySelector("#sel_title").value`)) === "router*");
   check("judul jadi Hasil pencarian", (await evaluate(`document.querySelector("#daftar_link .card-title").textContent`)).includes("Search results: 12"));
-  check("tombol export bawa filter", (await evaluate(`document.querySelector("#daftar_link a[href^='/export']").getAttribute("href")`)) === "/export?run=1&sort=title&title=router*");
+  // Export > Data only: request export-nya bawa filter yg lagi kepake (file-nya ga usah disimpen)
+  const exportUrlList = [];
+  onEvent((data) => {
+    if (data.method === "Network.requestWillBeSent" && data.params.request.url.startsWith(BASE + "/export")) exportUrlList.push(data.params.request.url.slice(BASE.length));
+  });
+  await send("Page.setDownloadBehavior", { behavior: "deny" });
+  await evaluate(`Array.from(document.querySelectorAll("#daftar_link .alv-tool")).find((el) => el.textContent.trim() === "Export").click(); true`);
+  await waitFor(`Boolean(document.querySelector('[aria-label="Export menu"]'))`);
+  await evaluate(`Array.from(document.querySelectorAll('[aria-label="Export menu"] [role=menuitem]')).find((el) => el.textContent === "Data only (Excel)").click(); true`);
+  for (let index = 0; index < 20 && !exportUrlList.length; index++) await new Promise((resolve) => setTimeout(resolve, 100));
+  check("Export > Data only bawa filter", exportUrlList[0] === "/export?run=1&sort=title&title=router*", exportUrlList.join());
 
   // pindah halaman + Back browser
   await clickSelector('#daftar_link a.page-link[aria-label="Next page"]');

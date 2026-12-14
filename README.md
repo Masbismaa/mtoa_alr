@@ -235,7 +235,7 @@ Expand a module to view its capabilities.
 | Archive | Move unused links to the archive; archived links stay visible with an Archived badge, are always listed below active links, and can be restored |
 | History | Chronological record of creation and modification per link |
 | Import | Excel template with validated dropdowns; rows are processed in a single all-or-nothing transaction |
-| Export | Excel workbook of the current search result, including a summary sheet |
+| Export | Excel workbook of the current search result, including a summary sheet; optionally a ZIP of their attachments (max 1 GB) |
 
 </details>
 

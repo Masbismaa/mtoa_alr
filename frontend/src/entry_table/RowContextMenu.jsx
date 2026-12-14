@@ -5,7 +5,7 @@ import Icon from "../shared/Icon.jsx";
 
 const SCREEN_MARGIN = 8;
 
-export default function RowContextMenu({ x, y, itemList, onClose }) {
+export default function RowContextMenu({ x, y, itemList, onClose, label = "Row menu" }) {
   const menuRef = useRef(null);
 
   // geser biar ga keluar layar, terus fokus ke pilihan pertama
@@ -61,7 +61,7 @@ export default function RowContextMenu({ x, y, itemList, onClose }) {
       // class app-menu, BUKAN dropdown-menu: lihat komentar .app-menu di static/css/components/table.css
       className="app-menu row-context-menu"
       role="menu"
-      aria-label="Row menu"
+      aria-label={label}
       ref={menuRef}
       style={{ left: x + "px", top: y + "px" }}
       onKeyDown={handleKeyDown}

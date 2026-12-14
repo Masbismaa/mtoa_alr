@@ -27,7 +27,7 @@ export default function AlvToolbar({
   onToggleFilter,
   onApplyFilters,
   hasFilter,
-  exportUrl,
+  exportMenu,
   columnMenu,
   moveFolder,
   bulkDelete,
@@ -54,12 +54,7 @@ export default function AlvToolbar({
         </>
       )}
       <span className="alv-divider" aria-hidden="true" />
-      {exportUrl && (
-        <a href={exportUrl} className="btn alv-tool" title="Export the list to Excel">
-          <Icon name="file_spreadsheet" />
-          <span>Export Excel</span>
-        </a>
-      )}
+      {exportMenu}
       {columnMenu}
       {moveFolder}
       {bulkDelete}
