@@ -1,3 +1,6 @@
+import re
+import tempfile
+import zipfile
 from collections import Counter
 from io import BytesIO
 from pathlib import Path
@@ -5,6 +8,10 @@ from openpyxl import Workbook
 from openpyxl.drawing.image import Image
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from app.extensions import db
+from app.models import Attachment
+from app.security.file_validator import clean_display_filename
+from app.services.attachment_service import get_stored_file_path
 from app.services.category_service import build_category_label
 from app.utils.constants import (
     EXPORT_FORMULA_PREFIX_TUPLE,
@@ -350,3 +357,60 @@ def build_entry_workbook(entry_list, user, filter_text_list):
     workbook.save(buffer)
     buffer.seek(0)
     return buffer
+
+
+# karakter yg ga boleh ada di nama file/folder Windows
+ZIP_NAME_FORBIDDEN_PATTERN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+ZIP_TITLE_MAX_LENGTH = 60
+
+
+def clean_zip_name(text, max_length=255):
+    """Nama aman buat file/folder di dalam ZIP: / \\ : dll jadi _ (ga bisa keluar folder, Windows bisa buka)."""
+    return ZIP_NAME_FORBIDDEN_PATTERN.sub("_", text or "")[:max_length].strip(". ") or "file"
+
+
+def list_export_attachment(entry_list):
+    """Lampiran semua data yg diexport, urut per data. Return [(nomor baris Excel, entry, attachment)]."""
+    row_number_dict = {entry.id: row_number for row_number, entry in enumerate(entry_list, start=1)}
+    entry_dict = {entry.id: entry for entry in entry_list}
+    attachment_list = db.session.execute(
+        db.select(Attachment).where(Attachment.access_entry_id.in_(list(entry_dict))).order_by(Attachment.id)
+    ).scalars().all() if entry_dict else []
+    return sorted(
+        ((row_number_dict[item.access_entry_id], entry_dict[item.access_entry_id], item) for item in attachment_list),
+        key=lambda item: item[0],
+    )
+
+
+def build_attachment_zip(attachment_row_list):
+    """ZIP lampiran: folder "0001 - Judul" (nomornya = kolom No di Excel). Return (file temp, jumlah file)."""
+    zip_file = tempfile.TemporaryFile()
+    file_count = 0
+    missing_line_list = []
+    with zipfile.ZipFile(zip_file, "w", zipfile.ZIP_DEFLATED) as archive:
+        used_name_set = set()
+        for row_number, entry, attachment in attachment_row_list:
+            folder_name = f"{row_number:04d} - {clean_zip_name(entry.title, ZIP_TITLE_MAX_LENGTH)}"
+            file_path = get_stored_file_path(attachment.stored_filename)
+            if not file_path.is_file():
+                missing_line_list.append(f"{folder_name}: {attachment.original_filename}")
+                continue
+            # nama file kembar di 1 data -> "laporan (2).pdf"
+            base_name = clean_zip_name(clean_display_filename(attachment.original_filename))
+            stem, dot, extension = base_name.rpartition(".")
+            if not dot:
+                stem, extension = base_name, ""
+            zip_name, copy_number = f"{folder_name}/{base_name}", 2
+            while zip_name.lower() in used_name_set:
+                zip_name = f"{folder_name}/{stem} ({copy_number}){dot}{extension}"
+                copy_number += 1
+            used_name_set.add(zip_name.lower())
+            archive.write(file_path, zip_name)
+            file_count += 1
+        if not attachment_row_list:
+            archive.writestr("no_attachments.txt", "The exported data has no attachments.\n")
+        if missing_line_list:
+            archive.writestr("missing_files.txt", "These attachments were not found on the server:\n"
+                             + "\n".join(missing_line_list) + "\n")
+    zip_file.seek(0)
+    return zip_file, file_count

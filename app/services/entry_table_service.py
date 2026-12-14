@@ -198,6 +198,8 @@ def build_entry_table_payload(user, args, scope):
         "heading": build_heading(scope, pagination.total, is_filtered),
         "empty": build_empty_state(user, scope, query_dict, is_filtered) if not pagination.items else None,
         "export_url": url_for("main.export_entries", **query_dict) if has_export else None,
+        # Export > With attachments: Excel di atas + ZIP lampiran dari data yg sama
+        "export_attachment_url": url_for("main.export_attachments", **query_dict) if has_export else None,
         # hapus banyak: tiap user cuma bisa centang data yg boleh dia hapus, dicek lagi di server pas dihapus
         "bulk_delete_url": url_for("entries.bulk_delete"),
         "move_folder_url": url_for("entries.move_folder"),

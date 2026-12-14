@@ -43,7 +43,7 @@ describe("tampilan awal", () => {
     render(<EntryTable initialPayload={makePayload()} />);
     expect(screen.getByText("All links: 3")).toBeInTheDocument();
     expect(getRowList()).toHaveLength(3);
-    expect(screen.getByRole("link", { name: /Export Excel/ })).toHaveAttribute("href", "/export?run=1");
+    expect(screen.getByRole("button", { name: /Export/ })).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -542,5 +542,64 @@ describe("toolbar ALV", () => {
     render(<EntryTable initialPayload={payload} />);
     expect(screen.getByRole("searchbox", { name: "Filter Title" })).toHaveValue("portal*");
     localStorage.removeItem("alr_alv_filter_shown");
+  });
+});
+
+describe("Export: data only / with attachments", () => {
+  function xlsxResponse(filename) {
+    return new Response(new Blob(["xlsx"]), {
+      status: 200,
+      headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename=${filename}` },
+    });
+  }
+
+  beforeEach(() => {
+    navigateTo.mockClear();
+    window.AlrStatusBar = { show: vi.fn() };
+    URL.createObjectURL = vi.fn(() => "blob:excel");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it("Data only -> langsung buka URL export Excel, ga ada fetch", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EntryTable initialPayload={makePayload()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Export/ }));
+    const menuEl = screen.getByRole("menu", { name: "Export menu" });
+    expect(within(menuEl).getAllByRole("menuitem").map((itemEl) => itemEl.textContent))
+      .toEqual(["Data only (Excel)", "With attachments (Excel + ZIP)"]);
+    await userEvent.click(within(menuEl).getByRole("menuitem", { name: "Data only (Excel)" }));
+    expect(navigateTo).toHaveBeenCalledWith("/export?run=1");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("With attachments -> Excel di-download dulu (nama dari server), baru ZIP", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => xlsxResponse("ALR_UE_2026-12-14-V3.xlsx")));
+    const clickedList = [];
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () { clickedList.push(this.download); });
+    render(<EntryTable initialPayload={makePayload()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Export/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "With attachments (Excel + ZIP)" }));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/export/attachments?run=1"));
+    expect(clickedList).toEqual(["ALR_UE_2026-12-14-V3.xlsx"]);
+    expect(fetch).toHaveBeenCalledWith("/export?run=1", { credentials: "same-origin" });
+    clickSpy.mockRestore();
+  });
+
+  it("sesi habis (dilempar ke login) -> ZIP ga di-download, status bar kasih tau", async () => {
+    const loginResponse = new Response("<html>login</html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    Object.defineProperty(loginResponse, "redirected", { value: true });
+    vi.stubGlobal("fetch", vi.fn(async () => loginResponse));
+    render(<EntryTable initialPayload={makePayload()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Export/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "With attachments (Excel + ZIP)" }));
+    await waitFor(() => expect(window.AlrStatusBar.show).toHaveBeenCalledWith(
+      "Your login session expired, reload the page and log in again", "danger", true));
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("tanpa export_url ga ada tombol Export", () => {
+    render(<EntryTable initialPayload={makePayload({ export_url: null, export_attachment_url: null })} />);
+    expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
   });
 });

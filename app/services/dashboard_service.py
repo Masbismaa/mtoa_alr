@@ -52,6 +52,7 @@ ACTIVITY_TEXT_DICT = {
     (AUDIT_ACTION_PASSWORD_CHANGE, "users"): ActivityText("changed their password", "changed their password {count} times", True),
     (AUDIT_ACTION_LOGIN_FAILED, "users"): ActivityText("failed to log in", "failed to log in {count} times", True),
     (AUDIT_ACTION_EXPORT, "access_entries"): ActivityText("exported data to Excel", "exported data to Excel {count} times", True),
+    (AUDIT_ACTION_EXPORT, "attachments"): ActivityText("downloaded attachments (ZIP)", "downloaded attachments (ZIP) {count} times", True),
     (AUDIT_ACTION_IMPORT, "access_entries"): ActivityText("imported data from Excel", "imported data from Excel {count} times", True),
 }
 # audit log yg dibaca buat feed dibatesin (feed cuma nampilin beberapa baris hasil gabungan)

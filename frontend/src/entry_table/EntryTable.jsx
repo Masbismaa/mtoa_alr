@@ -16,6 +16,7 @@ import { showStatus } from "../shared/statusBar.js";
 import AlvToolbar from "./AlvToolbar.jsx";
 import ColumnMenu from "./ColumnMenu.jsx";
 import EmptyState from "./EmptyState.jsx";
+import ExportMenu from "./ExportMenu.jsx";
 import MoveFolderDialog from "./MoveFolderDialog.jsx";
 import Pagination from "./Pagination.jsx";
 import RowContextMenu from "./RowContextMenu.jsx";
@@ -253,7 +254,9 @@ export default function EntryTable({ initialPayload }) {
           onToggleFilter={toggleFilterShown}
           onApplyFilters={() => { if (applyFiltersRef.current) applyFiltersRef.current(); }}
           hasFilter={visibleColumns.some((column) => column.filter)}
-          exportUrl={payload.export_url}
+          exportMenu={payload.export_url && (
+            <ExportMenu exportUrl={payload.export_url} attachmentUrl={payload.export_attachment_url} />
+          )}
           columnMenu={(
             <ColumnMenu
               tableKey={payload.table_key}

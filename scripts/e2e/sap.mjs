@@ -29,9 +29,14 @@ await runScenario("monitor", async () => {
   check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All data: 50")`, 8000), await headingText());
   check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 data deleted"));
   const toolbarText = await evaluate(`document.querySelector("#daftar_link .alv-toolbar").innerText`);
-  check("tombol toolbar ada tulisannya", ["Details", "Ascending", "Descending", "Filter", "Apply", "Export Excel", "Columns", "Change folder", "Delete"]
+  check("tombol toolbar ada tulisannya", ["Details", "Ascending", "Descending", "Filter", "Apply", "Export", "Columns", "Change folder", "Delete"]
     .every((label) => toolbarText.includes(label)), toolbarText.replace(/\s+/g, " "));
   await screenshot("sap_1b_toolbar.png");
+  await evaluate(`Array.from(document.querySelectorAll("#daftar_link .alv-tool")).find((el) => el.textContent.trim() === "Export").click(); true`);
+  await waitFor(`Boolean(document.querySelector('[aria-label="Export menu"]'))`);
+  const exportMenuText = await evaluate(`document.querySelector('[aria-label="Export menu"]').innerText.replace(/\\s+/g, " ")`);
+  check("Export -> pilihan Data only / With attachments", exportMenuText === "Data only (Excel) With attachments (Excel + ZIP)", exportMenuText);
+  await pressKey("Escape", "Escape", 27, 0);
 
   // 1b. isi folder: ada tombol Delete (toolbar 1 baris) + Delete di klik kanan, bukan cuma Change folder
   const folderUrl = await evaluate(`document.querySelector("#daftar_link tbody td[data-column=category] a").getAttribute("href")`);

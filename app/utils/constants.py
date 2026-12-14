@@ -262,6 +262,7 @@ AUDIT_ENTITY_LABEL_DICT = {
     "users": "User",
     "user_preferences": "Display Preferences",
     "access_entries": "Data",
+    "attachments": "Attachment",
     "groups": "Group",
     "group_members": "Group Member",
     "group_entries": "Group Data",
@@ -314,3 +315,7 @@ BULK_MOVE_MAX_COUNT = 100
 IMPORT_MAX_ROW_COUNT = 500
 EXPORT_FORMULA_PREFIX_TUPLE = ("=", "+", "-", "@", "\t","\r")
 XLSX_MIMETYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+# export lampiran (ZIP): batas total ukuran file asli biar server ga kehabisan disk / kelamaan
+EXPORT_ATTACHMENT_MAX_BYTES = 1024 * 1024 * 1024
+EXPORT_ENTITY_ENTRY = "access_entries"
+EXPORT_ENTITY_ATTACHMENT = "attachments"
