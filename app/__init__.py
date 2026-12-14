@@ -244,9 +244,7 @@ def register_template_helpers(app):
         return list_selection_variant(user, request.path) if user.is_authenticated else []
 
     from app.utils.request_helper import get_current_user
-    from app.utils.constants import (
-        DASHBOARD_ACTIVITY_DAY_COUNT, ROLE_ADMIN,
-    )
+    from app.utils.constants import ROLE_ADMIN
     from app.utils.vite_manifest import vite_tags
     # dipake template buat nampilin/nyembunyiin tombol sesuai akses
     app.jinja_env.globals.update(
@@ -254,7 +252,6 @@ def register_template_helpers(app):
         list_screen_variant=list_screen_variant,
         # tag script komponen React hasil build (frontend/), misal {{ vite_tags("entry_table") }}
         vite_tags=vite_tags,
-        DASHBOARD_ACTIVITY_DAY_COUNT=DASHBOARD_ACTIVITY_DAY_COUNT,
         ROLE_ADMIN=ROLE_ADMIN,
     )
 

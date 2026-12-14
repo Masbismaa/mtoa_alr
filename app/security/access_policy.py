@@ -6,7 +6,6 @@ from app.models import AccessEntry, Group, GroupEntry, GroupEntryViewer, GroupMe
 from app.utils.constants import (
     GROUP_MEMBER_STATUS_ACTIVE,
     ROLE_ADMIN,
-    VISIBILITY_PRIVATE,
     VISIBILITY_PUBLIC,
 )
 
@@ -91,12 +90,6 @@ def is_admin(user):
     """True kalau user ber-role admin."""
     return user.role == ROLE_ADMIN
 
-def is_private_audit_data(audit_log):
-    """True kalau isi audit log ini data Private (sebelum atau sesudah berubah)."""
-    return any(
-        (data_dict or {}).get("visibility") == VISIBILITY_PRIVATE
-        for data_dict in (audit_log.old_data, audit_log.new_data)
-    )
 
 def can_view_audit_data(user, audit_log):
     """Isi perubahan cuma buat admin (termasuk data Private orang lain, sama kayak aturan lihat link)."""

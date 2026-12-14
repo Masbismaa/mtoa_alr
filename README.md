@@ -80,9 +80,9 @@ Select a group to expand it. Images adapt to the active GitHub theme.
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset=".github/assets/dashboard-admin-dark.png">
-        <img src=".github/assets/dashboard-admin-light.png" alt="Administrator: System overview, administrative tasks, and complete team activity" width="100%">
+        <img src=".github/assets/dashboard-admin-light.png" alt="Administrator: System overview, administrative tasks, and recent activity" width="100%">
       </picture>
-      <p align="center"><b>Administrator</b><br><sub>System overview, administrative tasks, and complete team activity</sub></p>
+      <p align="center"><b>Administrator</b><br><sub>System overview, administrative tasks, and recent activity</sub></p>
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -262,7 +262,7 @@ Expand a module to view its capabilities.
 | Administrator | User totals, locked and inactive accounts, link availability, last check time, and an administrative task list |
 | User Entry | Personal metrics, items requiring attention, and an onboarding guide |
 
-Every role includes a **team activity feed**. Repeated actions are consolidated into a single entry per person per day to keep the feed concise. Regular users see public activity only; account and security events are restricted to administrators.
+Every role includes **Your Recent Activity**, the user's own latest actions from the audit log. Administrators open the full Audit Logs from the same card.
 
 </details>
 

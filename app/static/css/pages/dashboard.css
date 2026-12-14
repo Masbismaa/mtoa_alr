@@ -9,16 +9,3 @@
 .dashboard-stat .h2 {
   line-height: 1.1;
 }
-
-/* feed aktivitas tim: avatar & teks sejajar atas */
-.team-activity .avatar {
-  margin-top: 0.125rem;
-}
-
-.team-activity-content {
-  min-width: 0;
-}
-
-.team-activity-summary {
-  overflow-wrap: anywhere;
-}

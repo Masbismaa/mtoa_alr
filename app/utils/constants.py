@@ -272,8 +272,6 @@ AUDIT_ENTITY_LABEL_DICT = {
 }
 
 # dashboard: batas feed aktivitas & daftar link Down
-DASHBOARD_ACTIVITY_DAY_COUNT = 7
-DASHBOARD_TEAM_ACTIVITY_LIMIT = 8
 DASHBOARD_ATTENTION_LIMIT = 5
 # folder Favorites di Easy Access: sisanya dibuka lewat Search Links filter Favorites
 EASY_ACCESS_FAVORITE_LIMIT = 20
