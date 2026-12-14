@@ -3,7 +3,7 @@
 {% from "components/user_menu.html" import user_menu with context %}
 {# bagian atas jendela ala SAP GUI (layar besar), 2 baris:
    1. menu bar: Overview/Data/Manage/Administration (dari sidebar), lonceng + profil di kanan
-   2. toolbar sistem: Enter + command field (kode transaksi), Save/Back/Exit/Cancel, Find, Help/Customize
+   2. toolbar sistem: Back/Exit/Cancel, Find, Help/Customize (Save cuma di toolbar layar, deket form)
    tombol standar pake URL yg sama kayak toolbar aplikasi (variabel dari layouts/app_base.html).
    sengaja ga pake class navbar-expand, biar Tabler ga nyembunyiin sidebar #}
 {% macro menu_link(url, label, icon_name="") %}
@@ -13,12 +13,12 @@
     <span class="dropdown-item disabled" aria-disabled="true">{% if icon_name %}{{ icon(icon_name, "dropdown-item-icon") }}{% endif %}{{ label }}</span>
   {% endif %}
 {% endmacro %}
-{# tombol ikon toolbar sistem #}
+{# tombol toolbar sistem: ikon + tulisan pendek, biar user ga perlu nebak arti ikonnya #}
 {% macro system_link(url, icon_name, label, title, tone) %}
   {% if url %}
-    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}">{{ icon(icon_name) }}</a>
+    <a href="{{ url }}" class="btn btn-icon app-system-btn app-tone-{{ tone }}" title="{{ title }}" aria-label="{{ label }}"{% if label == "Back" %} data-screen-back{% endif %}>{{ icon(icon_name) }}<span class="app-system-label">{{ label }}</span></a>
   {% else %}
-    <span class="btn btn-icon app-system-btn app-tone-{{ tone }} disabled" aria-disabled="true" aria-label="{{ label }}" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}</span>
+    <span class="btn btn-icon app-system-btn app-tone-{{ tone }} disabled" aria-disabled="true" aria-label="{{ label }}" title="{{ label }} is not available on this screen">{{ icon(icon_name) }}<span class="app-system-label">{{ label }}</span></span>
   {% endif %}
 {% endmacro %}
 
@@ -31,7 +31,9 @@
     {# isinya sama persis dgn sidebar (sidebar_section_list), menu yg dikunci ga ikut. Bagian yg isinya dikunci semua ga ditampilin #}
     {% for section in sidebar_section_list if section.item_list | rejectattr("is_locked") | list %}
       <div class="dropdown">
-        <button type="button" class="app-menubar-item" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">{{ section.title }}</button>
+        {# bagian menu tempat halaman ini berada ditandain, biar user tau lagi di mana #}
+        {% set is_current_section = nav_path and nav_path[0] == section.title %}
+        <button type="button" class="app-menubar-item{% if is_current_section %} is-current{% endif %}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">{{ section.title }}{% if is_current_section %}<span class="visually-hidden"> (current section)</span>{% endif %}</button>
         <div class="dropdown-menu">
           {% for nav_item in section.item_list if not nav_item.is_locked %}
             {% if nav_item.child_list %}
@@ -57,19 +59,13 @@
   </nav>
 
   <div class="app-systembar" role="toolbar" aria-label="System toolbar">
-    {% if toolbar_save_form %}
-      <button type="submit" form="{{ toolbar_save_form }}" class="btn btn-icon app-system-btn app-tone-blue" title="Save changes" aria-label="Save">{{ icon("save") }}</button>
-    {% else %}
-      <span class="btn btn-icon app-system-btn disabled" aria-disabled="true" aria-label="Save" title="Save is not available on this screen">{{ icon("save") }}</span>
-    {% endif %}
-    <span class="app-systembar-divider" aria-hidden="true"></span>
-    {{ system_link(toolbar_back_url, "back_circle", "Back", "Back to the previous screen", "green") }}
+    {{ system_link(toolbar_back_url, "back_circle", "Back", "Back one level up (Help explains where)", "green") }}
     {{ system_link(toolbar_exit_url, "exit_circle", "Exit", "Exit this screen to Home", "orange") }}
     {{ system_link(toolbar_cancel_url, "cancel_circle", "Cancel", "Discard changes & close this screen", "red") }}
     <span class="app-systembar-divider" aria-hidden="true"></span>
-    <button type="button" class="btn btn-icon app-system-btn" data-system-find title="Find" aria-label="Find">{{ icon("find") }}</button>
+    <button type="button" class="btn btn-icon app-system-btn" data-system-find title="Find" aria-label="Find">{{ icon("find") }}<span class="app-system-label">Find</span></button>
     <span class="app-systembar-divider" aria-hidden="true"></span>
-    <button type="button" class="btn btn-icon app-system-btn app-tone-blue" data-help-open aria-haspopup="dialog" title="Help for this screen" aria-label="Help">{{ icon("help") }}</button>
-    <button type="button" class="btn btn-icon app-system-btn" data-bs-toggle="offcanvas" data-bs-target="#theme_customizer" aria-controls="theme_customizer" title="Customize appearance" aria-label="Customize appearance">{{ icon("customize") }}</button>
+    <button type="button" class="btn btn-icon app-system-btn app-tone-blue" data-help-open aria-haspopup="dialog" title="Help for this screen" aria-label="Help">{{ icon("help") }}<span class="app-system-label">Help</span></button>
+    <button type="button" class="btn btn-icon app-system-btn" data-bs-toggle="offcanvas" data-bs-target="#theme_customizer" aria-controls="theme_customizer" title="Customize appearance" aria-label="Customize appearance">{{ icon("customize") }}<span class="app-system-label">Appearance</span></button>
   </div>
 </header>

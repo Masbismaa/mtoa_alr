@@ -96,9 +96,9 @@ Pilih salah satu kelompok untuk membukanya. Gambar menyesuaikan tema GitHub yang
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="assets/login-dark.png">
-        <img src="assets/login-light.png" alt="Masuk: Langkah 1 dari 2: verifikasi kata sandi sebelum kode sekali pakai" width="100%">
+        <img src="assets/login-light.png" alt="Masuk: email perusahaan dan kata sandi" width="100%">
       </picture>
-      <p align="center"><b>Masuk</b><br><sub>Langkah 1 dari 2: verifikasi kata sandi sebelum kode sekali pakai</sub></p>
+      <p align="center"><b>Masuk</b><br><sub>Email perusahaan dan kata sandi</sub></p>
     </td>
   </tr>
 </table>
@@ -292,7 +292,7 @@ Setiap peran dilengkapi **umpan aktivitas tim**. Tindakan yang berulang digabung
 <br>
 
 - Akun dibuat administrator untuk domain email perusahaan dan diaktifkan pemiliknya melalui tautan yang dikirim lewat email
-- Masuk dua langkah: kata sandi, kemudian kode sekali pakai yang dikirim melalui email
+- Masuk dengan email dan kata sandi; kode sekali pakai lewat email hanya dipakai untuk pemulihan kata sandi
 - Pemulihan kata sandi, penggantian kata sandi, dan pemeliharaan profil
 - Notifikasi dalam aplikasi untuk undangan dan perubahan keanggotaan grup, upaya masuk yang diblokir, dan penggantian kata sandi
 - Tema terang dan gelap, warna aksen, pilihan huruf, dan tata letak ringkas
@@ -486,14 +486,9 @@ Mengirim tautan baru membuat tautan sebelumnya tidak berlaku. Tidak ada halaman 
 sequenceDiagram
     actor U as Pengguna
     participant A as ALR
-    participant E as Email
     U->>A: Email dan kata sandi
     A->>A: Verifikasi hash Argon2id<br/>kunci akun setelah 3 kali gagal
-    A->>E: Kode sekali pakai
-    A-->>U: Isian kode (respons identik untuk email tidak terdaftar)
-    U->>A: Kode enam digit
-    A->>A: Validasi hash, jumlah percobaan, dan masa berlaku
-    A-->>U: Sesi berversi dibuat
+    A-->>U: Sesi berversi dibuat (pesan galat identik untuk email tidak terdaftar)
 ```
 
 </details>
@@ -572,7 +567,7 @@ flowchart LR
 |---|---|
 | Kebocoran basis data | Tidak ada kredensial yang disimpan (catatan akses cuma petunjuk); kata sandi di-hash dengan Argon2id; kode sekali pakai disimpan sebagai hash |
 | Enumerasi akun | Proses masuk dan pemulihan kata sandi memberikan respons identik untuk email terdaftar maupun tidak; tidak ada halaman pendaftaran mandiri |
-| Serangan brute force | Pembatasan laju per IP dan per email; tiga kali salah kata sandi atau kode mengunci akun selama 15 menit, dan administrator dapat membukanya lebih awal |
+| Serangan brute force | Pembatasan laju per IP dan per email; tiga kali salah kata sandi mengunci akun selama 15 menit, dan administrator dapat membukanya lebih awal |
 | Pembajakan sesi | Sesi berversi; penggantian atau pemulihan kata sandi mencabut seluruh sesi lain |
 | Akses data tanpa izin | Satu predikat visibilitas untuk seluruh kueri; data yang tidak dapat diakses menghasilkan 404 |
 | Cross-site scripting | Sanitasi input dan Content Security Policy yang hanya mengizinkan skrip milik aplikasi |

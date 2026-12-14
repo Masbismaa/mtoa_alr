@@ -10,31 +10,21 @@ THEME_MODE_DARK = "dark"
 THEME_MODE_LIST = [THEME_MODE_LIGHT, THEME_MODE_DARK]
 DEFAULT_FONT_FAMILY = "system"
 
-# Kategori default yang di-seed ke tabel categories
+# Folder bawaan yang di-seed: satu folder Public bersama, isinya bisa dilihat semua akun
+PUBLIC_FOLDER_NAME = "Public"
 DEFAULT_CATEGORY_LIST = [
-    {"name": "Web", "description": "Web-based application links (URL)"},
-    {"name": "Application", "description": "Desktop or internal applications"},
-    {"name": "Network", "description": "Network devices (Address & Port)"},
-    {"name": "General", "description": "Other access that doesn't fit the categories above"},
+    {"name": PUBLIC_FOLDER_NAME, "description": "Data here can be viewed by every account. Only admins can add data"},
 ]
 
-# nama kategori bawaan: ga bisa di ganti nama, dinonaktifkan, atau dihapus (Aturan formnya nempel ke nama)
+# folder bawaan: ga bisa di ganti nama, dinonaktifkan, atau dihapus
 DEFAULT_CATEGORY_NAME_SET = {category["name"] for category in DEFAULT_CATEGORY_LIST}
 MIN_CATEGORY_NAME_LENGTH = 2
 MAX_CATEGORY_NAME_LENGTH = 50
 MAX_CATEGORY_DESCRIPTION_LENGTH = 255
 
-# kategori bertingkat: utama + 3 tingkat sub
-MAX_CATEGORY_DEPTH = 4
+# folder bertingkat: utama + 3 tingkat sub
+MAX_CATEGORY_DEPTH = 3
 CATEGORY_PATH_SEPARATOR = " › "
-# ikon & warna kategori utama di tampilan forum, kategori lain pake gaya default
-CATEGORY_STYLE_DICT = {
-    "Web": {"icon": "globe", "color_class": "bg-blue"},
-    "Application": {"icon": "apps", "color_class": "bg-green"},
-    "Network": {"icon": "network", "color_class": "bg-orange"},
-    "General": {"icon": "file", "color_class": "bg-purple"},
-}
-DEFAULT_CATEGORY_STYLE = {"icon": "category", "color_class": "bg-secondary"}
 
 # Audit log: jenis aksi yg boleh dicatat
 AUDIT_ACTION_CREATE = "create"
@@ -70,7 +60,7 @@ MASKED_VALUE = "********"
 MAX_TEXT_LENGTH = 1000
 MIN_PASSWORD_LENGTH = 8
 
-# Login & OTP: salah password/OTP sekian kali -> akun dikunci
+# Login: salah password sekian kali -> akun dikunci
 LOGIN_MAX_FAILED_COUNT = 3
 LOGIN_LOCK_MINUTES = 15
 # kode lupa password ke satu email maksimal sekian kali per sekian menit (anti spam kotak masuk orang)
@@ -83,7 +73,7 @@ RESET_CODE_DAILY_MAX_COUNT = 10
 # link aktivasi akun dari admin berlaku sekian jam
 ACTIVATION_LINK_EXPIRE_HOURS = 24
 
-# aturan OTP
+# aturan OTP (kode lupa password)
 OTP_LENGTH = 6
 OTP_EXPIRE_MINUTES = 5
 OTP_MAX_ATTEMPT_COUNT = 5
@@ -93,16 +83,13 @@ OTP_RESEND_COOLDOWN_SECONDS = 60
 OTP_DELIVERY_CONSOLE = "console"
 OTP_DELIVERY_SMTP = "smtp"
 
-# isi tabel otp_codes dibedain lewat kolom purpose: OTP login, kode lupa password, token link aktivasi akun
-OTP_PURPOSE_LOGIN = "login"
+# isi tabel otp_codes dibedain lewat kolom purpose: kode lupa password, token link aktivasi akun
 OTP_PURPOSE_RESET = "reset"
 OTP_PURPOSE_ACTIVATION = "activation"
 
 # batas panjang password (argon2 lemot kalau inputnya kepanjangan)
 MAX_PASSWORD_LENGTH = 128
 
-# nama key di session buat nyimpen user yg lagi nunggu isi OTP
-SESSION_PENDING_USER_KEY = "pending_user_id"
 # lupa password yg lagi nunggu kode: {"email", "sent_at", "attempt_count"}
 SESSION_PASSWORD_RESET_KEY = "password_reset"
 
@@ -119,11 +106,10 @@ FONT_FAMILY_KEY_LIST = [option["key"] for option in FONT_FAMILY_OPTION_LIST]
 # label role yg tampil di UI
 ROLE_LABEL_DICT = {ROLE_ADMIN: "Admin", ROLE_USER_ENTRY: "User Entry"}
 
-# Access Entry
+# Access Entry: diisi otomatis dari folder (folder Public = public), user ga milih
 VISIBILITY_PUBLIC = "public"
 VISIBILITY_PRIVATE = "private"
 VISIBILITY_LIST = [VISIBILITY_PUBLIC, VISIBILITY_PRIVATE]
-VISIBILITY_LABEL_DICT = {VISIBILITY_PUBLIC: "Public", VISIBILITY_PRIVATE: "Private"}
 
 # status link (diisi pengecekan otomatis lewat command check-links)
 LINK_STATUS_UNKNOWN = "unknown"
@@ -151,23 +137,35 @@ MONITOR_STALL_WARNING_SECONDS = 120
 LINK_CHECK_USER_AGENT = "ALR-LinkCheck/1.0"
 LINK_STATUS_NOTE_MAX_LENGTH = 255
 
-# nama kategori default (harus sama dengan DEFAULT_CATEGORY_LIST)
-CATEGORY_NAME_WEB = "Web"
-CATEGORY_NAME_APPLICATION = "Application"
-CATEGORY_NAME_NETWORK = "Network"
-CATEGORY_NAME_GENERAL = "General"
+# Type link: nentuin field mana yg ada di form (terpisah dari folder)
+TYPE_WEB = "Web"
+TYPE_APPLICATION = "Application"
+TYPE_NETWORK = "Network"
+TYPE_GENERAL = "General"
+TYPE_LIST = [TYPE_WEB, TYPE_APPLICATION, TYPE_NETWORK, TYPE_GENERAL]
+TYPE_DESCRIPTION_DICT = {
+    TYPE_WEB: "Web-based application links (URL)",
+    TYPE_APPLICATION: "Desktop or internal applications",
+    TYPE_NETWORK: "Network devices (Address & Port)",
+    TYPE_GENERAL: "Other access that doesn't fit the types above",
+}
+# ikon & warna tiap type
+TYPE_STYLE_DICT = {
+    TYPE_WEB: {"icon": "globe", "color_class": "bg-blue"},
+    TYPE_APPLICATION: {"icon": "apps", "color_class": "bg-green"},
+    TYPE_NETWORK: {"icon": "network", "color_class": "bg-orange"},
+    TYPE_GENERAL: {"icon": "file", "color_class": "bg-purple"},
+}
 
-# field khusus per kategori
+# field khusus per type
 CATEGORY_SPECIFIC_FIELD_LIST = ["url", "address", "port"]
 ACCESS_FIELD_LIST = ["username", "access_note"]
-CATEGORY_FIELD_RULE_DICT = {
-    CATEGORY_NAME_WEB: {"field_list": ["url"], "required_field_list": ["url"], "has_custom_field": False, "has_access_field": True},
-    CATEGORY_NAME_APPLICATION: {"field_list": ["url", "address"], "required_field_list": [], "has_custom_field": False, "has_access_field": True},
-    CATEGORY_NAME_NETWORK: {"field_list": ["address", "port"], "required_field_list": ["address"], "has_custom_field": False, "has_access_field": True},
-    CATEGORY_NAME_GENERAL: {"field_list": [], "required_field_list": [], "has_custom_field": True, "has_access_field": False},
+TYPE_FIELD_RULE_DICT = {
+    TYPE_WEB: {"field_list": ["url"], "required_field_list": ["url"], "has_custom_field": False, "has_access_field": True},
+    TYPE_APPLICATION: {"field_list": ["url", "address"], "required_field_list": [], "has_custom_field": False, "has_access_field": True},
+    TYPE_NETWORK: {"field_list": ["address", "port"], "required_field_list": ["address"], "has_custom_field": False, "has_access_field": True},
+    TYPE_GENERAL: {"field_list": [], "required_field_list": [], "has_custom_field": True, "has_access_field": False},
 }
-# kategori baru bikinan admin (nanti) pake aturan ini
-DEFAULT_CATEGORY_FIELD_RULE = {"field_list": ["url", "address", "port"], "required_field_list": [], "has_custom_field": False, "has_access_field": True}
 
 # field tambahan kategori General (tambah 1 per klik)
 CUSTOM_FIELD_MAX_COUNT = 10
@@ -263,12 +261,12 @@ AUDIT_ACTION_LABEL_DICT = {
 AUDIT_ENTITY_LABEL_DICT = {
     "users": "User",
     "user_preferences": "Display Preferences",
-    "access_entries": "Link",
+    "access_entries": "Data",
     "groups": "Group",
     "group_members": "Group Member",
-    "group_entries": "Group Link",
+    "group_entries": "Group Data",
     "categories": "Category",
-    "link_monitor_settings": "Link Monitoring",
+    "link_monitor_settings": "URL Monitoring",
     "backups": "Backup",
 }
 
@@ -276,7 +274,7 @@ AUDIT_ENTITY_LABEL_DICT = {
 DASHBOARD_ACTIVITY_DAY_COUNT = 7
 DASHBOARD_TEAM_ACTIVITY_LIMIT = 8
 DASHBOARD_ATTENTION_LIMIT = 5
-# folder Favorites di Easy Access: sisanya dibuka lewat All Links filter Favorites
+# folder Favorites di Easy Access: sisanya dibuka lewat Search Links filter Favorites
 EASY_ACCESS_FAVORITE_LIMIT = 20
 DASHBOARD_RECENT_ACTIVITY_LIMIT = 5
 
@@ -309,6 +307,8 @@ MAX_VARIANT_QUERY_LENGTH = 2000
 
 # hapus banyak link (admin): maks id per permintaan, sama kayak isi 1 halaman tabel paling banyak
 BULK_DELETE_MAX_COUNT = 100
+# maksimal data yg dipindah folder sekaligus (centang di tabel)
+BULK_MOVE_MAX_COUNT = 100
 
 # import dari excel: maks baris per file (semua dicek dulu baru disimpen dalam 1 transaksi)
 IMPORT_MAX_ROW_COUNT = 500

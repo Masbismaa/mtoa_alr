@@ -38,8 +38,9 @@ async function pressEnter() {
 await runScenario("table", async () => {
   await login("e2e.user");
   await navigate(BASE + "/entries/new");
-  await evaluate(`(() => { const el = document.querySelector('[data-category-cascade] select[data-level="0"]');
-    el.value = Array.from(el.options).find((option) => option.text === "General").value; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  // field tambahan cuma ada di Type General
+  await evaluate(`(() => { const el = document.getElementById("entry_type");
+    el.value = "General"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await evaluate(`document.querySelector("[data-custom-field-add]").click()`);
   check("Add field -> editor + toolbar ala Word muncul",
     await evaluate(`!!document.querySelector("${EDITOR}") && document.querySelectorAll(".rte-toolbar [data-rte-select]").length === 3`));

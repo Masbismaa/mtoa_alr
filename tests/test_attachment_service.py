@@ -7,7 +7,7 @@ from app.extensions import db
 from app.models import AccessEntry, Attachment
 from app.services import attachment_service
 from app.services.access_entry_service import create_access_entry, delete_access_entry, update_access_entry
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.attachment_service import get_stored_file_path, get_upload_folder, get_visible_attachment
 from app.utils.constants import VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
 from app.utils.exceptions import ValidationError
@@ -16,7 +16,7 @@ from app.utils.exceptions import ValidationError
 def build_entry_dict(category, **override_dict):
     """Helper: data link contoh."""
     entry_dict = {
-        "category_id": category.id, "title": "Router Lantai 2", "url": "https://router.spindo.com",
+        **entry_place(category), "title": "Router Lantai 2", "url": "https://router.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     }
@@ -34,7 +34,7 @@ def test_create_entry_with_attachments_stores_files(app, registered_user, catego
         make_file_storage(sample_file_dict["png"], "foto router.png"),
         make_file_storage(sample_file_dict["pdf"], "manual.pdf"),
     ]
-    entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"]), upload_file_list=upload_list)
+    entry = create_access_entry(registered_user, build_entry_dict("Web"), upload_file_list=upload_list)
 
     assert [attachment.original_filename for attachment in entry.attachment_list] == ["foto router.png", "manual.pdf"]
     first_attachment = entry.attachment_list[0]
@@ -48,7 +48,7 @@ def test_upload_more_than_max_count_rejected(app, registered_user, category_dict
     """Negative: lebih dari 5 file ditolak, data ga kesimpen."""
     upload_list = [make_file_storage(sample_file_dict["png"], f"foto{index}.png") for index in range(6)]
     with pytest.raises(ValidationError):
-        create_access_entry(registered_user, build_entry_dict(category_dict["Web"]), upload_file_list=upload_list)
+        create_access_entry(registered_user, build_entry_dict("Web"), upload_file_list=upload_list)
     assert db.session.execute(db.select(db.func.count(AccessEntry.id))).scalar() == 0
 
 def test_upload_too_large_rejected(app, registered_user, category_dict, sample_file_dict, make_file_storage, monkeypatch):
@@ -56,7 +56,7 @@ def test_upload_too_large_rejected(app, registered_user, category_dict, sample_f
     monkeypatch.setattr(attachment_service, "ATTACHMENT_MAX_SIZE_BYTES", 10)
     with pytest.raises(ValidationError):
         create_access_entry(
-            registered_user, build_entry_dict(category_dict["Web"]),
+            registered_user, build_entry_dict("Web"),
             upload_file_list=[make_file_storage(sample_file_dict["png"], "besar.png")],
         )
 
@@ -64,7 +64,7 @@ def test_invalid_file_not_written_to_disk(app, registered_user, category_dict, s
     """Negative (security): file palsu ditolak & ga ada yg ketulis ke disk."""
     with pytest.raises(ValidationError):
         create_access_entry(
-            registered_user, build_entry_dict(category_dict["Web"]),
+            registered_user, build_entry_dict("Web"),
             upload_file_list=[make_file_storage(sample_file_dict["exe"], "invoice.pdf")],
         )
     assert count_stored_file(app) == 0
@@ -72,14 +72,14 @@ def test_invalid_file_not_written_to_disk(app, registered_user, category_dict, s
 def test_update_delete_and_add_attachment(app, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Positive: lampiran lama dihapus (file ikut ilang), lampiran baru masuk."""
     entry = create_access_entry(
-        registered_user, build_entry_dict(category_dict["Web"]),
+        registered_user, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "lama.png")],
     )
     old_attachment = entry.attachment_list[0]
     old_file_path = get_stored_file_path(old_attachment.stored_filename)
 
     update_access_entry(
-        registered_user, entry, build_entry_dict(category_dict["Web"]),
+        registered_user, entry, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["pdf"], "baru.pdf")],
         delete_attachment_id_list=[str(old_attachment.id)],
     )
@@ -89,19 +89,19 @@ def test_update_delete_and_add_attachment(app, registered_user, category_dict, s
 def test_update_count_limit_includes_existing(app, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Negative: udah ada 4 lampiran, nambah 2 lagi -> kelebihan."""
     entry = create_access_entry(
-        registered_user, build_entry_dict(category_dict["Web"]),
+        registered_user, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], f"lama{index}.png") for index in range(4)],
     )
     with pytest.raises(ValidationError):
         update_access_entry(
-            registered_user, entry, build_entry_dict(category_dict["Web"]),
+            registered_user, entry, build_entry_dict("Web"),
             upload_file_list=[make_file_storage(sample_file_dict["pdf"], f"baru{index}.pdf") for index in range(2)],
         )
 
 def test_delete_entry_removes_files(app, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Positive: hapus data link -> file lampirannya ikut kehapus dari disk."""
     entry = create_access_entry(
-        registered_user, build_entry_dict(category_dict["Web"]),
+        registered_user, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "foto.png")],
     )
     file_path = get_stored_file_path(entry.attachment_list[0].stored_filename)
@@ -112,14 +112,14 @@ def test_delete_entry_removes_files(app, registered_user, category_dict, sample_
 def test_cannot_delete_attachment_of_other_entry(app, registered_user, other_user, category_dict, sample_file_dict, make_file_storage):
     """Negative (security/IDOR): id lampiran data orang lain diselipin -> dicuekin."""
     other_entry = create_access_entry(
-        other_user, build_entry_dict(category_dict["Web"], url="https://lain.spindo.com"),
+        other_user, build_entry_dict("Web", url="https://lain.spindo.com"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "punya_orang.png")],
     )
     other_attachment_id = other_entry.attachment_list[0].id
-    my_entry = create_access_entry(registered_user, build_entry_dict(category_dict["Web"]))
+    my_entry = create_access_entry(registered_user, build_entry_dict("Web"))
 
     update_access_entry(
-        registered_user, my_entry, build_entry_dict(category_dict["Web"]),
+        registered_user, my_entry, build_entry_dict("Web"),
         delete_attachment_id_list=[str(other_attachment_id)],
     )
     assert db.session.get(Attachment, other_attachment_id) is not None
@@ -127,11 +127,11 @@ def test_cannot_delete_attachment_of_other_entry(app, registered_user, other_use
 def test_get_visible_attachment_hides_private_of_other_user(app, registered_user, other_user, category_dict, sample_file_dict, make_file_storage):
     """Negative (security): lampiran di data private orang lain ga bisa diambil."""
     private_entry = create_access_entry(
-        other_user, build_entry_dict(category_dict["Web"], title="Portal a", url="https://a.spindo.com"),
+        other_user, build_entry_dict("Web", title="Portal a", url="https://a.spindo.com"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "a.png")],
     )
     public_entry = create_entry_as_is(
-        other_user, build_entry_dict(category_dict["Web"], title="Portal b", url="https://b.spindo.com", visibility=VISIBILITY_PUBLIC),
+        other_user, build_entry_dict("Web", title="Portal b", url="https://b.spindo.com", visibility=VISIBILITY_PUBLIC),
         upload_file_list=[make_file_storage(sample_file_dict["png"], "b.png")],
     )
     assert get_visible_attachment(registered_user, private_entry.attachment_list[0].id) is None
@@ -139,7 +139,7 @@ def test_get_visible_attachment_hides_private_of_other_user(app, registered_user
 def test_concurrent_upload_cannot_exceed_entry_limit(app, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Negative: upload barengan ga bisa lewat batas lampiran."""
     entry = create_access_entry(
-        registered_user, build_entry_dict(category_dict["Web"]),
+        registered_user, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], f"lama{index}.png") for index in range(4)],
     )
     assert len(entry.attachment_list) == 4
@@ -150,7 +150,7 @@ def test_concurrent_upload_cannot_exceed_entry_limit(app, registered_user, categ
     ))
     with pytest.raises(ValidationError) as error_info:
         update_access_entry(
-            registered_user, entry, build_entry_dict(category_dict["Web"]),
+            registered_user, entry, build_entry_dict("Web"),
             upload_file_list=[make_file_storage(sample_file_dict["pdf"], "baru.pdf")],
         )
     assert "Up to" in error_info.value.error_list[0]["message"]
@@ -160,7 +160,7 @@ def test_concurrent_upload_cannot_exceed_entry_limit(app, registered_user, categ
 def test_same_attachment_deleted_twice_not_counted_twice(app, registered_user, category_dict, sample_file_dict, make_file_storage):
     """Negative: lampiran yg dihapus barengan ga kehitung dua kali."""
     entry = create_access_entry(
-        registered_user, build_entry_dict(category_dict["Web"]),
+        registered_user, build_entry_dict("Web"),
         upload_file_list=[make_file_storage(sample_file_dict["png"], f"lama{index}.png") for index in range(5)],
     )
     attachment_a_id = entry.attachment_list[0].id
@@ -172,7 +172,7 @@ def test_same_attachment_deleted_twice_not_counted_twice(app, registered_user, c
     ))
     with pytest.raises(ValidationError):
         update_access_entry(
-            registered_user, entry, build_entry_dict(category_dict["Web"]),
+            registered_user, entry, build_entry_dict("Web"),
             upload_file_list=[make_file_storage(sample_file_dict["pdf"], "baru.pdf")],
             delete_attachment_id_list=[str(attachment_a_id)],
         )
@@ -184,7 +184,7 @@ def test_cleanup_attachments_deletes_only_old_orphan_files(app, registered_user,
     import time
 
     entry = create_access_entry(registered_user, {
-        "category_id": category_dict["Web"].id, "title": "Ada Lampiran", "url": "https://lampiran.spindo.com",
+        "entry_type": "Web", "title": "Ada Lampiran", "url": "https://lampiran.spindo.com",
         "visibility": "private",
     }, upload_file_list=[make_file_storage(sample_file_dict["png"], "foto.png")])
     folder = get_upload_folder()

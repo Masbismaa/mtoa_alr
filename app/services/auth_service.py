@@ -1,4 +1,4 @@
-"""Logika akun, login, OTP, & lupa password."""
+"""Logika akun, login, & lupa password (kode OTP cuma dipake reset password)."""
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import hashlib
@@ -28,7 +28,6 @@ from app.utils.constants import (
     OTP_EXPIRE_MINUTES,
     OTP_MAX_ATTEMPT_COUNT,
     OTP_PURPOSE_ACTIVATION,
-    OTP_PURPOSE_LOGIN,
     OTP_PURPOSE_RESET,
     OTP_RESEND_COOLDOWN_SECONDS,
     ROLE_LIST,
@@ -44,8 +43,7 @@ from app.utils.text_helper import normalize_email
 # pesan login gagal dibikin sama semua, biar orang ga bisa nebak email mana yg terdaftar
 GENERIC_LOGIN_ERROR = "Incorrect email or password"
 ACCOUNT_LOCKED_ERROR = f"The account is temporarily locked after too many attempts. Try again in {LOGIN_LOCK_MINUTES} minutes."
-INACTIVE_ACCOUNT_ERROR = "This account is inactive; contact an admin to reactivate it."
-# pesan OTP dipake bareng login & lupa password (cabang email ga terdaftar wajib pake pesan yg sama persis)
+# pesan kode reset (cabang email ga terdaftar wajib pake pesan yg sama persis)
 OTP_EXPIRED_ERROR = "The OTP has expired, please request a new one"
 OTP_EXHAUSTED_ERROR = "Too many OTP attempts, please request a new one"
 OTP_WRONG_ERROR = "Incorrect OTP code"
@@ -233,12 +231,12 @@ def get_dummy_password_hash():
 
 
 def is_account_locked(user):
-    """True kalau akun lagi dikunci (gara-gara kebanyakan salah password/OTP)."""
+    """True kalau akun lagi dikunci (gara-gara kebanyakan salah password)."""
     return user.locked_until is not None and to_utc_aware(user.locked_until) > utc_now()
 
 
 def register_failed_attempt(user):
-    """Tambah hitungan salah password/OTP (digabung). Kalau nyampe batas, kunci akunnya (status Locked)."""
+    """Tambah hitungan salah password. Kalau nyampe batas, kunci akunnya (status Locked)."""
     user.failed_login_count += 1
     if user.failed_login_count >= LOGIN_MAX_FAILED_COUNT:
         user.locked_until = utc_now() + timedelta(minutes=LOGIN_LOCK_MINUTES)
@@ -256,7 +254,7 @@ def notify_login_blocked(user, ip_address):
 
 
 def authenticate_user(email, password):
-    """Cek email + password. Return User, salah -> AuthError (pesan ga bocorin email terdaftar)."""
+    """Cek email + password, bener -> login dicatat. Return User, salah -> AuthError (pesan ga bocorin email terdaftar)."""
     clean_email = normalize_email(email)
     ip_address = get_client_ip() or "-"
     # urutan penting: blokir email -> kredensial -> kunci akun; pesan "dikunci" cuma kalau password bener biar ga bocor
@@ -290,7 +288,7 @@ def authenticate_user(email, password):
         db.session.commit()
         raise AuthError(GENERIC_LOGIN_ERROR)
 
-    # password bener tapi akun lagi dikunci (salah OTP)
+    # password bener tapi akun lagi dikunci
     if is_account_locked(user):
         log_audit(
             AUDIT_ACTION_LOGIN_FAILED, "users", entity_id=user.id, user=user,
@@ -299,35 +297,28 @@ def authenticate_user(email, password):
         raise AuthError(ACCOUNT_LOCKED_ERROR)
 
     auth_throttle.clear_login_failure(clean_email)
-    # hash lama (parameter argon2 udah dinaikin) langsung diganti hash baru, kesimpen pas OTP dibikin
+    # hash lama (parameter argon2 udah dinaikin) langsung diganti hash baru
     if is_rehash_needed(user.password_hash):
         user.password_hash = hash_password(password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    user.last_login_at = utc_now()
+    log_audit(AUDIT_ACTION_LOGIN, "users", entity_id=user.id, user=user)
+    db.session.commit()
     return user
 
 
-# LOGIN LANGKAH 2: OTP
-def can_continue_login(user):
-    # bisa lanjut ke OTP kalau akun aktif + ga dikunci
-    return user.is_active and not is_account_locked(user)
-
-def ensure_can_continue_login(user):
-    # dicek ulang di langkah OTP, bisa aja akunnya dikunci/dinonaktifkan setelah lolos password
-    if not user.is_active:
-        raise AuthError(INACTIVE_ACCOUNT_ERROR)
-    if is_account_locked(user):
-        raise AuthError(ACCOUNT_LOCKED_ERROR)
-
-def get_latest_otp(user_id, is_unused_only=False, purpose=OTP_PURPOSE_LOGIN):
-    """Ambil OTP paling baru milik user buat keperluan itu (login / reset), opsional yg belum kepake aja."""
+def get_latest_otp(user_id, purpose, is_unused_only=False):
+    """Ambil kode paling baru milik user buat keperluan itu (reset / aktivasi), opsional yg belum kepake aja."""
     query = db.select(OtpCode).filter_by(user_id=user_id, purpose=purpose)
     if is_unused_only:
         query = query.filter_by(is_used=False)
     return db.session.execute(query.order_by(OtpCode.id.desc()).limit(1)).scalar_one_or_none()
 
 
-def is_otp_cooldown_active(user_id, purpose=OTP_PURPOSE_LOGIN):
-    """True kalau OTP terakhir baru aja dikirim (belum lewat jeda kirim ulang)."""
-    latest_otp = get_latest_otp(user_id, purpose=purpose)
+def is_otp_cooldown_active(user_id, purpose):
+    """True kalau kode terakhir baru aja dikirim (belum lewat jeda kirim ulang)."""
+    latest_otp = get_latest_otp(user_id, purpose)
     if latest_otp is None:
         return False
     return to_utc_aware(latest_otp.created_at) + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS) > utc_now()
@@ -339,82 +330,6 @@ def lock_auth_user(user):
         db.select(User).where(User.id == user.id).with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one()
-
-
-def start_otp_challenge(user):
-    """Bikin OTP login baru, hangusin OTP lama, terus kirim ke user."""
-    user = lock_auth_user(user)
-    ensure_can_continue_login(user)
-    # OTP lama yg belum kepake dihangusin, biar cuma ada 1 OTP aktif
-    db.session.execute(
-        db.update(OtpCode)
-        .where(OtpCode.user_id == user.id, OtpCode.purpose == OTP_PURPOSE_LOGIN, OtpCode.is_used.is_(False))
-        .values(is_used=True)
-    )
-
-    otp_code = generate_otp_code()
-    challenge = OtpCode(
-        user_id=user.id,
-        code_hash=hash_otp_code(otp_code),
-        expires_at=utc_now() + timedelta(minutes=OTP_EXPIRE_MINUTES),
-    )
-    db.session.add(challenge)
-    db.session.commit()
-
-    # kirim setelah kesimpen, jadi OTP yg dikirim pasti valid
-    try:
-        send_otp_code(user, otp_code)
-    except (OSError, smtplib.SMTPException, RuntimeError, ValueError):
-        challenge.is_used = True
-        db.session.commit()
-        current_app.logger.error("Pengiriman OTP gagal; periksa layanan SMTP")
-        raise AuthError("The OTP could not be sent. Try again or contact an admin.") from None
-
-
-def resend_otp_challenge(user):
-    """Kirim ulang OTP, tapi harus nunggu jeda dulu biar ga di-spam."""
-    user = lock_auth_user(user)
-    ensure_can_continue_login(user)
-    if is_otp_cooldown_active(user.id):
-        raise AuthError(OTP_COOLDOWN_ERROR)
-    start_otp_challenge(user)
-
-
-def verify_otp_code(user, otp_code):
-    """Cek OTP. Kalau bener, OTP ditandai kepake & login dicatat. Kalau salah, lempar AuthError."""
-    user = lock_auth_user(user)
-    ensure_can_continue_login(user)
-    active_otp = get_latest_otp(user.id, is_unused_only=True)
-
-    # ga ada OTP aktif atau udah lewat waktunya
-    if active_otp is None or to_utc_aware(active_otp.expires_at) < utc_now():
-        raise AuthError(OTP_EXPIRED_ERROR)
-
-    # OTP salah dihitung per OTP & ikut hitungan gagal akun
-    if not is_otp_code_match(otp_code, active_otp.code_hash):
-        active_otp.attempt_count += 1
-        register_failed_attempt(user)
-        is_locked = is_account_locked(user)
-        is_attempt_exhausted = active_otp.attempt_count >= OTP_MAX_ATTEMPT_COUNT
-        if is_attempt_exhausted or is_locked:
-            # kebanyakan salah -> OTP hangus
-            active_otp.is_used = True
-        log_audit(AUDIT_ACTION_LOGIN_FAILED, "users", entity_id=user.id, user=user, new_data_dict={"reason": "wrong_otp"})
-        db.session.commit()
-        if is_locked:
-            raise AuthError(ACCOUNT_LOCKED_ERROR)
-        if is_attempt_exhausted:
-            raise AuthError(OTP_EXHAUSTED_ERROR)
-        raise AuthError(OTP_WRONG_ERROR)
-
-    # OTP benar -> tandai kepake, reset hitungan gagal, catat login
-    active_otp.is_used = True
-    user.failed_login_count = 0
-    user.locked_until = None
-    user.last_login_at = utc_now()
-    log_audit(AUDIT_ACTION_LOGIN, "users", entity_id=user.id, user=user)
-    db.session.commit()
-    return user
 
 
 # LUPA & GANTI PASSWORD: layar selalu sama; salah kode reset ga ngunci akun biar orang iseng ga bisa ngunci akun orang
@@ -451,7 +366,7 @@ def issue_password_reset_code(user):
     ))
     db.session.commit()
     try:
-        send_otp_code(user, code, OTP_PURPOSE_RESET)
+        send_otp_code(user, code)
     except (OSError, smtplib.SMTPException, RuntimeError, ValueError):
         current_app.logger.error("Pengiriman kode lupa password gagal; periksa layanan SMTP")
 
@@ -518,7 +433,7 @@ def reset_password(state, code, new_password):
     if user is None:
         check_code_without_account(state)
     user = lock_auth_user(user)
-    reset_otp = get_latest_otp(user.id, is_unused_only=True, purpose=OTP_PURPOSE_RESET)
+    reset_otp = get_latest_otp(user.id, OTP_PURPOSE_RESET, is_unused_only=True)
     if reset_otp is None or to_utc_aware(reset_otp.expires_at) < utc_now():
         raise AuthError(OTP_EXPIRED_ERROR)
     if not is_otp_code_match(code, reset_otp.code_hash):

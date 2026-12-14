@@ -149,13 +149,11 @@ export async function submitForm(fieldDict, formSelector = "form") {
     form.querySelector('[type=submit]').click(); })()`));
 }
 
-// login 2 langkah. otpCode: string, atau fungsi yg ngasih kode (skenario yg OTP-nya acak)
-export async function login(email, otpCode = "123456", password = "PasswordKuat123") {
+// login pake email + password
+export async function login(email, password = "PasswordKuat123") {
   await navigate(BASE + "/auth/login");
   await submitForm({ email, password });
-  if ((await path()) !== "/auth/otp") throw new Error("login gagal di langkah password: " + (await pageText()).slice(0, 200));
-  await submitForm({ otp_code: typeof otpCode === "function" ? otpCode() : otpCode });
-  if ((await path()) !== "/") throw new Error("login gagal di langkah OTP: " + (await pageText()).slice(0, 200));
+  if ((await path()) !== "/") throw new Error("login gagal: " + (await pageText()).slice(0, 200));
 }
 
 export async function screenshot(name) {

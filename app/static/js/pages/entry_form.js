@@ -1,4 +1,4 @@
-// form data link: field muncul sesuai kategori + field tambahan buat General
+// form data link: field muncul sesuai type + field tambahan buat General
 (function () {
   "use strict";
 
@@ -6,6 +6,7 @@
   const formEl = document.querySelector("[data-entry-form]");
   if (!formEl) return;
 
+  const typeSelect = formEl.querySelector("#entry_type");
   const categorySelect = formEl.querySelector("#category_id");
   const customSectionEl = formEl.querySelector("[data-custom-field-section]");
   const listEl = formEl.querySelector("[data-custom-field-list]");
@@ -19,9 +20,9 @@
     return (text || "").split(",").filter(Boolean);
   }
 
-  // field per kategori
-  function applyCategoryRule() {
-    const optionEl = categorySelect.options[categorySelect.selectedIndex];
+  // field per type
+  function applyTypeRule() {
+    const optionEl = typeSelect.options[typeSelect.selectedIndex];
     if (!optionEl) return;
 
     const fieldList = parseList(optionEl.dataset.fieldList);
@@ -41,14 +42,14 @@
       }
     });
 
-    // username & access note disembunyiin + ga ikut dikirim buat kategori tanpa petunjuk akses (General)
+    // username & access note disembunyiin + ga ikut dikirim buat type tanpa petunjuk akses (General)
     const hasAccessField = optionEl.dataset.hasAccessField === "true";
     accessFieldEl.hidden = !hasAccessField;
     accessFieldEl.querySelectorAll("input, textarea").forEach(function (inputEl) {
       inputEl.disabled = !hasAccessField;
     });
 
-    // field tambahan cuma buat kategori yg punya "Add field" (General)
+    // field tambahan cuma buat type yg punya "Add field" (General)
     const hasCustomField = optionEl.dataset.hasCustomField === "true";
     customSectionEl.hidden = !hasCustomField;
     listEl.querySelectorAll("input, textarea").forEach(function (inputEl) {
@@ -56,16 +57,17 @@
     });
   }
 
-  // kategori bertingkat
+  // folder bertingkat
   // dropdown asli tetep yg dikirim (name=category_id); di layar diganti 1 dropdown per tingkat.
-  // boleh berhenti di tingkat mana aja: yg kesimpen tingkat terakhir yg dipilih
-  const LEVEL_LABEL_LIST = ["Category", "Sub-category", "Sub-category 2", "Sub-category 3"];
+  // boleh berhenti di tingkat mana aja (termasuk tanpa folder): yg kesimpen tingkat terakhir yg dipilih
+  const LEVEL_LABEL_LIST = ["Folder", "Sub-folder", "Sub-folder 2", "Sub-folder 3"];
   const cascadeEl = formEl.querySelector("[data-category-cascade]");
 
   function buildChildDict() {
     const idSet = new Set(Array.from(categorySelect.options, function (optionEl) { return optionEl.value; }));
     const childDict = {};
     Array.from(categorySelect.options).forEach(function (optionEl) {
+      if (!optionEl.value) return; // "— No folder —"
       // induk ga ada di daftar (kategori lama yg induknya dinonaktifin) -> ditaruh di tingkat paling atas
       const parentId = idSet.has(optionEl.dataset.parentId) ? optionEl.dataset.parentId : "";
       (childDict[parentId] = childDict[parentId] || []).push(optionEl);
@@ -90,18 +92,18 @@
     });
     let parentId = fromLevel ? pathList[fromLevel - 1] : "";
     for (let level = fromLevel; parentId !== undefined && childDict[parentId]; level++) {
-      const levelLabel = LEVEL_LABEL_LIST[level] || "Sub-category";
+      const levelLabel = LEVEL_LABEL_LIST[level] || "Sub-folder";
       const boxEl = document.createElement("div");
       boxEl.dataset.levelBox = String(level);
       const labelEl = document.createElement("label");
-      labelEl.className = "form-label" + (level === 0 ? " required" : "");
+      labelEl.className = "form-label";
       labelEl.htmlFor = "category_level_" + level;
       labelEl.textContent = levelLabel;
       const levelSelect = document.createElement("select");
       levelSelect.className = categorySelect.className;
       levelSelect.id = "category_level_" + level;
       levelSelect.dataset.level = String(level);
-      if (level > 0) levelSelect.append(new Option("— Optional —", ""));
+      levelSelect.append(new Option(level === 0 ? "— No folder —" : "— Optional —", ""));
       childDict[parentId].forEach(function (optionEl) {
         levelSelect.append(new Option(optionEl.dataset.name, optionEl.value));
       });
@@ -114,7 +116,7 @@
   }
 
   function initCascade() {
-    if (!cascadeEl || !categorySelect.options.length) return;
+    if (!cascadeEl || categorySelect.options.length < 2) return;
     const childDict = buildChildDict();
     renderCascade(childDict, buildSelectedPath(childDict), 0);
     categorySelect.hidden = true;
@@ -128,7 +130,7 @@
       const pathList = buildSelectedPath(childDict).slice(0, level);
       if (event.target.value) pathList.push(event.target.value);
       // pilih "(optional)" = berhenti di tingkat atasnya
-      categorySelect.value = pathList[pathList.length - 1];
+      categorySelect.value = pathList[pathList.length - 1] || "";
       renderCascade(childDict, pathList, level + 1);
       categorySelect.dispatchEvent(new Event("change", { bubbles: true }));
     });
@@ -212,9 +214,9 @@
   });
 
   addButton.addEventListener("click", addRow);
-  categorySelect.addEventListener("change", applyCategoryRule);
+  typeSelect.addEventListener("change", applyTypeRule);
 
   initCascade();
-  applyCategoryRule();
+  applyTypeRule();
   refreshCustomFieldState();
 })();

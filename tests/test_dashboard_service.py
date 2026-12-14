@@ -1,5 +1,5 @@
 """Test angka dashboard: ngikut hak akses user."""
-from tests.conftest import create_entry_as_is
+from tests.conftest import create_entry_as_is, entry_place
 from app.services.dashboard_service import build_dashboard_dict
 from app.services.group_service import create_group, invite_member
 from app.utils.constants import VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
@@ -8,7 +8,7 @@ from app.utils.constants import VISIBILITY_PRIVATE, VISIBILITY_PUBLIC
 def create_entry(user, category, title, visibility):
     """Helper: bikin data link."""
     return create_entry_as_is(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category, visibility), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": visibility,
     })
@@ -16,27 +16,27 @@ def create_entry(user, category, title, visibility):
 
 def test_dashboard_counts_follow_access(app, registered_user, other_user, category_dict):
     """Negative (security): link Private orang lain ga ikut kehitung."""
-    create_entry(registered_user, category_dict["Web"], "Punyaku Public", VISIBILITY_PUBLIC)
-    create_entry(registered_user, category_dict["Web"], "Punyaku Private", VISIBILITY_PRIVATE)
-    create_entry(other_user, category_dict["Web"], "Punya Orang Public", VISIBILITY_PUBLIC)
-    create_entry(other_user, category_dict["Web"], "Punya Orang Private", VISIBILITY_PRIVATE)
+    create_entry(registered_user, "Web", "Punyaku Public", VISIBILITY_PUBLIC)
+    create_entry(registered_user, "Web", "Punyaku Private", VISIBILITY_PRIVATE)
+    create_entry(other_user, "Web", "Punya Orang Public", VISIBILITY_PUBLIC)
+    create_entry(other_user, "Web", "Punya Orang Private", VISIBILITY_PRIVATE)
     dashboard_dict = build_dashboard_dict(registered_user)
     assert dashboard_dict["summary"] | {"total": 3, "public": 2, "private": 1} == dashboard_dict["summary"]
     assert dashboard_dict["own_count"] == 2
     assert dashboard_dict["unknown_count"] == 3
     assert dashboard_dict["down_count"] == 0
     assert dashboard_dict["favorite_count"] == 0
+    # folder Public: public sendiri + public orang; private tanpa folder ga ada di daftar folder
     count_by_name = {row["category"].name: row["entry_count"] for row in dashboard_dict["forum_row_list"]}
-    assert count_by_name["Web"] == 3
+    assert count_by_name == {"Public": 2}
 
 
 def test_dashboard_category_and_activity(app, registered_user, category_dict):
-    """Positive: jumlah per kategori & aktivitas sendiri kehitung."""
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR", VISIBILITY_PUBLIC)
+    """Positive: jumlah per folder & aktivitas sendiri kehitung."""
+    entry = create_entry(registered_user, "Web", "Portal HR", VISIBILITY_PUBLIC)
     dashboard_dict = build_dashboard_dict(registered_user)
     count_by_name_dict = {row["category"].name: row["entry_count"] for row in dashboard_dict["forum_row_list"]}
-    assert count_by_name_dict["Web"] == 1
-    assert count_by_name_dict["Network"] == 0
+    assert count_by_name_dict == {"Public": 1}
     assert dashboard_dict["recent_activity_list"]
     assert dashboard_dict["recent_activity_list"][0].user_id == registered_user.id
     assert dashboard_dict["recent_activity_list"][0].entity_type == "access_entries"

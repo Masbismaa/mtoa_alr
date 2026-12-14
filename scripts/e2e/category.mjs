@@ -1,4 +1,4 @@
-// Form link: kategori dipilih bertingkat (Category -> Sub-category -> ...), boleh berhenti di tingkat mana aja.
+// Form link: folder dipilih bertingkat (Folder -> Sub-folder -> ...), boleh berhenti di tingkat mana aja.
 // Yg dikirim tetep dropdown asli category_id = tingkat terakhir yg dipilih.
 import { BASE, check, evaluate, login, navigate, path, pressKey, runScenario, screenshot, waitLoad } from "./browser.mjs";
 
@@ -21,12 +21,15 @@ await runScenario("table", async (server) => {
   check("sub-kategori tingkat 3 kebikin", /^\d+$/.test(fiId), await path());
 
   await navigate(BASE + "/entries/new");
-  const webId = await evaluate(`document.querySelector('[data-category-cascade] select[data-level="0"]').value`);
+  const webId = await evaluate(`Array.from(document.querySelectorAll('[data-category-cascade] select[data-level="0"] option')).find((el) => el.text === "Web").value`);
   check("dropdown asli disembunyiin, diganti dropdown bertingkat",
     await evaluate(`document.getElementById("category_id").hidden && !document.querySelector("[data-category-cascade]").hidden`));
-  check("awal: Category = Web, Sub-category (optional) kosong", JSON.stringify(await cascadeValues()) === JSON.stringify([webId, ""]),
+  check("awal: Folder kosong (No folder), belum ada dropdown sub", JSON.stringify(await cascadeValues()) === JSON.stringify([""]),
     JSON.stringify(await cascadeValues()));
-  check("label Category nunjuk ke dropdown tingkat pertama",
+  await chooseLevel(0, webId);
+  check("pilih Web -> muncul Sub-folder (optional) kosong", JSON.stringify(await cascadeValues()) === JSON.stringify([webId, ""]),
+    JSON.stringify(await cascadeValues()));
+  check("label Folder nunjuk ke dropdown tingkat pertama",
     await evaluate(`document.querySelector('label[for="category_level_0"]') !== null`));
 
   await chooseLevel(1, sapId);
@@ -41,26 +44,26 @@ await runScenario("table", async (server) => {
     `${JSON.stringify(await cascadeValues())} kirim=${await sentCategory()}`);
 
   await chooseLevel(1, "");
-  check("Sub-category balik ke (optional) -> berhenti di Web, tingkat 3 ilang",
+  check("Sub-folder balik ke (optional) -> berhenti di Web, tingkat 3 ilang",
     JSON.stringify(await cascadeValues()) === JSON.stringify([webId, ""]) && (await sentCategory()) === webId,
     `${JSON.stringify(await cascadeValues())} kirim=${await sentCategory()}`);
 
   // keyboard: panah di dropdown tingkat 2 ga bikin fokus loncat (dropdown yg dipake ga dibikin ulang)
   await evaluate(`document.querySelector('[data-category-cascade] select[data-level="1"]').focus()`);
   await pressKey("ArrowDown", "ArrowDown", 40);
-  check("panah bawah di Sub-category -> fokus tetep di dropdown itu",
+  check("panah bawah di Sub-folder -> fokus tetep di dropdown itu",
     await evaluate(`document.activeElement && document.activeElement.dataset.level === "1"`),
     await evaluate(`document.activeElement && document.activeElement.outerHTML.slice(0, 80)`));
 
-  // ganti ke General: ga punya sub -> cuma 1 dropdown, field tambahan muncul (aturan kategori tetep jalan)
-  const generalId = await evaluate(`Array.from(document.querySelectorAll('[data-category-cascade] select[data-level="0"] option')).find((el) => el.text === "General").value`);
-  await chooseLevel(0, generalId);
-  check("pilih General -> cuma 1 dropdown + field tambahan tampil",
-    (await cascadeValues()).length === 1 && await evaluate(`!document.querySelector("[data-custom-field-section]").hidden`),
+  // ganti Type ke General: field tambahan muncul, pilihan folder ga keganggu
+  const folderBefore = await sentCategory();
+  await evaluate(`(() => { const el = document.getElementById("entry_type"); el.value = "General"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  check("Type General -> field tambahan tampil, folder ga berubah",
+    await evaluate(`!document.querySelector("[data-custom-field-section]").hidden`) && (await sentCategory()) === folderBefore,
     JSON.stringify(await cascadeValues()));
+  await evaluate(`(() => { const el = document.getElementById("entry_type"); el.value = "Web"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 
   // simpan di tingkat 3, terus buka edit: jalurnya kepilih lagi
-  await chooseLevel(0, webId);
   await chooseLevel(1, sapId);
   await chooseLevel(2, fiId);
   await evaluate(`(() => { const form = document.getElementById("entry_form");

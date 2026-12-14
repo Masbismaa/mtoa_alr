@@ -28,8 +28,8 @@ def test_forum_query_count_does_not_grow_per_category(app, registered_user, othe
         db.session.add(category)
         db.session.flush()
         db.session.add_all([
-            AccessEntry(user_id=registered_user.id, category_id=category.id, title="Visible", visibility=VISIBILITY_PRIVATE),
-            AccessEntry(user_id=other_user.id, category_id=category.id, title="Hidden", visibility=VISIBILITY_PRIVATE),
+            AccessEntry(user_id=registered_user.id, category_id=category.id, entry_type="Web", title="Visible", visibility=VISIBILITY_PRIVATE),
+            AccessEntry(user_id=other_user.id, category_id=category.id, entry_type="Web", title="Hidden", visibility=VISIBILITY_PRIVATE),
         ])
     db.session.commit()
     rows, statements = count_queries(lambda: build_forum_row_list(registered_user))
@@ -39,7 +39,9 @@ def test_forum_query_count_does_not_grow_per_category(app, registered_user, othe
 
 
 def test_category_selection_reads_tree_once(app, registered_user, category_dict):
-    parent = category_dict["Web"]
+    parent = Category(user_id=registered_user.id, name="Parent")
+    db.session.add(parent)
+    db.session.flush()
     child = Category(parent_id=parent.id, user_id=registered_user.id, name="Child")
     db.session.add(child)
     db.session.commit()
@@ -53,7 +55,7 @@ def test_group_counts_use_one_query_and_keep_viewer_permissions(app, registered_
     group = create_group(other_user, {"name": "Restricted"})
     group.member_list.append(GroupMember(user_id=registered_user.id, role=GROUP_ROLE_MEMBER, status=GROUP_MEMBER_STATUS_ACTIVE))
     for number in range(20):
-        entry = AccessEntry(user_id=other_user.id, category_id=category_dict["Web"].id, title=str(number))
+        entry = AccessEntry(user_id=other_user.id, entry_type="Web", title=str(number))
         shared = GroupEntry(access_entry=entry, user_id=other_user.id, is_restricted=True)
         if number == 0:
             shared.viewer_list.append(GroupEntryViewer(user_id=registered_user.id))
@@ -71,7 +73,7 @@ def test_category_label_reads_tree_once_per_request(app, category_dict):
     """Positive: label kategori bertingkat di dalam request cuma 1 query, berapa pun kedalamannya."""
     from app.services.category_service import build_category_label
 
-    parent = category_dict["Web"]
+    parent = category_dict["Public"]
     level_two = Category(parent_id=parent.id, name="SAP")
     db.session.add(level_two)
     db.session.flush()
@@ -83,7 +85,7 @@ def test_category_label_reads_tree_once_per_request(app, category_dict):
     with app.test_request_context("/"):
         category = db.session.get(Category, level_three_id)
         label, statements = count_queries(lambda: build_category_label(category))
-    assert label == "Web › SAP › Modul FI"
+    assert label == "Public › SAP › Modul FI"
     assert len(statements) == 1
 
 
@@ -92,7 +94,7 @@ def test_attachment_count_without_loading_rows(app, registered_user, category_di
     from app.models import Attachment
     from app.services.access_entry_service import search_visible_entries
 
-    entry = AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id, title="Berlampiran")
+    entry = AccessEntry(user_id=registered_user.id, entry_type="Web", title="Berlampiran")
     db.session.add(entry)
     db.session.flush()
     for number in range(3):
@@ -126,7 +128,7 @@ def test_group_detail_query_count_does_not_grow_per_link(app, logged_in_client, 
 
     def add_links(start, stop):
         for number in range(start, stop):
-            entry = AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id, title=f"Link {number}")
+            entry = AccessEntry(user_id=registered_user.id, entry_type="Web", title=f"Link {number}")
             db.session.add(entry)
             db.session.commit()
             add_group_entry(registered_user, group, entry.id)
@@ -149,7 +151,7 @@ def test_member_removal_query_count_does_not_grow_per_link(app, registered_user,
         member = invite_member(registered_user, group, other_user.email)
         accept_invitation(other_user, member)
         for number in range(link_count):
-            entry = AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id, title=f"{name} {number}")
+            entry = AccessEntry(user_id=registered_user.id, entry_type="Web", title=f"{name} {number}")
             db.session.add(entry)
             db.session.commit()
             group_entry = add_group_entry(registered_user, group, entry.id)
@@ -212,14 +214,14 @@ def test_account_deletion_query_count_does_not_grow_per_member(app, admin_user):
     assert len(large_statements) == len(small_statements)
 
 
-def add_linked_entries(owner, category, name, count, group_owner=None):
+def add_linked_entries(owner, entry_type, name, count, group_owner=None):
     """Link Private yg masing-masing difavoritin & ada di group: semua relasi yg ikut kehapus keisi."""
     from app.models import UserFavorite
 
     group = create_group(group_owner or owner, {"name": name})
     entry_id_list = []
     for number in range(count):
-        entry = AccessEntry(user_id=owner.id, category_id=category.id, title=f"{name} {number}", visibility=VISIBILITY_PRIVATE)
+        entry = AccessEntry(user_id=owner.id, entry_type=entry_type, title=f"{name} {number}", visibility=VISIBILITY_PRIVATE)
         db.session.add(entry)
         db.session.flush()
         db.session.add(UserFavorite(user_id=owner.id, access_entry_id=entry.id))
@@ -238,7 +240,7 @@ def test_account_deletion_query_count_does_not_grow_per_private_link(app, admin_
     def delete_owner_with_links(name, link_count):
         owner = register_user(f"pemilik.{name.lower()}@spindo.com", "PasswordKuat123", "Pemilik", "ICT", "Staff")
         # group-nya punya admin: yg diukur cuma hapus link Private, bukan hapus group
-        add_linked_entries(owner, category_dict["Web"], name, link_count, group_owner=admin_user)
+        add_linked_entries(owner, "Web", name, link_count, group_owner=admin_user)
         return count_queries(lambda: delete_user_account(admin_user, owner, owner.email))[1]
 
     small_statements = delete_owner_with_links("Kecil", 2)
@@ -251,9 +253,9 @@ def test_bulk_delete_query_count_does_not_grow_per_link(app, admin_user, categor
     """Positive (temuan review): hapus banyak link (admin) ga 1 query per link."""
     from app.services.access_entry_service import delete_access_entry_list
 
-    small_id_list = add_linked_entries(admin_user, category_dict["Web"], "Kecil", 2)
+    small_id_list = add_linked_entries(admin_user, "Web", "Kecil", 2)
     _, small_statements = count_queries(lambda: delete_access_entry_list(admin_user, small_id_list))
-    large_id_list = add_linked_entries(admin_user, category_dict["Web"], "Besar", 10)
+    large_id_list = add_linked_entries(admin_user, "Web", "Besar", 10)
     _, large_statements = count_queries(lambda: delete_access_entry_list(admin_user, large_id_list))
     assert len(large_statements) == len(small_statements)
     assert db.session.scalar(db.select(db.func.count(AccessEntry.id))) == 0

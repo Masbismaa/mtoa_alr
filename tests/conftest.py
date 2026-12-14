@@ -61,24 +61,23 @@ def registered_user(app):
 
 @pytest.fixture()
 def fixed_otp_code(monkeypatch):
-    """OTP selalu 123456 biar gampang dites."""
+    """Kode reset password selalu 123456 biar gampang dites."""
     monkeypatch.setattr(auth_service, "generate_otp_code", lambda: FIXED_OTP_CODE)
     return FIXED_OTP_CODE
 
-def login_client(client, email, otp_code):
-    """Helper: login 2 langkah (password + OTP)."""
+def login_client(client, email):
+    """Helper: login pake email + password."""
     client.post("/auth/login", data={"email": email, "password": USER_PASSWORD})
-    client.post("/auth/otp", data={"otp_code": otp_code})
     return client
 
 @pytest.fixture()
-def logged_in_client(client, registered_user, fixed_otp_code):
+def logged_in_client(client, registered_user):
     """Client yg udah login sebagai registered_user."""
-    return login_client(client, registered_user.email, fixed_otp_code)
+    return login_client(client, registered_user.email)
 
 @pytest.fixture()
 def category_dict(app):
-    """Kategori default udah di-seed: dict nama -> Category."""
+    """Folder bawaan (Public) udah di-seed: dict nama -> Category."""
     from app.models import Category
     from app.services.seed_service import seed_default_categories
 
@@ -111,16 +110,43 @@ def admin_user(app):
         role=ROLE_ADMIN,
     )
 
-def create_entry_as_is(user, data_dict, *arg_list, **kwarg_dict):
-    """Bikin link lewat service, visibilitasnya dipasang persis (buat data Public lama)."""
-    from app.services.access_entry_service import create_access_entry
+def get_public_folder():
+    """Folder Public bawaan (di-seed kalau belum ada)."""
+    from app.models import Category
+    from app.services.seed_service import seed_default_categories
 
-    entry = create_access_entry(user, data_dict, *arg_list, **kwarg_dict)
-    entry.visibility = data_dict["visibility"]
+    seed_default_categories()
+    return db.session.execute(db.select(Category).filter_by(parent_id=None, user_id=None, name="Public")).scalar_one()
+
+def entry_place(place, visibility=None):
+    """Tempat link di data form: place = nama type ("Web") -> tanpa folder, atau folder (Category) -> type Web.
+    visibility "public" = taruh di folder Public (cuma admin yg boleh lewat service)."""
+    from app.utils.constants import VISIBILITY_PUBLIC
+
+    if isinstance(place, str):
+        place_dict = {"entry_type": place, "category_id": ""}
+    else:
+        place_dict = {"entry_type": "Web", "category_id": place.id}
+    if visibility == VISIBILITY_PUBLIC:
+        place_dict["category_id"] = get_public_folder().id
+    return place_dict
+
+def create_entry_as_is(user, data_dict, *arg_list, **kwarg_dict):
+    """Bikin link lewat service, visibilitasnya dipasang persis (buat data Public lama punya user biasa)."""
+    from app.services.access_entry_service import create_access_entry
+    from app.utils.constants import VISIBILITY_PUBLIC
+
+    is_public = data_dict.get("visibility") == VISIBILITY_PUBLIC
+    # dibikin tanpa folder dulu (user biasa ga boleh naruh di Public), baru dipindah langsung ke database
+    entry = create_access_entry(user, {**data_dict, "category_id": "" if is_public else data_dict.get("category_id", "")},
+                                *arg_list, **kwarg_dict)
+    if is_public:
+        entry.category_id = get_public_folder().id
+        entry.visibility = VISIBILITY_PUBLIC
     db.session.commit()
     return entry
 
-def build_office_zip_bytes(folder_name, has_macro=False):
+def build_office_zip_bytes(folder_name, has_macro=False, body_xml=""):
     """Bikin file xlsx/docx palsu tapi strukturnya bener (zip)."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as zip_file:
@@ -130,7 +156,7 @@ def build_office_zip_bytes(folder_name, has_macro=False):
         zip_file.writestr("[Content_Types].xml", f'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/{main_part}" ContentType="{main_type}"/></Types>')
         zip_file.writestr("_rels/.rels", f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="{main_part}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/></Relationships>')
         root_xml = ('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets/></workbook>'
-                    if folder_name == "xl/" else '<document xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><body/></document>')
+                    if folder_name == "xl/" else f'<document xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><body>{body_xml}</body></document>')
         zip_file.writestr(main_part, root_xml)
         if has_macro:
             zip_file.writestr(f"{folder_name}vbaProject.bin", "makro")
@@ -171,6 +197,6 @@ def read_entry_table():
     return read
 
 @pytest.fixture()
-def admin_client(client, admin_user, fixed_otp_code):
+def admin_client(client, admin_user):
     """Client yg udah login sebagai admin_user."""
-    return login_client(client, admin_user.email, fixed_otp_code)
+    return login_client(client, admin_user.email)

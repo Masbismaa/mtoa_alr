@@ -7,7 +7,8 @@
    tombolnya nempel ke form kriteria lewat atribut form, soalnya toolbar ada di luar form #}
 {% macro selection_toolbar(action_url) %}
   {% from "components/icon.html" import icon %}
-  <button type="submit" form="selection_form" class="btn btn-primary" title="Execute">{{ icon("check") }} Execute</button>
+  {# dulu "Execute" (istilah SAP); "Search" lebih kebaca buat user awam #}
+  <button type="submit" form="selection_form" class="btn btn-primary" title="Search">{{ icon("search") }} Search</button>
   {# Variant ala SAP: simpen isian kriteria pake nama (Save as Variant), panggil lagi (Get Variant) #}
   {% set variant_list = list_screen_variant() %}
   <div class="dropdown">
@@ -47,18 +48,20 @@
     <div class="card-header">
       <h3 class="card-title">{{ icon("search") }} Selection Criteria</h3>
       <div class="card-actions btn-list">
-        <button type="button" class="btn btn-sm btn-icon" data-bs-toggle="collapse" data-bs-target="#selection_body" aria-expanded="{{ 'true' if is_open else 'false' }}" aria-controls="selection_body" aria-label="Show or hide criteria" title="Show / hide">{{ icon("chevron_down") }}</button>
+        <button type="button" class="btn btn-sm selection-more" data-bs-toggle="collapse" data-bs-target="#selection_body" aria-expanded="{{ 'true' if is_open else 'false' }}" aria-controls="selection_body" title="Show / hide the other criteria">{{ icon("chevron_down") }} More filters</button>
       </div>
     </div>
-    <div class="collapse{% if is_open %} show{% endif %}" id="selection_body">
-      <div class="card-body selection-grid">
+    {# Quick search selalu keliatan (cukup ketik + Enter), kriteria lain dilipet di "More filters" #}
+    <div class="card-body selection-grid selection-quick">
         <div class="selection-row">
           <label class="selection-label" for="filter_keyword">Quick search</label>
           <div class="selection-input">
             <input type="search" id="filter_keyword" name="q" value="{{ args.get('q', '') }}" class="form-control" placeholder="{{ quick_placeholder }}" maxlength="100" autocomplete="off" data-selection-quick>
           </div>
         </div>
-
+    </div>
+    <div class="collapse{% if is_open %} show{% endif %}" id="selection_body">
+      <div class="card-body selection-grid">
         {% for field in field_list %}
           {% set field_id = "sel_" ~ field.key %}
           <div class="selection-row">
@@ -104,7 +107,7 @@
           </div>
         {% endfor %}
       </div>
-      <div class="selection-tips">Tips: <code>ad*</code> = starts with "ad", <code>*ad</code> = ends with "ad", <code>*ad*</code> = contains "ad". Then click Execute in the toolbar.</div>
+      <div class="selection-tips">Tips: <code>ad*</code> = starts with "ad", <code>*ad</code> = ends with "ad", <code>*ad*</code> = contains "ad". Then press Enter or click Search in the toolbar.</div>
     </div>
   </form>
   <form method="post" action="{{ url_for('settings.save_variant') }}" id="variant_save_form" data-variant-save-form hidden>

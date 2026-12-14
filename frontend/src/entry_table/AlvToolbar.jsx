@@ -1,4 +1,4 @@
-// toolbar ikon ala ALV SAP di atas tabel: Details | Sort naik/turun | Filter | Export, Layout (kolom) | hapus banyak.
+// toolbar ikon ala ALV SAP di atas tabel: Details | Sort naik/turun | Filter | Export, Layout (kolom) | pindah folder, hapus banyak.
 // Sort pake kolom yg lagi dipilih (klik sel / judul kolom), Details buka baris yg lagi aktif.
 import Icon from "../shared/Icon.jsx";
 
@@ -29,6 +29,7 @@ export default function AlvToolbar({
   hasFilter,
   exportUrl,
   columnMenu,
+  moveFolder,
   bulkDelete,
   countText,
 }) {
@@ -36,7 +37,7 @@ export default function AlvToolbar({
   return (
     <div className="alv-toolbar" role="toolbar" aria-label="List toolbar">
       <ToolButton
-        icon="find"
+        icon="eye"
         label="Details"
         title={activeRow ? `Details: ${activeRow.title} (Enter)` : "Details (select a row first)"}
         isDisabled={!activeRow}
@@ -48,17 +49,18 @@ export default function AlvToolbar({
       {hasFilter && (
         <>
           <span className="alv-divider" aria-hidden="true" />
-          <ToolButton icon="list" label="Filter row" title="Show / hide the filter row" isPressed={isFilterShown} onClick={onToggleFilter} />
-          <ToolButton icon="search" label="Apply column filters" isDisabled={!isFilterShown} onClick={onApplyFilters} />
+          <ToolButton icon="filter" label="Filter row" title="Show / hide the filter row" isPressed={isFilterShown} onClick={onToggleFilter} />
+          <ToolButton icon="filter_check" label="Apply column filters" title="Apply the column filters" isDisabled={!isFilterShown} onClick={onApplyFilters} />
         </>
       )}
       <span className="alv-divider" aria-hidden="true" />
       {exportUrl && (
         <a href={exportUrl} className="btn btn-icon alv-tool" aria-label="Export Excel" title="Export to Excel">
-          <Icon name="download" />
+          <Icon name="file_spreadsheet" />
         </a>
       )}
       {columnMenu}
+      {moveFolder}
       {bulkDelete}
       {countText && <span className="alv-count">{countText}</span>}
     </div>

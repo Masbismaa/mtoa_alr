@@ -1,5 +1,5 @@
 // Folder download di LAPTOP USER (bukan server), per jenis file: "attachment" & "backup".
-// - Halaman Manage: kartu [data-download-folder=jenis] + tombol Browse (jendela pilih folder Windows)
+// - Halaman Manage Folder: kartu [data-download-folder=jenis] + tombol Browse (jendela pilih folder Windows)
 // - Halaman yg ada tombol download: link [data-download-kind=jenis] langsung nyimpen ke folder itu
 // Pake File System Access API (cuma Chrome/Edge, wajib HTTPS / localhost); browser lain download biasa ke Downloads.
 // Folder yg dipilih diinget per browser (IndexedDB), ga pernah dikirim ke server.
@@ -31,7 +31,7 @@
     return runStore("readonly", function (store) { return store.get(kind); }).catch(function () { return null; });
   }
 
-  // ===== halaman Manage: pilih folder =====
+  // ===== halaman Manage Folder: pilih folder =====
   const unsupportedEl = document.querySelector("[data-download-folder-unsupported]");
   if (unsupportedEl) unsupportedEl.hidden = isSupported;
 

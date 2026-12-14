@@ -20,12 +20,13 @@ from app.services.group_service import (
 )
 from app.utils.constants import GROUP_MEMBER_STATUS_ACTIVE, GROUP_MEMBER_STATUS_INVITED, GROUP_ROLE_OWNER, VISIBILITY_PRIVATE
 from app.utils.exceptions import PermissionDeniedError, ValidationError
+from tests.conftest import entry_place
 
 
 def create_entry(user, category, title, url):
     """Helper: bikin link private."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": url,
+        **entry_place(category), "title": title, "url": url,
         "address": "", "port": "", "username": "", "access_note": "", "description": "",
         "visibility": VISIBILITY_PRIVATE,
     })
@@ -113,7 +114,7 @@ def test_decline_invitation_removes_membership(app, registered_user, other_user)
 def test_shared_private_entry_visible_to_active_member(app, registered_user, other_user, category_dict):
     """Positive: link private yg dibagi ke group keliatan sama anggota, tapi read-only."""
     group = create_group_with_member(registered_user, other_user)
-    entry = create_entry(registered_user, category_dict["Web"], "Portal VPN", "https://vpn.spindo.com")
+    entry = create_entry(registered_user, "Web", "Portal VPN", "https://vpn.spindo.com")
     add_group_entry(registered_user, group, entry.id)
     assert get_visible_entry(other_user, entry.id) is not None
     assert search_visible_entries(other_user, keyword="vpn").total == 1
@@ -124,7 +125,7 @@ def test_invited_member_cannot_see_shared_entry(app, registered_user, other_user
     """Negative (security): yg masih diundang belum boleh liat link group."""
     group = create_group(registered_user, {"name": "Tim Network"})
     invite_member(registered_user, group, other_user.email)
-    entry = create_entry(registered_user, category_dict["Web"], "Portal VPN", "https://vpn.spindo.com")
+    entry = create_entry(registered_user, "Web", "Portal VPN", "https://vpn.spindo.com")
     add_group_entry(registered_user, group, entry.id)
     assert get_visible_entry(other_user, entry.id) is None
 
@@ -132,7 +133,7 @@ def test_invited_member_cannot_see_shared_entry(app, registered_user, other_user
 def test_cannot_reshare_private_entry_from_other_group(app, registered_user, other_user, category_dict):
     """Negative (security): link private orang lain ga bisa di-share ulang ke group lain."""
     first_group = create_group_with_member(registered_user, other_user)
-    entry = create_entry(registered_user, category_dict["Web"], "Portal VPN", "https://vpn.spindo.com")
+    entry = create_entry(registered_user, "Web", "Portal VPN", "https://vpn.spindo.com")
     add_group_entry(registered_user, first_group, entry.id)
     second_group = create_group(other_user, {"name": "Group Lain"})
     with pytest.raises(ValidationError):
@@ -142,7 +143,7 @@ def test_cannot_reshare_private_entry_from_other_group(app, registered_user, oth
 def test_member_leave_removes_their_shared_entry(app, registered_user, other_user, category_dict):
     """Positive (security): anggota keluar -> link yg dia bagi ikut dicabut."""
     group = create_group_with_member(registered_user, other_user, can_add_entry=True)
-    entry = create_entry(other_user, category_dict["Web"], "Punya Lain", "https://lain.spindo.com")
+    entry = create_entry(other_user, "Web", "Punya Lain", "https://lain.spindo.com")
     add_group_entry(other_user, group, entry.id)
     leave_group(other_user, group)
     assert group.group_entry_list == []
@@ -167,7 +168,7 @@ def test_remove_member_by_owner(app, registered_user, other_user):
 def test_delete_group_keeps_access_entries(app, registered_user, category_dict):
     """Positive: hapus group, data link aslinya tetep ada."""
     group = create_group(registered_user, {"name": "Tim Network"})
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR", "https://hr.spindo.com")
+    entry = create_entry(registered_user, "Web", "Portal HR", "https://hr.spindo.com")
     add_group_entry(registered_user, group, entry.id)
     delete_group(registered_user, group)
     assert db.session.execute(db.select(db.func.count(GroupEntry.id))).scalar() == 0
@@ -177,5 +178,5 @@ def test_addable_entry_not_cut_at_200(app, registered_user, category_dict):
     """Regression: dropdown "add link" dulu kepotong 200, link ke-201 ga bisa dipilih."""
     group = create_group(registered_user, {"name": "Tim Banyak"})
     for number in range(201):
-        create_entry(registered_user, category_dict["Web"], f"Link {number:03d}", f"https://link{number}.local")
+        create_entry(registered_user, "Web", f"Link {number:03d}", f"https://link{number}.local")
     assert len(list_addable_entry(registered_user, group)) == 201

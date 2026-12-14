@@ -17,7 +17,7 @@ link_monitor_bp = Blueprint("link_monitor", __name__, url_prefix="/link-monitori
 def index():
     return render_template(
         "pages/link_monitoring/index.html",
-        page_title="Link Monitoring",
+        page_title="URL Monitoring",
         monitor_summary=build_monitor_summary(),
         monitor_status=build_monitor_status(),
     )

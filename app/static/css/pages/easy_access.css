@@ -126,6 +126,8 @@
 /* logo kanan: komponen brand_logo (terang/gelap ikut tema), lebarnya atur besar logo */
 .ea-image {
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   align-items: center;
   justify-content: center;
   min-width: 0;
@@ -134,6 +136,18 @@
 .ea-image .app-brand-logo {
   width: 40%;
   height: auto;
+}
+
+.ea-hint {
+  margin: 1rem 0 0;
+  color: var(--tblr-secondary);
+}
+
+.ea-shortcut-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
 }
 
 /* HP: pohon aja, gambar disembunyiin */

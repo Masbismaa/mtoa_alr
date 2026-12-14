@@ -3,31 +3,27 @@
 {% from "components/entry_table.html" import entry_table %}
 {% from "components/selection_panel.html" import selection_panel, selection_toolbar %}
 
-{% block title %}All Links{% endblock %}
+{% block title %}{{ nav_path[-1] if nav_path else "Search Data" }}{% endblock %}
 
-{% block screen_title %}Display Access Link{% endblock %}
-
-{% block page_pretitle %}Links{% endblock %}
+{# judul ikut submenunya (Search Links / Favorites) #}
+{% block screen_title %}{{ nav_path[-1] if nav_path else "Search Data" }}{% endblock %}
 
 {% block page_help %}
-  <p>Fill in the <b>Selection Criteria</b>, then click <b>Execute</b>. Use <code>*</code> as a wildcard: <code>portal*</code> starts with portal, <code>*hr</code> ends with hr.</p>
+  <p>All data you can see is listed right away. Type in <b>Quick search</b> and press Enter, or open <b>More filters</b> for more criteria. Use <code>*</code> as a wildcard: <code>portal*</code> starts with portal, <code>*hr</code> ends with hr.</p>
   <p>The list button next to a field opens <b>Multi Selection</b> (multiple values, include / exclude). Click a column header to sort, and the <b>Columns</b> button to choose columns.</p>
 {% endblock %}
 
 {% block page_actions %}
   {{ selection_toolbar(url_for("entries.index", _anchor="daftar_link")) }}
+  <a href="{{ url_for('entries.create') }}" class="btn btn-primary">{{ icon("plus") }} Add Data</a>
 {% endblock %}
 
 {% block content %}
   {# abis Jalankan, layar langsung ke tabel hasil (#daftar_link) #}
-  {{ selection_panel(selection_field_list, url_for("entries.index", _anchor="daftar_link"), "Search title, URL, address, description...", is_run_marked=true) }}
+  {# tabel langsung tampil; kriteria selain Quick search dilipet biar tabelnya keliatan #}
+  {{ selection_panel(selection_field_list, url_for("entries.index", _anchor="daftar_link"), "Search title, URL, address, description...", is_open=false, is_run_marked=true) }}
 
-  {# ala Select Screen SAP: tabel baru muncul abis Jalankan #}
-  {% if entry_table_payload is none %}
-    <p class="text-secondary selection-hint" data-selection-hint>{{ icon("info") }} Fill in the criteria, then click <b>Execute</b> to show the links. Empty criteria = all links you can see.</p>
-  {% else %}
-    {{ entry_table(entry_table_payload) }}
-  {% endif %}
+  {{ entry_table(entry_table_payload) }}
 {% endblock %}
 
 {% block page_scripts %}

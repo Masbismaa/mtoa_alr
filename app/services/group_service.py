@@ -74,6 +74,8 @@ def update_group(user, group, data_dict):
 def delete_group(user, group):
     """Hapus group beserta anggota & daftar link-nya. Data link aslinya tetep aman."""
     ensure_group_owner(user, group, "Only the group owner can delete the group")
+    # data yg dibuat di group ini ga ikut kehapus: balik jadi data pribadi pembuatnya (di DB juga ON DELETE SET NULL)
+    db.session.execute(db.update(AccessEntry).where(AccessEntry.group_id == group.id).values(group_id=None))
     log_audit(AUDIT_ACTION_DELETE, AUDIT_GROUP, entity_id=group.id, old_data_dict=build_group_audit_dict(group), user=user)
     db.session.delete(group)
     db.session.commit()
@@ -294,9 +296,9 @@ def set_member_can_add_entry(user, group, raw_member_id, can_add_entry):
     )
     member.can_add_entry = can_add_entry
     if can_add_entry:
-        add_notification(member.user_id, f"You can now add links to the group {group.name}", build_group_path(group.id))
+        add_notification(member.user_id, f"You can now add data to the group {group.name}", build_group_path(group.id))
     else:
-        add_notification(member.user_id, f"Your permission to add links to the group {group.name} was revoked", build_group_path(group.id))
+        add_notification(member.user_id, f"Your permission to add data to the group {group.name} was revoked", build_group_path(group.id))
     db.session.commit()
     return member
 
@@ -362,6 +364,10 @@ def release_user_group_list(actor, user):
         summary_dict["transferred_group_id_list"].append(group.id)
     return summary_dict
 
+def build_not_other_group_filter(group):
+    """Data milik group lain cuma tinggal di group itu, ga bisa ditambahin ke group ini."""
+    return db.or_(AccessEntry.group_id.is_(None), AccessEntry.group_id == group.id)
+
 def list_addable_entry(user, group):
     """Link yg boleh ditambah ke group: punya sendiri / public, dan belum ada di group."""
     already_in_group = db.select(GroupEntry.id).where(
@@ -370,7 +376,7 @@ def list_addable_entry(user, group):
     query = (
         db.select(AccessEntry)
         .options(joinedload(AccessEntry.category))
-        .where(build_shareable_entry_filter(user), ~already_in_group)
+        .where(build_shareable_entry_filter(user), ~already_in_group, build_not_other_group_filter(group))
     )
     # ponytail: semua link ditampilin tanpa batas; kalau udah ribuan, ganti dropdown jadi kolom cari
     return db.session.execute(query.order_by(AccessEntry.title)).scalars().all()
@@ -378,20 +384,21 @@ def list_addable_entry(user, group):
 def add_group_entry(user, group, raw_entry_id):
     """Tambah link ke group (pemilik / anggota yg diizinin). Link hasil share group lain ga boleh di-share ulang."""
     if not can_add_group_entry(user, group):
-        raise PermissionDeniedError("You are not allowed to add links to this group yet")
+        raise PermissionDeniedError("You are not allowed to add data to this group yet")
     entry_id = parse_positive_int(raw_entry_id)
     entry = None
     if entry_id is not None:
         entry = db.session.execute(
-            db.select(AccessEntry).where(AccessEntry.id == entry_id, build_shareable_entry_filter(user))
+            db.select(AccessEntry).where(AccessEntry.id == entry_id, build_shareable_entry_filter(user),
+                                         build_not_other_group_filter(group))
         ).scalar_one_or_none()
     if entry is None:
-        raise ValidationError([build_error("entry_id", "Link not found or not allowed to be shared to the group")])
+        raise ValidationError([build_error("entry_id", "Data not found or not allowed to be shared to the group")])
     is_already_in_group = db.session.scalar(db.select(GroupEntry.id).where(
         GroupEntry.group_id == group.id, GroupEntry.access_entry_id == entry.id,
     ).limit(1)) is not None
     if is_already_in_group:
-        raise ValidationError([build_error("entry_id", "This link is already in the group")])
+        raise ValidationError([build_error("entry_id", "This data is already in the group")])
     # ditambah lewat session (bukan group.group_entry_list.append) biar ga ngambil semua link group dulu
     group_entry = GroupEntry(group_id=group.id, access_entry_id=entry.id, user_id=user.id)
     db.session.add(group_entry)
@@ -422,7 +429,7 @@ def get_group_entry(group, raw_group_entry_id):
             .where(GroupEntry.id == group_entry_id, GroupEntry.group_id == group.id)
         ).scalar_one_or_none()
     if group_entry is None:
-        raise ValidationError([build_error("entry_id", "This link is not in the group")])
+        raise ValidationError([build_error("entry_id", "This data is not in the group")])
     return group_entry
 
 def list_viewer_candidate(group):
@@ -434,7 +441,7 @@ def list_viewer_candidate(group):
 
 def set_group_entry_viewers(user, group, raw_group_entry_id, is_restricted, raw_user_id_list):
     """Pemilik atur siapa yg bisa liat link: semua anggota, atau cuma anggota tertentu."""
-    ensure_group_owner(user, group, "Only the group owner can set who can see a link")
+    ensure_group_owner(user, group, "Only the group owner can set who can see data")
     group_entry = get_group_entry(group, raw_group_entry_id)
     candidate_id_set = {member.user_id for member in list_viewer_candidate(group)}
     picked_id_set = {parse_positive_int(raw_user_id) for raw_user_id in raw_user_id_list or []}
@@ -458,10 +465,13 @@ def remove_group_entry(user, group, raw_group_entry_id):
     """Cabut link dari group (link aslinya ga kehapus)."""
     group_entry = get_group_entry(group, raw_group_entry_id)
     if not can_remove_group_entry(user, group, group_entry):
-        raise PermissionDeniedError("You are not allowed to remove this link")
+        raise PermissionDeniedError("You are not allowed to remove this data")
     log_audit(
         AUDIT_ACTION_DELETE, AUDIT_GROUP_ENTRY, entity_id=group_entry.id,
         old_data_dict={"group_id": group.id, "access_entry_id": group_entry.access_entry_id}, user=user,
     )
+    # data milik group ini yg dicabut balik jadi data pribadi pembuatnya
+    if group_entry.access_entry.group_id == group.id:
+        group_entry.access_entry.group_id = None
     db.session.delete(group_entry)
     db.session.commit()

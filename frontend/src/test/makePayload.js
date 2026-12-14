@@ -5,14 +5,14 @@ export function makeRow(id, overrides = {}) {
   return {
     id,
     can_delete: false,
+    can_move: false,
     title: `Link ${id}`,
     detail_url: `/entries/${id}?back=/entries/?run%3D1%23daftar_link`,
     category_label: "Web › SAP",
     category_url: "/categories/2",
     access_text: `https://link${id}.spindo.com`,
     description: "",
-    visibility: "public",
-    visibility_label: "Public",
+    entry_type: "Web",
     status: "unknown",
     status_label: "Not checked",
     status_title: "",
@@ -27,7 +27,7 @@ const COLUMN_LIST = [
   { key: "title", label: "Title", width: 180, is_hideable: false, is_sortable: true, filter: { key: "title", kind: "text", value: "", option_list: [], is_locked: false } },
   { key: "category", label: "Category", width: 110, is_hideable: true, is_sortable: true, filter: null },
   { key: "access", label: "URL / Address", width: 170, is_hideable: true, is_sortable: true, filter: null },
-  { key: "visibility", label: "Visibility", width: 90, is_hideable: true, is_sortable: true, filter: { key: "visibility", kind: "choice", value: "", option_list: [["public", "Public"], ["private", "Private"]], is_locked: false } },
+  { key: "entry_type", label: "Type", width: 90, is_hideable: true, is_sortable: true, filter: { key: "entry_type", kind: "choice", value: "", option_list: [["Web", "Web"], ["Network", "Network"]], is_locked: false } },
   { key: "owner", label: "Created By", width: 110, is_hideable: true, is_sortable: true, filter: null },
 ];
 
@@ -42,7 +42,7 @@ export function makePayload(overrides = {}) {
     columns: COLUMN_LIST.map((column) => ({ is_hidden: false, sort_state: null, next_sort: column.key, ...column })),
     layout: { hidden_list: [], width_dict: {} },
     default_layout: { hidden_list: [], width_dict: {} },
-    default_width_dict: { title: 180, category: 110, access: 170, visibility: 90, owner: 110 },
+    default_width_dict: { title: 180, category: 110, access: 170, entry_type: 90, owner: 110 },
     sort: "",
     query: { run: ["1"] },
     page: 1,
@@ -55,6 +55,8 @@ export function makePayload(overrides = {}) {
     empty: null,
     export_url: "/export?run=1",
     bulk_delete_url: null,
+    move_folder_url: "/entries/move-folder",
+    folder_option_list: [{ id: "", label: "No folder" }, { id: 2, label: "Web › SAP" }, { id: 5, label: "Network" }],
     ...overrides,
   };
 }

@@ -1,13 +1,6 @@
-"""Test login 2 langkah (password -> OTP), logout, dan rate limit."""
+"""Test login (email + password), logout, dan rate limit."""
 from app import create_app
 from app.config import TestingConfig
-from app.utils.constants import LOGIN_MAX_FAILED_COUNT
-
-def login_with_otp(client, email, password, otp_code):
-    """Helper: jalanin login langkah 1 + 2."""
-    login_response = client.post("/auth/login", data={"email": email, "password": password})
-    otp_response = client.post("/auth/otp", data={"otp_code": otp_code})
-    return login_response, otp_response
 
 def test_home_requires_login(client):
     """beranda ga bisa dibuka tanpa login."""
@@ -21,22 +14,20 @@ def test_register_page_removed(client):
     login_text = client.get("/auth/login").get_data(as_text=True)
     assert "auth/register" not in login_text and "Contact the ICT admin" in login_text
 
-def test_full_login_flow(client, registered_user, user_password, fixed_otp_code):
-    """login -> Next ke halaman OTP -> isi OTP -> masuk beranda."""
+def test_full_login_flow(client, registered_user, user_password):
+    """login email + password -> langsung masuk beranda, ga ada langkah OTP."""
     login_response = client.post("/auth/login", data={"email": registered_user.email, "password": user_password})
     assert login_response.status_code == 302
-    assert "/auth/otp" in login_response.location
-
-    otp_page = client.get("/auth/otp")
-    assert otp_page.status_code == 200
-    assert "us********@spindo.com" in otp_page.get_data(as_text=True)
-
-    otp_response = client.post("/auth/otp", data={"otp_code": fixed_otp_code})
-    assert otp_response.status_code == 302
+    assert login_response.location.endswith("/")
 
     home_response = client.get("/")
     assert home_response.status_code == 200
     assert "User Login" in home_response.get_data(as_text=True)
+
+def test_otp_login_page_removed(client):
+    """Negative: halaman OTP login udah ga ada."""
+    assert client.get("/auth/otp").status_code == 404
+    assert client.post("/auth/otp/resend").status_code in (400, 404)
 
 def test_login_wrong_password_shows_generic_error(client, registered_user):
     """password salah -> tetep di halaman login + pesan umum."""
@@ -44,15 +35,9 @@ def test_login_wrong_password_shows_generic_error(client, registered_user):
     assert response.status_code == 200
     assert "Incorrect email or password" in response.get_data(as_text=True)
 
-def test_otp_page_without_login_step(client):
-    """halaman OTP ga bisa dibuka langsung tanpa lewat langkah 1."""
-    response = client.get("/auth/otp")
-    assert response.status_code == 302
-    assert "/auth/login" in response.location
-
-def test_logout(client, registered_user, user_password, fixed_otp_code):
+def test_logout(client, registered_user, user_password):
     """abis logout, beranda ga bisa dibuka lagi."""
-    login_with_otp(client, registered_user.email, user_password, fixed_otp_code)
+    client.post("/auth/login", data={"email": registered_user.email, "password": user_password})
     logout_response = client.post("/auth/logout")
     assert logout_response.status_code == 302
     assert "/auth/login" in client.get("/").location
@@ -64,13 +49,3 @@ def test_login_rate_limit_returns_429(monkeypatch):
     status_code_list = [limited_client.post("/auth/login", data={}).status_code for _ in range(11)]
     assert status_code_list[:10] == [200] * 10
     assert status_code_list[10] == 429
-
-def test_locked_during_otp_goes_back_to_login(client, registered_user, user_password, fixed_otp_code):
-    """Negative (security): akun kekunci di langkah OTP -> sesi OTP diputus, balik ke login."""
-    client.post("/auth/login", data={"email": registered_user.email, "password": user_password})
-    for _ in range(LOGIN_MAX_FAILED_COUNT - 1):
-        client.post("/auth/otp", data={"otp_code": "000000"})
-    response = client.post("/auth/otp", data={"otp_code": "000000"})
-    assert response.status_code == 302
-    assert "/auth/login" in response.location
-    assert "/auth/login" in client.get("/auth/otp").location

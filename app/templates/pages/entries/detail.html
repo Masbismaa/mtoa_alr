@@ -1,24 +1,21 @@
 {% extends "layouts/app_base.html" %}
 {% from "components/icon.html" import icon %}
 {% from "components/copy_button.html" import copy_button %}
-{% from "components/badge.html" import audit_action_badge, link_status_badge, visibility_badge %}
+{% from "components/badge.html" import audit_action_badge, link_status_badge %}
 
 {% block title %}{{ entry.title }}{% endblock %}
 
-{% block screen_title %}Display Access Link: {{ entry.title }}{% endblock %}
+{% block screen_title %}Access Data: {{ entry.title }}{% endblock %}
 
-{# Kembali di toolbar: dibuka dari tabel -> balik ke tabel itu lagi (filter & urutan tetep), dibuka langsung -> ke Daftar Link #}
-{% set list_url = back_url or url_for('entries.index') %}
-{% block page_pretitle %}Links › Detail{% endblock %}
-
-{% block toolbar_back %}{{ list_url }}{% endblock %}
+{# Back di toolbar: dibuka dari tabel -> balik ke tabel itu lagi (filter & urutan tetep), dibuka langsung -> ke folder link ini #}
+{% block toolbar_back %}{{ back_url }}{% endblock %}
 
 {% block page_heading %}{{ entry.title }}{% endblock %}
 
 {% block page_subtitle %}
   <div class="d-flex flex-wrap gap-2 mt-2">
-    <span class="badge bg-secondary-lt">{{ entry.category | category_label }}</span>
-    {{ visibility_badge(entry.visibility) }}
+    <span class="badge bg-secondary-lt" title="Type">{{ entry.entry_type }}</span>
+    <span class="badge bg-secondary-lt" title="Folder">{{ icon("folder") }} {{ entry.category | category_label if entry.category else "No folder" }}</span>
     {% if entry.is_archived %}<span class="badge bg-secondary-lt">{{ icon("archive") }} Archived</span>{% endif %}
   </div>
 {% endblock %}
@@ -35,7 +32,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn" aria-pressed="{{ 'true' if entry.is_archived else 'false' }}">{{ icon("archive") }} {{ "Unarchive" if entry.is_archived else "Archive" }}</button>
     </form>
-    <form method="post" action="{{ url_for('entries.delete', entry_id=entry.id, back=back_url) }}" data-confirm-title="Delete this link?" data-confirm-message="The link &quot;{{ entry.title }}&quot; and its additional fields will be permanently deleted." data-confirm-ok="Yes, delete">
+    <form method="post" action="{{ url_for('entries.delete', entry_id=entry.id, back=back_url) }}" data-confirm-title="Delete this data?" data-confirm-message="The data &quot;{{ entry.title }}&quot; and its additional fields will be permanently deleted." data-confirm-ok="Yes, delete">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="btn btn-danger" title="Delete">{{ icon("trash") }} Delete</button>
     </form>
@@ -122,7 +119,10 @@
                     <div class="text-truncate" title="{{ attachment.original_filename }}">{{ attachment.original_filename }}</div>
                     <div class="small text-secondary">{{ attachment.file_size | file_size }} · {{ attachment.created_at | local_datetime }}</div>
                   </div>
-                  <div class="col-auto">
+                  <div class="col-auto d-flex gap-2">
+                    <button type="button" class="btn btn-sm" data-attachment-preview="{{ url_for('attachments.preview', attachment_id=attachment.id) }}"
+                            data-name="{{ attachment.original_filename }}" data-meta="{{ attachment.file_size | file_size }}"
+                            title="See the content without downloading">{{ icon("eye") }} Preview</button>
                     <a href="{{ url_for('attachments.download', attachment_id=attachment.id) }}" class="btn btn-sm" data-download-kind="attachment" data-name="{{ attachment.original_filename }}">{{ icon("download") }} Download</a>
                   </div>
                 </div>
@@ -159,7 +159,7 @@
               <div class="datagrid-content">{{ entry.updated_at | local_datetime }}</div>
             </div>
             <div class="datagrid-item">
-              <div class="datagrid-title">Link Status</div>
+              <div class="datagrid-title">URL Status</div>
               <div class="datagrid-content">
                 {{ link_status_badge(entry.status) }}
                 {% if entry.status_note %}<div class="small text-secondary mt-1">{{ entry.status_note }}</div>{% endif %}
@@ -202,5 +202,25 @@
 {% endblock %}
 
 {% block page_scripts %}
+  {% if entry.attachment_list %}
+    {# jendela preview lampiran ala Google Drive: layar gelap, nama file + Download + Close di atas, panah ganti lampiran #}
+    <dialog class="attachment-viewer" id="attachment_viewer" aria-labelledby="attachment_viewer_title">
+      <div class="attachment-viewer-bar">
+        <span class="attachment-viewer-icon">{{ icon("file") }}</span>
+        <div class="attachment-viewer-heading">
+          <h2 class="attachment-viewer-title" id="attachment_viewer_title" data-viewer-title></h2>
+          <div class="attachment-viewer-meta" data-viewer-meta></div>
+        </div>
+        <button type="button" class="btn btn-sm attachment-viewer-download" data-viewer-download>{{ icon("download") }} Download</button>
+        <button type="button" class="attachment-viewer-close" data-viewer-close title="Close (Esc)" aria-label="Close preview">{{ icon("close") }}</button>
+      </div>
+      <button type="button" class="attachment-viewer-nav is-prev" data-viewer-step="-1" title="Previous (←)" aria-label="Previous attachment">{{ icon("chevron_left") }}</button>
+      <div class="attachment-viewer-body" data-viewer-body aria-live="polite"></div>
+      <button type="button" class="attachment-viewer-nav is-next" data-viewer-step="1" title="Next (→)" aria-label="Next attachment">{{ icon("chevron_right") }}</button>
+    </dialog>
+    <script src="{{ url_for('static', filename='js/components/attachment_preview.js') }}" defer></script>
+    {# script kecil; library Word-nya baru diunduh pas ada .docx yg di-preview #}
+    {{ vite_tags("docx_preview") }}
+  {% endif %}
   <script src="{{ url_for('static', filename='js/pages/download_folder.js') }}" defer></script>
 {% endblock %}

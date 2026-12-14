@@ -19,6 +19,15 @@ describe("renderer kolom", () => {
     expect(container.querySelector("span")).toHaveAttribute("title", longText);
   });
 
+  it("folder: link ke folder, data milik group -> nama group, tanpa folder -> strip", () => {
+    const { container: folderEl } = render(COLUMN_RENDERER_DICT.category.render(makeRow(1, { category_url: "/categories/3" })));
+    expect(folderEl.querySelector("a")).toHaveAttribute("href", "/categories/3");
+    const { container: groupEl } = render(COLUMN_RENDERER_DICT.category.render(makeRow(1, { category_url: null, category_label: "-", group_label: "Group: Tim A" })));
+    expect(groupEl.textContent).toBe("Group: Tim A");
+    const { container: emptyEl } = render(COLUMN_RENDERER_DICT.category.render(makeRow(1, { category_url: null, category_label: "-", group_label: "" })));
+    expect(emptyEl.textContent).toBe("-");
+  });
+
   it("URL / Address kosong -> tanda strip, ada isinya -> tombol copy", () => {
     const { container: emptyEl } = render(COLUMN_RENDERER_DICT.access.render(makeRow(1, { access_text: "" })));
     expect(emptyEl.textContent).toBe("-");

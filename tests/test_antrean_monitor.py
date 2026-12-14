@@ -56,7 +56,7 @@ def test_old_worker_cannot_write_after_recovery(app, monkeypatch):
 
 def test_monitor_saves_batches_without_loading_secrets(app, registered_user, category_dict, monkeypatch):
     for number in range(25):
-        db.session.add(AccessEntry(user_id=registered_user.id, category_id=category_dict["Web"].id,
+        db.session.add(AccessEntry(user_id=registered_user.id, entry_type="Web",
                                   title=f"Link {number}", url="https://example.test"))
     db.session.commit()
     monkeypatch.setattr(link_check_service, "check_target", lambda target, **kwargs:
@@ -96,7 +96,7 @@ def test_status_api_reports_progress(admin_client):
     set_run_age("running", 5, processed=3, total=12)
     data = admin_client.get("/link-monitoring/status").get_json()["data"]
     assert (data["state"], data["is_active"], data["percent"], data["warning"]) == ("running", True, 25, None)
-    assert data["message"] == "Check running: 3 of 12 links."
+    assert data["message"] == "Check running: 3 of 12 data."
 
 
 @pytest.mark.parametrize(("state", "seconds_ago", "has_warning"), [
@@ -133,8 +133,8 @@ def test_cleanup_old_data_only_removes_expired_rows(app, registered_user):
 
     now = utc_now()
     db.session.add_all([
-        OtpCode(user_id=registered_user.id, code_hash="a" * 64, expires_at=now - timedelta(days=2)),
-        OtpCode(user_id=registered_user.id, code_hash="b" * 64, expires_at=now + timedelta(minutes=5)),
+        OtpCode(user_id=registered_user.id, code_hash="a" * 64, purpose="reset", expires_at=now - timedelta(days=2)),
+        OtpCode(user_id=registered_user.id, code_hash="b" * 64, purpose="reset", expires_at=now + timedelta(minutes=5)),
         UserNotification(user_id=registered_user.id, message="lama dibaca", is_read=True, created_at=now - timedelta(days=8)),
         UserNotification(user_id=registered_user.id, message="lama belum dibaca", is_read=False, created_at=now - timedelta(days=8)),
         UserNotification(user_id=registered_user.id, message="baru dibaca", is_read=True, created_at=now),

@@ -29,7 +29,7 @@ def as_client(client):
 
 
 def use_code_sequence(monkeypatch, *code_list):
-    """OTP yg dibikin berurutan pake kode ini (biar kode reset & kode login beda)."""
+    """Kode reset yg dibikin berurutan pake kode ini."""
     code_iter = iter(code_list)
     monkeypatch.setattr(auth_service, "generate_otp_code", lambda: next(code_iter))
 
@@ -79,24 +79,13 @@ def test_reset_password_full_flow(client, registered_user, fixed_otp_code, capsy
 
 def test_reset_logs_out_other_sessions(app, registered_user, fixed_otp_code):
     """Negative (security): sesi yg lagi login (mungkin punya penyerang) ke-logout begitu password di-reset."""
-    old_session = login_client(as_client(app.test_client()), registered_user.email, fixed_otp_code)
+    old_session = login_client(as_client(app.test_client()), registered_user.email)
     assert as_client(old_session).get("/").status_code == 200
     reset_client = as_client(app.test_client())
     request_reset(reset_client, registered_user.email)
     submit_reset(reset_client, fixed_otp_code)
     response = as_client(old_session).get("/")
     assert response.status_code == 302 and "/auth/login" in response.location
-
-
-def test_reset_code_and_login_otp_are_separate(app, client, registered_user, monkeypatch):
-    """Negative (security): kode reset & OTP login kepisah."""
-    use_code_sequence(monkeypatch, "111111", "222222")
-    request_reset(client, registered_user.email)
-    auth_service.start_otp_challenge(registered_user)
-    with pytest.raises(AuthError, match="Incorrect OTP code"):
-        auth_service.verify_otp_code(registered_user, "111111")
-    assert "Incorrect OTP code" in submit_reset(client, "222222").get_data(as_text=True)
-    assert submit_reset(client, "111111").status_code == 302
 
 
 def test_wrong_reset_code_does_not_lock_account(client, registered_user, fixed_otp_code):
@@ -157,8 +146,8 @@ def change_password_request(client, current=USER_PASSWORD, new=NEW_PASSWORD):
 
 def test_change_password_keeps_this_session_and_logs_out_others(app, registered_user, fixed_otp_code, capsys):
     """Positive: sesi yg ganti tetep login, sesi lain ke-logout, password baru berlaku, audit + email."""
-    this_session = login_client(as_client(app.test_client()), registered_user.email, fixed_otp_code)
-    other_session = login_client(as_client(app.test_client()), registered_user.email, fixed_otp_code)
+    this_session = login_client(as_client(app.test_client()), registered_user.email)
+    other_session = login_client(as_client(app.test_client()), registered_user.email)
     response = change_password_request(as_client(this_session))
     assert "Password changed" in response.get_data(as_text=True)
     assert as_client(this_session).get("/").status_code == 200
@@ -254,15 +243,15 @@ def test_reset_guesses_from_other_device_do_not_block_owner(app, registered_user
     assert response.status_code == 302 and "/auth/login" in response.location
 
 
-def test_change_password_cancels_pending_login_and_codes(app, registered_user, fixed_otp_code):
-    """Negative (security): ganti password batalin login yg nunggu OTP."""
+def test_change_password_logs_out_sessions_and_cancels_codes(app, registered_user):
+    """Negative (security): ganti password ngeluarin sesi lain & hangusin kode reset yg belum kepake."""
     from app.models import OtpCode
 
-    intruder = app.test_client()
-    intruder.post("/auth/login", data={"email": registered_user.email, "password": USER_PASSWORD})
+    intruder = login_client(as_client(app.test_client()), registered_user.email)
+    auth_service.issue_password_reset_code(registered_user)
     auth_service.change_password(registered_user, USER_PASSWORD, NEW_PASSWORD)
 
-    response = intruder.post("/auth/otp", data={"otp_code": fixed_otp_code})
+    response = as_client(intruder).get("/")
     assert response.status_code == 302 and "/auth/login" in response.location
     assert db.session.execute(
         db.select(OtpCode).filter_by(user_id=registered_user.id, is_used=False)

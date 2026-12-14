@@ -130,3 +130,22 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Quick search di luar lipatan; kriteria lain nyambung di bawahnya tanpa jarak dobel */
+.selection-quick + .collapse > .card-body,
+.selection-quick + .collapsing > .card-body {
+  padding-top: 0.375rem;
+}
+
+.selection-quick:has(+ .collapse:not(.show)) {
+  padding-bottom: 0.75rem;
+}
+
+/* panah "More filters" muter pas kebuka */
+.selection-more .icon {
+  transition: transform 150ms ease;
+}
+
+.selection-more[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}

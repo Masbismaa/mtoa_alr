@@ -21,6 +21,13 @@ def get_upload_folder():
     return get_storage_folder("UPLOAD_FOLDER")
 
 
+def get_preview_pdf_path(stored_filename):
+    """PDF hasil konversi preview Word, disimpen di uploads/.preview (backup & cleanup cuma ngurus file langsung di uploads)."""
+    folder = get_upload_folder() / ".preview"
+    folder.mkdir(exist_ok=True)
+    return folder / f"{get_stored_file_path(stored_filename).name}.pdf"
+
+
 def get_stored_file_path(stored_filename):
     """Path lengkap file di disk. Dicek biar ga bisa keluar dari folder uploads."""
     upload_folder = get_upload_folder()
@@ -40,7 +47,7 @@ def prepare_upload_list(file_storage_list, existing_count=0):
     if existing_count + len(upload_list) > ATTACHMENT_MAX_COUNT:
         return [], [build_error(
             ATTACHMENT_FIELD,
-            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {existing_count})",
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per data (already attached: {existing_count})",
         )]
 
     prepared_list = []
@@ -94,7 +101,7 @@ def enforce_entry_attachment_limit(entry, prepared_list, removed_id_list=()):
     if remaining_count + len(prepared_list) > ATTACHMENT_MAX_COUNT:
         raise ValidationError([build_error(
             ATTACHMENT_FIELD,
-            f"Up to {ATTACHMENT_MAX_COUNT} attachments per link (already attached: {remaining_count})",
+            f"Up to {ATTACHMENT_MAX_COUNT} attachments per data (already attached: {remaining_count})",
         )])
 
 def store_prepared_attachment_list(entry, user, prepared_list):
@@ -131,7 +138,8 @@ def remove_file_path_list(file_path_list):
 
 def remove_stored_file_list(stored_filename_list):
     """Hapus file lampiran berdasarkan nama di disk."""
-    remove_file_path_list([get_stored_file_path(stored_filename) for stored_filename in stored_filename_list])
+    remove_file_path_list([get_stored_file_path(stored_filename) for stored_filename in stored_filename_list]
+                          + [get_preview_pdf_path(stored_filename) for stored_filename in stored_filename_list])
 
 def pick_entry_attachment_list(entry, raw_id_list):
     """Ambil lampiran yg mau dihapus, TAPI cuma yg emang punya entry ini (anti IDOR)."""

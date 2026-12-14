@@ -4,7 +4,6 @@ from app.utils.text_helper import (
     get_initials,
     get_link_status_label,
     get_role_label,
-    get_visibility_label,
     mask_email,
     normalize_email,
 )
@@ -42,10 +41,8 @@ def test_get_role_label():
     assert get_role_label("admin") == "Admin"
     assert get_role_label("lainnya") == "lainnya"
 
-def test_get_visibility_and_link_status_label():
-    """Positive: label visibilitas & status link."""
-    assert get_visibility_label("public") == "Public"
-    assert get_visibility_label("private") == "Private"
+def test_get_link_status_label():
+    """Positive: label status link."""
     assert get_link_status_label("unknown") == "Not checked"
 
 

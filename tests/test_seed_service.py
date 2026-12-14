@@ -20,4 +20,4 @@ def test_seed_categories_cli_command(app):
     runner = app.test_cli_runner()
     result = runner.invoke(args=["seed-categories"])
     assert result.exit_code == 0
-    assert "4 kategori baru ditambahkan" in result.output
+    assert "1 kategori baru ditambahkan" in result.output

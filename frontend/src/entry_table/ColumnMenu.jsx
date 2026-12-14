@@ -40,7 +40,7 @@ export default function ColumnMenu({ tableKey, columns, isHidden, onToggle, onRe
         ref={buttonRef}
         onClick={() => setIsOpen((open) => !open)}
       >
-        <Icon name="columns" />
+        <Icon name="layout_columns" />
       </button>
       {isOpen && (
         // class app-menu, BUKAN dropdown-menu: lihat komentar .app-menu di static/css/components/table.css

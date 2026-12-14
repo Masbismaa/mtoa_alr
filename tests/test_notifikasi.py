@@ -50,8 +50,8 @@ def test_add_entry_permission_notifies_member(registered_user, other_user):
     set_member_can_add_entry(registered_user, group, member.id, True)
     set_member_can_add_entry(registered_user, group, member.id, False)
     assert get_message_list(other_user)[1:] == [
-        "You can now add links to the group Tim Network",
-        "Your permission to add links to the group Tim Network was revoked",
+        "You can now add data to the group Tim Network",
+        "Your permission to add data to the group Tim Network was revoked",
     ]
 
 # LONCENG DI LAYAR

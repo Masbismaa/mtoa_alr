@@ -8,14 +8,14 @@ from app.schemas.selection_schema import build_entry_field_list, read_entry_sele
 from app.schemas.table_schema import TABLE_ENTRY
 from app.security.access_policy import can_edit_entry, is_admin
 from app.services.access_entry_service import list_active_category_option, search_visible_entries
-from app.services.category_service import build_category_label
+from app.services.category_service import build_category_label, can_manage_category, list_usable_category
 from app.services.preference_service import get_table_layout
 from app.utils.constants import PER_PAGE, TABLE_SORT_DESC_PREFIX, TABLE_SORT_KEY
 from app.utils.data_table import build_table_view
 from app.utils.datetime_helper import format_local_datetime, format_time_ago
 from app.utils.query_helper import parse_positive_int
 from app.utils.selection import RUN_KEY, build_selection_query_dict
-from app.utils.text_helper import get_link_status_label, get_visibility_label
+from app.utils.text_helper import get_link_status_label
 
 # id kartu tabel di halaman, dipake buat #anchor (balik dari detail langsung ke tabel)
 TABLE_ANCHOR = "daftar_link"
@@ -79,14 +79,17 @@ def build_entry_row(user, entry, back_url, can_delete=False):
     return {
         "id": entry.id,
         "can_delete": can_delete,
+        # data milik group tetep di group-nya, ga bisa pindah folder
+        "can_move": entry.group_id is None and can_edit_entry(user, entry),
         "title": entry.title,
         "detail_url": url_for("entries.detail", entry_id=entry.id, back=back_url),
         "category_label": build_category_label(entry.category, user),
-        "category_url": url_for("categories.browse", category_id=entry.category_id),
+        # data milik group ga punya folder: kolom Folder nyebut group-nya
+        "group_label": f"Group: {entry.home_group.name}" if entry.home_group else "",
+        "category_url": url_for("categories.browse", category_id=entry.category_id) if entry.category_id else None,
         "access_text": build_access_text(entry),
         "description": entry.description or "",
-        "visibility": entry.visibility,
-        "visibility_label": get_visibility_label(entry.visibility),
+        "entry_type": entry.entry_type,
         "status": entry.status,
         "status_label": get_link_status_label(entry.status),
         "status_title": build_status_title(entry),
@@ -99,24 +102,24 @@ def build_entry_row(user, entry, back_url, can_delete=False):
 def build_heading(scope, total, is_filtered):
     """Judul kartu tabel. Daftar Link nyebut jumlah di judul, halaman kategori pake badge."""
     if scope.category is not None:
-        return {"icon": "link", "text": f"Links in {scope.category.name}", "count_text": f"{total} links"}
+        return {"icon": "link", "text": f"Data in {scope.category.name}", "count_text": f"{total} data"}
     if is_filtered:
         return {"icon": "search", "text": f"Search results: {total}", "count_text": None}
-    return {"icon": "link", "text": f"All links: {total}", "count_text": None}
+    return {"icon": "link", "text": f"All data: {total}", "count_text": None}
 
-def build_empty_state(scope, query_dict, is_filtered):
+def build_empty_state(user, scope, query_dict, is_filtered):
     """Isi kartu kalau ga ada data: beda antara 'ga ada yg cocok' & 'emang belum ada data'."""
     if scope.category is not None:
         category = scope.category
         if is_filtered:
-            return {"icon": "search", "title": "No matching links",
+            return {"icon": "search", "title": "No matching data",
                     "subtitle": "Try changing the search criteria, or use * (e.g. portal*).", "action": None}
         return {
-            "icon": "link", "title": "No links directly in here yet",
-            "subtitle": ("Other links are in the sub-categories above." if scope.has_sub_category
-                         else "Be the first to add a link to this category."),
-            "action": ({"url": url_for("entries.create", category_id=category.id), "label": "Add Link here",
-                        "icon": "plus", "is_primary": True} if category.is_active else None),
+            "icon": "link", "title": "No data directly in here yet",
+            "subtitle": ("Other data is in the sub-folders above." if scope.has_sub_category
+                         else "Be the first to add data to this folder."),
+            "action": ({"url": url_for("entries.create", category_id=category.id), "label": "Add Data here",
+                        "icon": "plus", "is_primary": True} if category.is_active and can_manage_category(user, category) else None),
         }
     if is_filtered:
         keyword_list = query_dict.get("q") or []
@@ -128,8 +131,8 @@ def build_empty_state(scope, query_dict, is_filtered):
                        "icon": None, "is_primary": False},
         }
     return {
-        "icon": "link", "title": "No links yet", "subtitle": "Add the first link so your team can find it easily.",
-        "action": {"url": url_for("entries.create"), "label": "Add Link", "icon": "plus", "is_primary": True},
+        "icon": "link", "title": "No data yet", "subtitle": "Add the first data so your team can find it easily.",
+        "action": {"url": url_for("entries.create"), "label": "Add Data", "icon": "plus", "is_primary": True},
     }
 
 def build_sort_text(sort):
@@ -195,7 +198,12 @@ def build_entry_table_payload(user, args, scope):
         # ada kriteria: kalau hasilnya kosong, kepala tabel (+ filter kolom) tetep tampil biar filternya bisa dihapus
         "is_filtered": is_filtered,
         "heading": build_heading(scope, pagination.total, is_filtered),
-        "empty": build_empty_state(scope, query_dict, is_filtered) if not pagination.items else None,
+        "empty": build_empty_state(user, scope, query_dict, is_filtered) if not pagination.items else None,
         "export_url": url_for("main.export_entries", **query_dict) if has_export else None,
         "bulk_delete_url": url_for("entries.bulk_delete") if is_bulk_delete else None,
+        "move_folder_url": url_for("entries.move_folder"),
+        # pilihan folder tujuan Change folder: id "" = keluar dari folder
+        "folder_option_list": [{"id": "", "label": "No folder"}] + [
+            {"id": category.id, "label": build_category_label(category)} for category in list_usable_category(user)
+        ],
     }

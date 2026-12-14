@@ -1,0 +1,29 @@
+{% from "components/icon.html" import icon %}
+
+{# Pohon folder ala file explorer (panel kiri). Folder di jalur yg lagi dibuka otomatis kebuka. #}
+{% macro folder_tree(node_list, current_id, open_id_set) %}
+  <nav class="folder-tree-nav" aria-label="Folders">
+    <ul class="folder-tree-list">
+      {% for node in node_list recursive %}
+        {% set category = node.category %}
+        {% set is_current = category.id == current_id %}
+        <li class="folder-tree-item">
+          <a href="{{ url_for('categories.browse', category_id=category.id) }}"
+             class="folder-tree-link{% if is_current %} active{% endif %}{% if not category.is_active %} text-secondary{% endif %}"
+             {% if is_current %}aria-current="page"{% endif %}>
+            {{ icon("globe" if node.is_default else "folder") }}
+            <span class="text-truncate">{{ category.name }}</span>
+            {% if node.entry_count %}<span class="folder-tree-count">{{ node.entry_count }}</span>{% endif %}
+          </a>
+          {% if node.child_list %}
+            {# tombol panah = <summary> sendiri, link nama folder di luar biar ga ada elemen klik di dalem elemen klik #}
+            <details{% if category.id in open_id_set %} open{% endif %}>
+              <summary class="folder-tree-toggle" aria-label="Sub-folders of {{ category.name }}">{{ icon("chevron_right") }}</summary>
+              <ul class="folder-tree-list">{{ loop(node.child_list) }}</ul>
+            </details>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+{% endmacro %}

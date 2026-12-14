@@ -66,5 +66,5 @@ def test_variant_limit_per_screen(logged_in_client):
 def test_selection_screens_toolbar_and_status_bar(logged_in_client):
     """Positive: tombol Execute & Help ada (tanpa shortcut keyboard), status bar ada user & jam."""
     html_text = logged_in_client.get("/entries/").get_data(as_text=True)
-    assert 'title="Execute">' in html_text and 'title="Help for this screen"' in html_text and "data-fkey" not in html_text
+    assert 'title="Search">' in html_text and 'title="Help for this screen"' in html_text and "data-fkey" not in html_text
     assert 'title="Logged-in user"' in html_text and "data-status-clock" in html_text

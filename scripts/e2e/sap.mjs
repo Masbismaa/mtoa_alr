@@ -13,6 +13,11 @@ await runScenario("monitor", async () => {
   await navigate(BASE + "/entries/?run=1");
   await waitFor(`${rowCount} === 10`);
   check("admin dapet kolom centang", await evaluate(`document.querySelectorAll("#daftar_link tbody .cell-select input").length`) === 10);
+  const offsetList = await evaluate(`Array.from(document.querySelectorAll("#daftar_link .cell-select:has(input)")).map((cell) => {
+    const cellBox = cell.getBoundingClientRect(), inputBox = cell.querySelector("input").getBoundingClientRect();
+    return Math.round(Math.abs((inputBox.left + inputBox.width / 2) - (cellBox.left + cellBox.width / 2)));
+  })`);
+  check("centang di tengah kolom", offsetList.every((offset) => offset <= 1), offsetList.join());
   check("tombol Delete selected awalnya mati", await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).disabled`));
   await clickSelector(`#daftar_link thead .cell-select input`);
   const buttonText = await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).textContent`);
@@ -21,8 +26,8 @@ await runScenario("monitor", async () => {
   await evaluate(`Array.from(document.querySelectorAll("#daftar_link button")).find((el) => el.textContent.includes("Delete selected")).click(); true`);
   check("Delete selected -> dialog konfirmasi muncul", await waitFor(`document.getElementById("confirm_dialog").open`));
   await clickSelector(`#confirm_dialog [data-confirm-ok]`);
-  check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All links: 50")`, 8000), await headingText());
-  check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 links deleted"));
+  check("abis hapus: total jadi 50", await waitFor(`document.querySelector("#daftar_link .card-title").textContent.includes("All data: 50")`, 8000), await headingText());
+  check("status bar bilang kehapus", (await evaluate(`document.querySelector("[data-status-text]").textContent`)).includes("10 data deleted"));
 
   // 2. tombol Back di detail balik ke tabel
   const detailUrl = await evaluate(`document.querySelector("#daftar_link tbody tr[data-row-url]").dataset.rowUrl`);
@@ -45,13 +50,13 @@ await runScenario("monitor", async () => {
   await screenshot("sap_2_variant.png");
 
   // 4. Execute
-  await waitLoad(() => clickSelector('button[title="Execute"]'));
+  await waitLoad(() => clickSelector('button[title="Search"]'));
   check("Execute -> tabel tampil", await waitFor(`${rowCount} > 0`), await evaluate("location.search"));
 
   // 5. Save di form edit
   const editUrl = BASE + detailUrl.replace(/\?.*$/, "") + "/edit";
   await navigate(editUrl);
-  await waitLoad(() => clickSelector('.app-systembar button[aria-label="Save"]'));
+  await waitLoad(() => clickSelector('.app-toolbar-save'));
   check("Save di form edit -> kesimpen", (await evaluate("document.body.innerText")).includes("Changes saved"));
 
   // 6. shortcut keyboard udah dihapus total: F1, F3, Shift+F3, F8, F12, Ctrl+S, Shift+F2, "/" ga ngapa-ngapain
@@ -85,4 +90,13 @@ await runScenario("monitor", async () => {
   check("status bar ada jam HH:MM", /^\d{2}:\d{2}$/.test(clockText), clockText);
   check("status bar ada user", (await evaluate(`document.querySelector(".app-statusbar").textContent`)).includes("e2e.admin"));
   await screenshot("sap_3_statusbar.png");
+
+  // 8. Back balik ke layar yg tadi dibuka, bukan ke Home (keluhan user: Dashboard > kartu Users > Back)
+  await navigate(BASE + "/dashboard/");
+  await waitLoad(() => evaluate(`[...document.querySelectorAll("a.dashboard-stat")].find((el) => el.textContent.includes("Users")).click()`));
+  check("kartu Users di Dashboard -> layar Users", (await path()) === "/users/", await path());
+  await waitLoad(() => clickSelector('.app-systembar a[aria-label="Back"]'));
+  check("Back dari Users -> balik ke Dashboard", (await path()) === "/dashboard/", await path());
+  await waitLoad(() => clickSelector('.app-systembar a[aria-label="Back"]'));
+  check("Back dari Dashboard -> Home", (await path()) === "/", await path());
 });

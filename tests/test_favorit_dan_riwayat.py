@@ -19,7 +19,7 @@ def count_favorite():
 
 def test_toggle_favorite_from_detail(logged_in_client, registered_user, category_dict):
     """Positive: klik bintang -> masuk favorit, klik lagi -> keluar."""
-    entry = make_entry(registered_user, category_dict["Web"])
+    entry = make_entry(registered_user, "Web")
     response = logged_in_client.post(f"/entries/{entry.id}/favorite", follow_redirects=True)
     assert "Added to Favorites" in response.get_data(as_text=True) and "Remove from Favorites" in response.get_data(as_text=True)
     assert count_favorite() == 1
@@ -30,7 +30,7 @@ def test_toggle_favorite_from_detail(logged_in_client, registered_user, category
 
 def test_favorites_filter_shows_only_my_favorites(logged_in_client, registered_user, other_user, category_dict, read_entry_table):
     """Positive: All Links ?favorite=1 cuma isi link yg dibintangin user ini (bintang orang lain ga ikut)."""
-    web = category_dict["Web"]
+    web = "Web"
     starred = make_entry(registered_user, web, "Portal A")
     make_entry(registered_user, web, "Portal B")
     shared = make_entry(other_user, web, "Portal C", visibility=VISIBILITY_PUBLIC)
@@ -43,9 +43,9 @@ def test_favorites_filter_shows_only_my_favorites(logged_in_client, registered_u
 
 def test_favorite_of_link_that_became_private_disappears(logged_in_client, registered_user, other_user, category_dict, read_entry_table):
     """Negative (security): favorit link yg jadi Private ilang."""
-    entry = make_entry(other_user, category_dict["Web"], visibility=VISIBILITY_PUBLIC)
+    entry = make_entry(other_user, "Web", visibility=VISIBILITY_PUBLIC)
     logged_in_client.post(f"/entries/{entry.id}/favorite")
-    update_access_entry(other_user, entry, build_service_dict(category_dict["Web"], title="Portal HR",
+    update_access_entry(other_user, entry, build_service_dict("Web", title="Portal HR",
                                                               url="https://portalhr.spindo.com", visibility=VISIBILITY_PRIVATE))
     payload = read_entry_table(logged_in_client, "/entries/?favorite=1")
     assert payload["rows"] == []
@@ -54,14 +54,14 @@ def test_favorite_of_link_that_became_private_disappears(logged_in_client, regis
 
 def test_cannot_favorite_private_link_of_other_user(logged_in_client, other_user, category_dict):
     """Negative (security/IDOR): link private orang lain -> 404, ga ada baris favorit."""
-    entry = make_entry(other_user, category_dict["Web"])
+    entry = make_entry(other_user, "Web")
     assert logged_in_client.post(f"/entries/{entry.id}/favorite").status_code == 404
     assert count_favorite() == 0
 
 
 def test_deleting_link_removes_its_favorites(logged_in_client, registered_user, category_dict):
     """Positive: link dihapus -> favoritnya ikut kehapus (ga nyisa baris yatim)."""
-    entry = make_entry(registered_user, category_dict["Web"])
+    entry = make_entry(registered_user, "Web")
     logged_in_client.post(f"/entries/{entry.id}/favorite")
     delete_access_entry(registered_user, entry)
     assert count_favorite() == 0
@@ -74,7 +74,7 @@ def test_sidebar_has_favorites_menu(logged_in_client):
 
 def test_favorite_requires_login(client, registered_user, category_dict):
     """Negative: belum login ga bisa nandain."""
-    entry = make_entry(registered_user, category_dict["Web"])
+    entry = make_entry(registered_user, "Web")
     assert "/auth/login" in client.post(f"/entries/{entry.id}/favorite").location
 
 
@@ -82,8 +82,8 @@ def test_favorite_requires_login(client, registered_user, category_dict):
 
 def test_owner_sees_history_with_changes(logged_in_client, registered_user, category_dict):
     """Positive: pemilik liat riwayat link: dibuat & diubah (field apa)."""
-    entry = make_entry(registered_user, category_dict["Web"], access_note="Login via SSO")
-    update_access_entry(registered_user, entry, build_service_dict(category_dict["Web"], title="Portal HR Baru",
+    entry = make_entry(registered_user, "Web", access_note="Login via SSO")
+    update_access_entry(registered_user, entry, build_service_dict("Web", title="Portal HR Baru",
                                                                    url="https://portalhr.spindo.com", access_note="Login via SSO"))
     html_text = logged_in_client.get(f"/entries/{entry.id}").get_data(as_text=True)
     history_html = html_text.split("entry-history", 1)[1]
@@ -94,6 +94,6 @@ def test_owner_sees_history_with_changes(logged_in_client, registered_user, cate
 
 def test_viewer_without_edit_access_does_not_see_history(logged_in_client, other_user, category_dict):
     """Negative: link Public orang lain (ga punya izin edit) -> kartu History ga ada."""
-    entry = make_entry(other_user, category_dict["Web"], visibility=VISIBILITY_PUBLIC)
+    entry = make_entry(other_user, "Web", visibility=VISIBILITY_PUBLIC)
     html_text = logged_in_client.get(f"/entries/{entry.id}").get_data(as_text=True)
     assert "entry-history" not in html_text and "No history yet." not in html_text

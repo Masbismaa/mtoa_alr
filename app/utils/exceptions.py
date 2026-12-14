@@ -3,7 +3,7 @@ class ImmutableRecordError(Exception):
     """Dilempar kalau ada yg nyoba ubah/hapus data yg harusnya permanen (audit log)."""
 
 class AuthError(Exception):
-    """Dilempar kalau aktivasi/login/OTP gagal. Pesannya aman buat ditampilin ke user."""
+    """Dilempar kalau aktivasi/login/reset password gagal. Pesannya aman buat ditampilin ke user."""
 
 class ValidationError(Exception):
     """Dilempar kalau input ga valid. error_list isinya detail per field."""

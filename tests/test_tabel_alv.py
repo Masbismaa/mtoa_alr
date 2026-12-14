@@ -12,11 +12,12 @@ from app.schemas.table_schema import ENTRY_COLUMN_LIST, TABLE_ENTRY
 from app.utils.url_helper import get_safe_back_url
 
 LAYOUT_URL = "/settings/table-layout"
+from tests.conftest import entry_place
 
 def create_entry(user, category, title):
     """Helper: bikin link contoh (private)."""
     return create_access_entry(user, {
-        "category_id": category.id, "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
+        **entry_place(category), "title": title, "url": f"https://{title.lower().replace(' ', '-')}.spindo.com",
         "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE,
     })
 
@@ -52,14 +53,14 @@ def test_table_view_toggle_and_default_hidden():
 def test_dashboard_sort_by_title(logged_in_client, registered_user, category_dict):
     """Positive: tabel Daftar Link bisa diurutin judul naik & turun."""
     for title in ["Bravo Link", "Alpha Link", "Charlie Link"]:
-        create_entry(registered_user, category_dict["Web"], title)
+        create_entry(registered_user, "Web", title)
     assert_order(get_card_html(logged_in_client, "/entries/?sort=title", "daftar_link"), ["Alpha Link", "Bravo Link", "Charlie Link"])
     assert_order(get_card_html(logged_in_client, "/entries/?sort=-title", "daftar_link"), ["Charlie Link", "Bravo Link", "Alpha Link"])
 
 def test_sort_kept_in_pagination_and_export(logged_in_client, registered_user, category_dict, read_entry_table):
     """Positive: urutan + filter ikut kebawa ke halaman berikutnya, tombol export, & form Jalankan."""
     for index in range(PER_PAGE + 1):
-        create_entry(registered_user, category_dict["Web"], f"Portal {index:02d}")
+        create_entry(registered_user, "Web", f"Portal {index:02d}")
     url = "/entries/?sort=-title&title=portal*"
     payload = read_entry_table(logged_in_client, url)
     assert payload["pages"] == 2
@@ -70,7 +71,7 @@ def test_sort_kept_in_pagination_and_export(logged_in_client, registered_user, c
 def test_export_follows_sort(app, registered_user, category_dict):
     """Positive: isi export urutannya sama kayak tabel."""
     for title in ["Bravo Link", "Alpha Link"]:
-        create_entry(registered_user, category_dict["Web"], title)
+        create_entry(registered_user, "Web", title)
     entry_list, _ = list_visible_entries_for_export(registered_user, sort=SortOption("title", False))
     assert [entry.title for entry in entry_list] == ["Alpha Link", "Bravo Link"]
 
@@ -86,7 +87,7 @@ def test_users_and_audit_sort(admin_client):
 # LAYOUT KOLOM PER AKUN
 def test_save_layout_applied_to_table(logged_in_client, registered_user, category_dict, read_entry_table):
     """Positive: layout disimpen -> kolom Kategori disembunyiin, lebar Judul ngikut, Deskripsi tampil."""
-    create_entry(registered_user, category_dict["Web"], "Portal HR")
+    create_entry(registered_user, "Web", "Portal HR")
     response = logged_in_client.post(LAYOUT_URL, json={"table_key": "entry", "hidden_list": ["category"], "width_dict": {"title": 300}})
     assert response.status_code == 200 and response.get_json()["is_success"] is True
     assert registered_user.preference.table_layout["entry"] == {"hidden_list": ["category"], "width_dict": {"title": 300}}
@@ -139,7 +140,7 @@ def test_save_layout_rejects_missing_csrf_token(monkeypatch):
 # ALUR PENCARIAN
 def test_search_form_and_back_link(logged_in_client, registered_user, category_dict, read_entry_table):
     """Positive: Jalankan langsung ke tabel, link judul bawa alamat tabel, detail punya tombol balik ke tabel itu."""
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    entry = create_entry(registered_user, "Web", "Portal HR")
     html_text = logged_in_client.get("/entries/?title=portal*").get_data(as_text=True)
     assert 'action="/entries/#daftar_link"' in html_text
     payload = read_entry_table(logged_in_client, "/entries/?title=portal*")
@@ -150,7 +151,7 @@ def test_search_form_and_back_link(logged_in_client, registered_user, category_d
 @pytest.mark.parametrize("bad_back", ["//evil.com", "https://evil.com", "/\\evil.com", "javascript:alert(1)", "evil.com"])
 def test_detail_back_rejects_outside_url(logged_in_client, registered_user, category_dict, bad_back):
     """Negative (security): alamat balik ke luar ALR ditolak, tombolnya balik ke Dashboard."""
-    entry = create_entry(registered_user, category_dict["Web"], "Portal HR")
+    entry = create_entry(registered_user, "Web", "Portal HR")
     detail_html = logged_in_client.get(f"/entries/{entry.id}", query_string={"back": bad_back}).get_data(as_text=True)
     assert "evil.com" not in detail_html
     assert 'href="/entries/" class="btn btn-sm app-toolbar-btn" title="Back' in detail_html

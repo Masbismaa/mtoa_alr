@@ -2,7 +2,7 @@
 {% from "components/icon.html" import icon %}
 
 {# layar awal (Home): pohon menu di kiri (Favorites + ALR Menu, menu tanpa akses tampil
-   digembok, dari sidebar_section_list), gambar di kanan. Lebar pohon paten, ga bisa digeser #}
+   digembok, dari sidebar_section_list), gambar + pintasan di kanan. Lebar pohon paten, ga bisa digeser #}
 
 {% macro transaction_leaf(item) %}
   <li role="none">
@@ -25,13 +25,33 @@
   </li>
 {% endmacro %}
 
+{% macro nav_node(nav_item) %}
+  {% if nav_item.is_locked %}
+    {{ locked_leaf(nav_item) }}
+  {% elif nav_item.child_list %}
+    <li role="none">
+      <details class="ea-folder">
+        <summary role="treeitem" aria-expanded="false">
+          {{ icon("chevron_right", "ea-chevron") }}{{ icon("folder", "ea-icon ea-icon-folder") }}{{ icon("folder_open", "ea-icon ea-icon-folder-open") }}
+          <span>{{ nav_item.label }}</span>
+        </summary>
+        <ul role="group">
+          {% for child_item in nav_item.child_list if child_item.is_available %}{{ transaction_leaf(child_item) }}{% endfor %}
+        </ul>
+      </details>
+    </li>
+  {% elif nav_item.is_available %}
+    {{ transaction_leaf(nav_item) }}
+  {% endif %}
+{% endmacro %}
+
 {% block title %}ALR Home{% endblock %}
 {% block screen_title %}Access Link Register{% endblock %}
 
 {% block page_help %}
   <p>The start screen. Open a folder in the tree and click a menu.</p>
   <p>A menu with a lock icon is for admins only.</p>
-  <p>Favorites lists your starred links. Star a link with <strong>Add to Favorites</strong> on its detail screen.</p>
+  <p>Favorites lists your starred data. Star data with <strong>Add to Favorites</strong> on its detail screen.</p>
 {% endblock %}
 
 {% block content %}
@@ -52,7 +72,7 @@
                   </a>
                 </li>
               {% else %}
-                <li role="none" class="ea-empty">No favorites yet. Open a link and click Add to Favorites.</li>
+                <li role="none" class="ea-empty">No favorites yet. Open data and click Add to Favorites.</li>
               {% endfor %}
             </ul>
           </details>
@@ -65,6 +85,8 @@
             </summary>
             <ul role="group">
               {% for section in sidebar_section_list %}
+                {# bagian yg isinya cuma 1 menu (Overview > Dashboard) langsung jadi menu, ga dibungkus folder #}
+                {% if section.item_list | length == 1 %}{{ nav_node(section.item_list[0]) }}{% else %}
                 <li role="none">
                   <details class="ea-folder">
                     <summary role="treeitem" aria-expanded="false">
@@ -72,35 +94,27 @@
                       <span>{{ section.title }}</span>
                     </summary>
                     <ul role="group">
-                      {% for nav_item in section.item_list %}
-                        {% if nav_item.is_locked %}
-                          {{ locked_leaf(nav_item) }}
-                        {% elif nav_item.child_list %}
-                          <li role="none">
-                            <details class="ea-folder">
-                              <summary role="treeitem" aria-expanded="false">
-                                {{ icon("chevron_right", "ea-chevron") }}{{ icon("folder", "ea-icon ea-icon-folder") }}{{ icon("folder_open", "ea-icon ea-icon-folder-open") }}
-                                <span>{{ nav_item.label }}</span>
-                              </summary>
-                              <ul role="group">
-                                {% for child_item in nav_item.child_list if child_item.is_available %}{{ transaction_leaf(child_item) }}{% endfor %}
-                              </ul>
-                            </details>
-                          </li>
-                        {% elif nav_item.is_available %}
-                          {{ transaction_leaf(nav_item) }}
-                        {% endif %}
-                      {% endfor %}
+                      {% for nav_item in section.item_list %}{{ nav_node(nav_item) }}{% endfor %}
                     </ul>
                   </details>
                 </li>
+                {% endif %}
               {% endfor %}
             </ul>
           </details>
         </li>
       </ul>
     </nav>
-    <div class="ea-image">{% include "components/brand_logo.html" %}</div>
+    <div class="ea-image">
+      {% include "components/brand_logo.html" %}
+      {# pintasan buat user baru yg belum kenal pohon menu: menu yg bisa dibuka semua akun #}
+      <p class="ea-hint">Pick a menu on the left, or start here:</p>
+      <div class="ea-shortcut-list">
+        <a href="{{ url_for('entries.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("search") }} Search Data</a>
+        <a href="{{ url_for('categories.index') }}" class="btn btn-sm btn-outline-primary">{{ icon("folder") }} My Folders</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-sm btn-outline-primary">{{ icon("dashboard") }} Dashboard</a>
+      </div>
+    </div>
   </div>
 {% endblock %}
 

@@ -1,7 +1,7 @@
-"""Form data link. Validasi dasar di sini, aturan per kategori & duplikat di access_entry_service."""
+"""Form data link. Validasi dasar di sini, aturan per type, folder & duplikat di access_entry_service."""
 
 from flask_wtf import FlaskForm
-from wtforms import RadioField, SelectField, StringField, TextAreaField
+from wtforms import SelectField, StringField, TextAreaField
 from wtforms.validators import DataRequired, Length, Optional
 
 from app.utils.constants import (
@@ -11,13 +11,15 @@ from app.utils.constants import (
     MAX_TITLE_LENGTH,
     MAX_URL_LENGTH,
     MAX_USERNAME_LENGTH,
-    VISIBILITY_PRIVATE,
-    VISIBILITY_PUBLIC,
+    TYPE_LIST,
 )
 
 class AccessEntryForm(FlaskForm):
-    """Form tambah/edit data link. Pilihan kategori diisi dari route."""
-    category_id = SelectField("Category", coerce=int, validators=[DataRequired(message="Category is required")])
+    """Form tambah/edit data link. Pilihan folder diisi dari route."""
+    entry_type = SelectField("Type", choices=TYPE_LIST, validators=[DataRequired(message="Type is required")])
+    # kosong = tanpa folder; folder boleh dipake atau nggak dicek di service
+    category_id = SelectField("Folder", coerce=lambda value: int(value) if value not in (None, "") else None,
+                              validate_choice=False, validators=[Optional()])
     title = StringField("Title", validators=[DataRequired(message="Title is required"), Length(max=MAX_TITLE_LENGTH)])
     url = StringField("URL", validators=[Optional(), Length(max=MAX_URL_LENGTH)])
     address = StringField("Address", validators=[Optional(), Length(max=MAX_ADDRESS_LENGTH)])
@@ -26,9 +28,3 @@ class AccessEntryForm(FlaskForm):
     username = StringField("Username", validators=[Optional(), Length(max=MAX_USERNAME_LENGTH)])
     access_note = TextAreaField("Access Note", validators=[Optional(), Length(max=MAX_ACCESS_NOTE_LENGTH)])
     description = TextAreaField("Description", validators=[Optional(), Length(max=MAX_TEXT_LENGTH)])
-    visibility = RadioField(
-        "Visibility",
-        choices=[(VISIBILITY_PRIVATE, "Private"), (VISIBILITY_PUBLIC, "Public")],
-        default=VISIBILITY_PRIVATE,
-        validators=[DataRequired(message="Choose Public or Private")],
-    )

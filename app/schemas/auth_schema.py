@@ -1,4 +1,4 @@
-"""Form login, OTP, aktivasi, password, profil, & bikin user."""
+"""Form login, aktivasi, lupa/ganti password, profil, & bikin user."""
 from flask import current_app
 from flask_wtf import FlaskForm
 from wtforms import EmailField, PasswordField, SelectField, StringField, SubmitField
@@ -50,7 +50,7 @@ class LoginForm(FlaskForm):
         DataRequired(message="Password is required"),
         Length(max=MAX_PASSWORD_LENGTH, message="Password is too long"),
     ])
-    submit = SubmitField("Next")
+    submit = SubmitField("Log In")
 
 
 class CreateUserForm(FlaskForm):
@@ -68,12 +68,6 @@ class ActivateAccountForm(FlaskForm):
     password = PasswordField("Password", validators=NEW_PASSWORD_VALIDATOR_LIST)
     confirm_password = PasswordField("Confirm Password", validators=CONFIRM_PASSWORD_VALIDATOR_LIST)
     submit = SubmitField("Activate Account")
-
-
-class OtpForm(FlaskForm):
-    """Login langkah 2: isi kode OTP."""
-    otp_code = StringField("OTP Code", validators=OTP_VALIDATOR_LIST)
-    submit = SubmitField("Verify")
 
 
 class ForgotPasswordForm(FlaskForm):

@@ -3,35 +3,37 @@ from flask import current_app, request, url_for
 
 from app.security.access_policy import is_admin
 
-# parameter URL yg ikut nentuin menu mana yg aktif (misal filter visibilitas di Daftar Link)
-NAV_MATCH_QUERY_KEY_LIST = ["visibility", "favorite"]
+# parameter URL yg ikut nentuin menu mana yg aktif (misal filter favorit di Daftar Link)
+NAV_MATCH_QUERY_KEY_LIST = ["favorite"]
 
 # endpoint yg belum ada tampil "Segera"; menu tanpa akses tampil dikunci
 SIDEBAR_SECTION_LIST = [
     {"title": "Overview", "item_list": [
         {"label": "Dashboard", "endpoint": "main.dashboard", "icon": "dashboard"},
     ]},
-    {"title": "Data", "item_list": [
-        {"label": "Links", "icon": "link", "child_list": [
-            {"label": "All Links", "endpoint": "entries.index"},
-            {"label": "Add Link", "endpoint": "entries.create"},
-            {"label": "Import Links", "endpoint": "entries.import_page"},
-            {"label": "Public Links", "endpoint": "entries.index", "query_dict": {"visibility": "public"}},
-            {"label": "Private Links", "endpoint": "entries.index", "query_dict": {"visibility": "private"}},
-            {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}},
-        ]},
-        {"label": "Groups", "endpoint": "groups.index", "icon": "group"},
+    # link selalu ada di folder; Add Link lewat tombol "Add Link here" di tiap folder
+    {"title": "Folders", "item_list": [
+        {"label": "Public", "endpoint": "categories.public", "icon": "globe"},
+        {"label": "My Folders", "endpoint": "categories.index", "icon": "lock"},
     ]},
+    {"title": "Data", "item_list": [
+        {"label": "Search Data", "endpoint": "entries.index", "icon": "search"},
+        {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}, "icon": "star"},
+        {"label": "Import Data", "endpoint": "entries.import_page", "icon": "upload"},
+    ]},
+    # shortcut: Manage Folders & Data Monitoring belum punya halaman sendiri, numpang halaman yg mirip; ganti endpoint-nya pas halamannya ada
     {"title": "Manage", "item_list": [
-        {"label": "Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
-        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "download", "is_admin_only": True},
-        {"label": "Categories", "endpoint": "categories.index", "icon": "category"},
+        {"label": "Manage Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
+        {"label": "Manage Groups", "endpoint": "groups.index", "icon": "group"},
+        {"label": "Manage Folders", "endpoint": "categories.index", "icon": "folder"},
     ]},
     # Settings & Logout ada di menu profil kanan atas
     {"title": "Administration", "item_list": [
-        {"label": "Link Monitoring", "endpoint": "link_monitor.index", "icon": "refresh", "is_admin_only": True},
+        {"label": "Data Monitoring", "endpoint": "main.dashboard", "icon": "chart_bar", "is_admin_only": True},
+        {"label": "URL Monitoring", "endpoint": "link_monitor.index", "icon": "world_check", "is_admin_only": True},
         {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit", "is_admin_only": True},
-        {"label": "Manage", "endpoint": "storage.index", "icon": "settings", "is_admin_only": True},
+        {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "database_export", "is_admin_only": True},
+        {"label": "Change Path Backup", "endpoint": "storage.index", "icon": "folder_cog", "is_admin_only": True},
     ]},
 ]
 
@@ -73,3 +75,24 @@ def build_sidebar_section_list(user, active_endpoint):
             "is_open": any(item.get("is_active") or item.get("is_open") for item in item_list),
         })
     return section_list
+
+def is_nav_path_exact(section_list):
+    """True kalau halaman ini emang salah satu menu (bukan halaman turunan kayak tambah/edit/detail)."""
+    return any(child.get("is_active") for section in section_list for item in section["item_list"]
+               for child in item.get("child_list") or [item])
+
+
+def build_nav_path(section_list, endpoint):
+    """Jalur menu halaman ini (Bagian > Menu > Submenu) buat penanda posisi; halaman di luar menu ikut menu blueprint-nya."""
+    blueprint = (endpoint or "").split(".")[0]
+    fallback_path = []
+    for section in section_list:
+        for item in section["item_list"]:
+            for child in item.get("child_list") or [item]:
+                path = [section["title"], item["label"]] if child is item else [section["title"], item["label"], child["label"]]
+                if child.get("is_active"):
+                    return path
+                # halaman detail/edit: cukup bagian + menu induknya. Blueprint main (Home & Dashboard) ga bisa ditebak
+                if not fallback_path and blueprint != "main" and not item.get("is_locked") and child["endpoint"].split(".")[0] == blueprint:
+                    fallback_path = path[:2]
+    return fallback_path

@@ -103,6 +103,12 @@
   border-color: var(--app-frame-border, transparent);
 }
 
+/* bagian menu tempat halaman ini berada: garis merah Spindo di bawah, sama kayak penanda judul layar */
+.app-menubar-item.is-current {
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--app-brand-red, #c8102e);
+}
+
 .app-menubar-end {
   display: flex;
   align-items: center;
@@ -144,6 +150,18 @@
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
+}
+
+/* tombol yg ada tulisannya: lebar ngikut teks */
+.app-topbar .app-system-btn:has(.app-system-label) {
+  gap: 0.25rem;
+  width: auto;
+  padding: 0 0.4rem;
+}
+
+.app-system-label {
+  font-size: 0.75rem;
+  line-height: 1;
 }
 
 .app-system-btn.disabled {
@@ -284,9 +302,9 @@
   margin-top: 0;
 }
 
-/* layar besar tanpa tombol khusus halaman: toolbar aplikasi kosong ga usah ditampilin (bukan strip kosong) */
+/* layar besar tanpa tombol khusus halaman & tanpa Save: toolbar aplikasi kosong ga usah ditampilin (bukan strip kosong) */
 @media (min-width: 992px) {
-  .app-toolbar:not(:has(.app-toolbar-actions)) {
+  .app-toolbar:not(:has(.app-toolbar-actions, .app-toolbar-save)) {
     display: none;
   }
 }
