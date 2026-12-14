@@ -280,10 +280,10 @@ export default function EntryTable({ initialPayload }) {
               type="button"
               className="btn btn-sm btn-ghost-danger alv-delete"
               disabled={deleteIdList.length === 0}
-              title="Delete the selected data"
+              title="Delete the selected data (tick the rows first)"
               onClick={() => handleBulkDelete(deleteIdList)}
             >
-              <Icon name="trash" /> Delete selected{deleteIdList.length ? ` (${deleteIdList.length})` : ""}
+              <Icon name="trash" /> Delete{deleteIdList.length ? ` (${deleteIdList.length})` : ""}
             </button>
           )}
           countText={heading.count_text}

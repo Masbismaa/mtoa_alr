@@ -44,13 +44,13 @@ export default function AlvToolbar({
         onClick={() => onOpenRow(activeRow)}
       />
       <span className="alv-divider" aria-hidden="true" />
-      <ToolButton icon="arrow_up" label="Sort ascending" title={"Sort ascending" + sortTitle} isDisabled={!sortColumn} onClick={() => onSort(sortColumn.key)} />
-      <ToolButton icon="arrow_down" label="Sort descending" title={"Sort descending" + sortTitle} isDisabled={!sortColumn} onClick={() => onSort("-" + sortColumn.key)} />
+      <ToolButton icon="arrow_up" label="Ascending" title={"Sort ascending" + sortTitle} isDisabled={!sortColumn} onClick={() => onSort(sortColumn.key)} />
+      <ToolButton icon="arrow_down" label="Descending" title={"Sort descending" + sortTitle} isDisabled={!sortColumn} onClick={() => onSort("-" + sortColumn.key)} />
       {hasFilter && (
         <>
           <span className="alv-divider" aria-hidden="true" />
           <ToolButton icon="filter" label="Filter" title="Show / hide the filter row" isPressed={isFilterShown} onClick={onToggleFilter} />
-          <ToolButton icon="filter_check" label="Apply filter" title="Apply the column filters" isDisabled={!isFilterShown} onClick={onApplyFilters} />
+          <ToolButton icon="filter_check" label="Apply" title="Apply the column filters" isDisabled={!isFilterShown} onClick={onApplyFilters} />
         </>
       )}
       <span className="alv-divider" aria-hidden="true" />
