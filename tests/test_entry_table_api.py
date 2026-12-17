@@ -15,7 +15,7 @@ PAYLOAD_KEY_SET = {
     "export_attachment_url", "bulk_delete_url", "move_folder_url", "folder_option_list",
 }
 ROW_KEY_SET = {
-    "id", "can_delete", "can_move", "title", "detail_url", "category_label", "category_url", "group_label", "access_text", "description", "entry_type",
+    "id", "can_delete", "can_move", "title", "is_favorite", "favorite_url", "detail_url", "category_label", "category_url", "group_label", "access_text", "description", "entry_type",
     "status", "status_label", "status_title", "is_archived", "attachment_count", "owner_name", "created_text",
 }
 COLUMN_KEY_SET = {"key", "label", "width", "is_hidden", "is_sortable", "is_hideable", "sort_state", "next_sort", "filter"}

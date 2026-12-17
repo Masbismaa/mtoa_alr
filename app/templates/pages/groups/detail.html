@@ -97,6 +97,12 @@
                   {% set access_text = entry.url or ((entry.address ~ (":" ~ entry.port if entry.port else "")) if entry.address else "") %}
                   <tr>
                     <td class="cell-title" data-label="Title">
+                      {% set is_favorite = entry.id in favorite_id_set %}
+                      <form method="post" action="{{ url_for('entries.favorite', entry_id=entry.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                        <button type="submit" class="btn-favorite{{ ' is-favorite' if is_favorite }}" aria-pressed="{{ 'true' if is_favorite else 'false' }}" aria-label="{{ 'Remove from Favorites' if is_favorite else 'Add to Favorites' }}: {{ entry.title }}" title="{{ 'Remove from Favorites' if is_favorite else 'Add to Favorites' }}">{{ icon("star") }}</button>
+                      </form>
                       <a href="{{ url_for('entries.detail', entry_id=entry.id, back=request.full_path.rstrip('?')) }}" class="text-reset fw-bold" title="{{ entry.title }}">{{ entry.title | truncate(50, true, "…", 0) }}</a>
                       {% if group_entry.is_restricted %}
                         <span class="badge bg-yellow-lt ms-1" title="Only selected members can see it">{{ icon("lock") }} Restricted · {{ group_entry.viewer_list | length }} members</span>

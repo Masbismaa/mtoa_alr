@@ -171,6 +171,17 @@ export default function EntryTable({ initialPayload }) {
     }
   }
 
+  // BINTANG FAVORIT: abis disimpen, tabel dimuat ulang (di filter Favorites barisnya langsung ilang)
+  async function handleToggleFavorite(row) {
+    try {
+      const data = await postJson(row.favorite_url, {});
+      showStatus(data.is_favorite ? `Added to Favorites: ${row.title}` : `Removed from Favorites: ${row.title}`, "success");
+      load(payload.query, payload.page, HISTORY_NONE);
+    } catch (favoriteError) {
+      showStatus(favoriteError.message, "danger");
+    }
+  }
+
   // MENU KLIK KANAN
   // isi tabel ganti -> menu ditutup (nomor barisnya udah nunjuk data lain)
   useEffect(() => {
@@ -361,7 +372,7 @@ export default function EntryTable({ initialPayload }) {
                         className={[renderer.className, column.key === selectedColumnKey ? "is-column-selected" : ""].filter(Boolean).join(" ") || undefined}
                         title={renderer.title ? renderer.title(row) : undefined}
                       >
-                        {renderer.render(row)}
+                        {renderer.render(row, { onToggleFavorite: handleToggleFavorite })}
                       </td>
                     );
                   })}

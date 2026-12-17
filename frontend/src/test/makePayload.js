@@ -7,6 +7,8 @@ export function makeRow(id, overrides = {}) {
     can_delete: false,
     can_move: false,
     title: `Link ${id}`,
+    is_favorite: false,
+    favorite_url: `/entries/${id}/favorite`,
     detail_url: `/entries/${id}?back=/entries/?run%3D1%23daftar_link`,
     category_label: "Web › SAP",
     category_url: "/categories/2",

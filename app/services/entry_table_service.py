@@ -7,7 +7,7 @@ from flask import url_for
 from app.schemas.selection_schema import build_entry_field_list, read_entry_selection
 from app.schemas.table_schema import TABLE_ENTRY
 from app.security.access_policy import can_edit_entry
-from app.services.access_entry_service import list_active_category_option, search_visible_entries
+from app.services.access_entry_service import list_active_category_option, list_favorite_entry_id_set, search_visible_entries
 from app.services.category_service import build_category_label, can_manage_category, list_usable_category
 from app.services.preference_service import get_table_layout
 from app.utils.constants import PER_PAGE, TABLE_SORT_DESC_PREFIX, TABLE_SORT_KEY
@@ -74,7 +74,7 @@ def build_status_title(entry):
         part_list.append(entry.status_note)
     return " · ".join(part_list)
 
-def build_entry_row(user, entry, back_url):
+def build_entry_row(user, entry, back_url, favorite_id_set):
     """Satu baris tabel, semua teks udah jadi."""
     return {
         "id": entry.id,
@@ -82,6 +82,9 @@ def build_entry_row(user, entry, back_url):
         # data milik group tetep di group-nya, ga bisa pindah folder
         "can_move": entry.group_id is None and can_edit_entry(user, entry),
         "title": entry.title,
+        # bintang di depan judul: klik = favorit / lepas favorit
+        "is_favorite": entry.id in favorite_id_set,
+        "favorite_url": url_for("entries.favorite", entry_id=entry.id),
         "detail_url": url_for("entries.detail", entry_id=entry.id, back=back_url),
         "category_label": build_category_label(entry.category, user),
         # data milik group ga punya folder: kolom Folder nyebut group-nya
@@ -171,6 +174,7 @@ def build_entry_table_payload(user, args, scope):
         user, read_entry_selection(args), scope, table_view["sort"], parse_positive_int(args.get("page"), default=1),
     )
     back_url = build_page_url(scope, query_dict, pagination.page)
+    favorite_id_set = list_favorite_entry_id_set(user, [entry.id for entry in pagination.items])
     has_export = scope.category is None and pagination.total > 0
     return {
         "table_key": TABLE_ENTRY,
@@ -192,7 +196,7 @@ def build_entry_table_payload(user, args, scope):
         "pages": pagination.pages,
         "total": pagination.total,
         "page_list": list(pagination.iter_pages(left_edge=1, left_current=1, right_current=2, right_edge=1)),
-        "rows": [build_entry_row(user, entry, back_url) for entry in pagination.items],
+        "rows": [build_entry_row(user, entry, back_url, favorite_id_set) for entry in pagination.items],
         # ada kriteria: kalau hasilnya kosong, kepala tabel (+ filter kolom) tetep tampil biar filternya bisa dihapus
         "is_filtered": is_filtered,
         "heading": build_heading(scope, pagination.total, is_filtered),

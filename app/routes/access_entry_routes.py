@@ -35,7 +35,7 @@ from app.utils.constants import (
     IMPORT_MAX_ROW_COUNT,
 )
 from app.utils.exceptions import PermissionDeniedError, ValidationError
-from app.utils.response_formatter import error_response, success_response
+from app.utils.response_formatter import error_response, success_response, wants_json_response
 from app.services.group_service import add_group_entry, get_member_group
 from app.utils.query_helper import parse_positive_int
 from app.utils.form_helper import attach_form_error_list, flash_error_list, read_form_data
@@ -289,11 +289,17 @@ def detail(entry_id):
 @entries_bp.post("/<int:entry_id>/favorite")
 @login_required
 def favorite(entry_id):
-    """Tandain / lepas bintang (favorit). Balik ke detail, konteks tabel asalnya tetep kebawa."""
+    """Tandain / lepas bintang (favorit). Tabel React (fetch) -> JSON, form ber-next (tabel group) -> balik ke situ, selain itu ke detail."""
     user = get_current_user()
     entry = get_entry_or_404(user, entry_id)
     is_now_favorite = toggle_favorite(user, entry)
-    flash("Added to Favorites" if is_now_favorite else "Removed from Favorites", "success")
+    message = "Added to Favorites" if is_now_favorite else "Removed from Favorites"
+    if wants_json_response():
+        return success_response(data={"is_favorite": is_now_favorite}, message=message)
+    flash(message, "success")
+    next_url = get_safe_back_url(request.form.get("next"))
+    if next_url:
+        return redirect(next_url)
     return redirect(url_for("entries.detail", entry_id=entry.id, back=read_back_url()))
 
 @entries_bp.post("/<int:entry_id>/archive")

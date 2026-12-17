@@ -18,11 +18,22 @@ export function truncateText(text, length) {
 
 const EMPTY_CELL = <span className="text-secondary">-</span>;
 
+// action = { onToggleFavorite } dari EntryTable (kolom yg perlu aksi ke server)
 export const COLUMN_RENDERER_DICT = {
   title: {
     className: "cell-title",
-    render: (row) => (
+    render: (row, action = {}) => (
       <>
+        <button
+          type="button"
+          className={"btn-favorite" + (row.is_favorite ? " is-favorite" : "")}
+          aria-pressed={row.is_favorite ? "true" : "false"}
+          aria-label={(row.is_favorite ? "Remove from Favorites: " : "Add to Favorites: ") + row.title}
+          title={row.is_favorite ? "Remove from Favorites" : "Add to Favorites"}
+          onClick={() => action.onToggleFavorite && action.onToggleFavorite(row)}
+        >
+          <Icon name="star" />
+        </button>
         <a href={row.detail_url} className="text-reset fw-bold" title={row.title}>{truncateText(row.title, 50)}</a>
         {row.is_archived && <span className="badge bg-secondary-lt ms-2">Archived</span>}
       </>

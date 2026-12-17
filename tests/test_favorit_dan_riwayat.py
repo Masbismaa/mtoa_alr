@@ -78,6 +78,44 @@ def test_favorite_requires_login(client, registered_user, category_dict):
     assert "/auth/login" in client.post(f"/entries/{entry.id}/favorite").location
 
 
+def test_star_in_table_toggles_favorite_via_json(logged_in_client, registered_user, category_dict, read_entry_table):
+    """Positive: klik bintang di tabel (fetch JSON) -> balesan JSON, baris tabel ikut nandain is_favorite; klik lagi -> lepas."""
+    entry = make_entry(registered_user, "Web")
+    row = read_entry_table(logged_in_client, "/entries/?run=1")["rows"][0]
+    assert row["is_favorite"] is False and row["favorite_url"] == f"/entries/{entry.id}/favorite"
+    response = logged_in_client.post(row["favorite_url"], json={})
+    assert response.get_json()["data"] == {"is_favorite": True}
+    assert read_entry_table(logged_in_client, "/entries/?run=1")["rows"][0]["is_favorite"] is True
+    response = logged_in_client.post(row["favorite_url"], json={})
+    assert response.get_json()["data"] == {"is_favorite": False} and count_favorite() == 0
+
+
+def test_star_json_for_private_link_of_other_user_is_404(logged_in_client, other_user, category_dict):
+    """Negative (security/IDOR): bintang lewat JSON ke link private orang lain -> 404 JSON, ga ada favorit."""
+    entry = make_entry(other_user, "Web")
+    response = logged_in_client.post(f"/entries/{entry.id}/favorite", json={})
+    assert response.status_code == 404 and response.get_json()["is_success"] is False
+    assert count_favorite() == 0
+
+
+def test_star_in_group_page_returns_to_group(logged_in_client, registered_user, category_dict):
+    """Positive: bintang di tabel group -> balik ke halaman group, bintangnya jadi aktif."""
+    from app.services.group_service import add_group_entry, create_group
+    entry = make_entry(registered_user, "Web")
+    group = create_group(registered_user, {"name": "Tim"})
+    add_group_entry(registered_user, group, entry.id)
+    response = logged_in_client.post(f"/entries/{entry.id}/favorite", data={"next": f"/groups/{group.id}"})
+    assert response.location.endswith(f"/groups/{group.id}") and count_favorite() == 1
+    assert 'aria-pressed="true"' in logged_in_client.get(f"/groups/{group.id}").get_data(as_text=True)
+
+
+def test_star_next_outside_alr_is_ignored(logged_in_client, registered_user, category_dict):
+    """Negative (security/open redirect): next ke situs luar diabaikan, balik ke detail."""
+    entry = make_entry(registered_user, "Web")
+    response = logged_in_client.post(f"/entries/{entry.id}/favorite", data={"next": "https://evil.example.com"})
+    assert f"/entries/{entry.id}" in response.location and "evil" not in response.location
+
+
 # RIWAYAT PER LINK
 
 def test_owner_sees_history_with_changes(logged_in_client, registered_user, category_dict):

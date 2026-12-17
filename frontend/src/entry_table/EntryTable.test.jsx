@@ -603,3 +603,38 @@ describe("Export: data only / with attachments", () => {
     expect(screen.queryByRole("button", { name: /Export/ })).toBeNull();
   });
 });
+
+describe("bintang favorit di depan judul", () => {
+  it("klik bintang -> POST ke favorite_url + token CSRF -> data diambil ulang, bintangnya jadi aktif", async () => {
+    render(<EntryTable initialPayload={makePayload()} />);
+    const fetchMock = vi.fn(async (url) => (url === "/entries/1/favorite"
+      ? jsonResponse({ is_favorite: true })
+      : jsonResponse(makePayload({ rows: [makeRow(1, { is_favorite: true }), makeRow(2), makeRow(3)] }))));
+    vi.stubGlobal("fetch", fetchMock);
+    const starButton = screen.getByRole("button", { name: "Add to Favorites: Link 1" });
+    expect(starButton).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(starButton);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove from Favorites: Link 1" })).toHaveAttribute("aria-pressed", "true"));
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("/entries/1/favorite");
+    expect(options.method).toBe("POST");
+    expect(options.headers["X-CSRFToken"]).toBe("token-csrf");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("klik bintang ga ngebuka detail (double click di bintang bukan buka baris)", async () => {
+    render(<EntryTable initialPayload={makePayload()} />);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ is_favorite: true })));
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Add to Favorites: Link 2" }));
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("server nolak -> pesan error, tabel ga diambil ulang", async () => {
+    render(<EntryTable initialPayload={makePayload()} />);
+    const fetchMock = vi.fn(async () => jsonResponse(null, 404, { message: "Data not found" }));
+    vi.stubGlobal("fetch", fetchMock);
+    await userEvent.click(screen.getByRole("button", { name: "Add to Favorites: Link 1" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("button", { name: "Add to Favorites: Link 1" })).toHaveAttribute("aria-pressed", "false");
+  });
+});

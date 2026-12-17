@@ -589,6 +589,15 @@ def is_favorite_entry(user, entry):
         db.select(UserFavorite.id).filter_by(user_id=user.id, access_entry_id=entry.id)
     ).first() is not None
 
+def list_favorite_entry_id_set(user, entry_id_list):
+    """Id link favorit user ini di antara entry_id_list (bintang di tabel, 1 query sekaligus)."""
+    if not entry_id_list:
+        return set()
+    return set(db.session.execute(
+        db.select(UserFavorite.access_entry_id)
+        .where(UserFavorite.user_id == user.id, UserFavorite.access_entry_id.in_(entry_id_list))
+    ).scalars())
+
 def list_visible_favorite_entry(user, limit):
     """Link favorit yg masih boleh diliat, urut judul (folder Favorites di Home)."""
     return db.session.execute(

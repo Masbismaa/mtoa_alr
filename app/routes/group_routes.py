@@ -5,6 +5,7 @@ from app.extensions import limiter
 from app.schemas.group_schema import GroupForm
 from app.schemas.selection_schema import GROUP_FIELD_LIST, read_group_selection
 from app.security.access_policy import can_add_group_entry, is_group_owner
+from app.services.access_entry_service import list_favorite_entry_id_set
 from app.services.group_service import (
     accept_invitation,
     add_group_entry,
@@ -105,11 +106,14 @@ def detail(group_id):
     group = get_group_or_404(user, group_id)
     can_add_entry = can_add_group_entry(user, group)
     page = parse_positive_int(request.args.get("page")) or 1
+    group_entry_pagination = search_visible_group_entry(user, group, page)
     return render_template(
         "pages/groups/detail.html",
         page_title="Group",
         group=group,
-        group_entry_pagination=search_visible_group_entry(user, group, page),
+        group_entry_pagination=group_entry_pagination,
+        # bintang favorit di depan judul link
+        favorite_id_set=list_favorite_entry_id_set(user, [item.access_entry_id for item in group_entry_pagination.items]),
         can_add_entry=can_add_entry,
         addable_entry_list=list_addable_entry(user, group) if can_add_entry else [],
         can_remove_group_entry=can_remove_group_entry,
