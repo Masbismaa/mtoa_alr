@@ -4,7 +4,7 @@ from flask import current_app, request, url_for
 from app.security.access_policy import is_admin
 
 # parameter URL yg ikut nentuin menu mana yg aktif (misal filter favorit di Daftar Link)
-NAV_MATCH_QUERY_KEY_LIST = ["favorite"]
+NAV_MATCH_QUERY_KEY_LIST = ["favorite", "monitor"]
 
 # endpoint yg belum ada tampil "Segera"; menu tanpa akses tampil dikunci
 SIDEBAR_SECTION_LIST = [
@@ -21,7 +21,7 @@ SIDEBAR_SECTION_LIST = [
         {"label": "Favorites", "endpoint": "entries.index", "query_dict": {"favorite": "1"}, "icon": "star"},
         {"label": "Import Data", "endpoint": "entries.import_page", "icon": "upload"},
     ]},
-    # shortcut: Manage Folders & Data Monitoring belum punya halaman sendiri, numpang halaman yg mirip; ganti endpoint-nya pas halamannya ada
+    # shortcut: Manage Folders belum punya halaman sendiri, numpang My Folders; ganti endpoint-nya pas halamannya ada
     {"title": "Manage", "item_list": [
         {"label": "Manage Users", "endpoint": "users.index", "icon": "user", "is_admin_only": True},
         {"label": "Manage Groups", "endpoint": "groups.index", "icon": "group"},
@@ -29,7 +29,8 @@ SIDEBAR_SECTION_LIST = [
     ]},
     # Settings & Logout ada di menu profil kanan atas
     {"title": "Administration", "item_list": [
-        {"label": "Data Monitoring", "endpoint": "main.dashboard", "icon": "chart_bar", "is_admin_only": True},
+        # admin di Search Data udah liat semua data; monitor=1 cuma penanda biar menu ini yg nyala, bukan Search Data
+        {"label": "Data Monitoring", "endpoint": "entries.index", "query_dict": {"monitor": "1"}, "icon": "chart_bar", "is_admin_only": True},
         {"label": "URL Monitoring", "endpoint": "link_monitor.index", "icon": "world_check", "is_admin_only": True},
         {"label": "Audit Logs", "endpoint": "audit.index", "icon": "audit", "is_admin_only": True},
         {"label": "Backup & Restore", "endpoint": "backup.index", "icon": "database_export", "is_admin_only": True},

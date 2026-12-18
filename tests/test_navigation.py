@@ -1,4 +1,6 @@
 """Test menu sidebar per bagian."""
+from tests.conftest import create_entry_as_is, entry_place
+from app.utils.constants import VISIBILITY_PRIVATE
 from app.utils.navigation import build_sidebar_section_list
 
 
@@ -43,3 +45,22 @@ def test_active_management_section_opens_only_for_authorized_user(app, registere
         user_sections = build_sidebar_section_list(registered_user, "users.index")
     assert next(section for section in admin_sections if section["title"] == "Manage")["is_open"] is True
     assert next(section for section in user_sections if section["title"] == "Manage")["is_open"] is False
+
+
+def test_data_monitoring_opens_all_data(app, admin_user):
+    """Positive: Data Monitoring buka Search Data (semua data), cuma menu ini yg nyala, Search Data ga ikut."""
+    with app.test_request_context("/entries/?monitor=1"):
+        section_list = build_sidebar_section_list(admin_user, "entries.index")
+    admin_item_list = section_list[-1]["item_list"]
+    monitor_item = next(item for item in admin_item_list if item["label"] == "Data Monitoring")
+    assert monitor_item["url"] == "/entries/?monitor=1" and monitor_item["is_active"] is True
+    assert [item["label"] for item in section_list[2]["item_list"] if item.get("is_active")] == []
+
+
+def test_data_monitoring_page_shows_private_data_of_others(admin_client, other_user, category_dict, read_entry_table):
+    """Positive: admin buka Data Monitoring -> data Private punya user lain ikut tampil."""
+    create_entry_as_is(other_user, {
+        **entry_place("Web", VISIBILITY_PRIVATE), "title": "Rahasia Orang", "url": "https://rahasia.spindo.com",
+        "address": "", "port": "", "username": "", "access_note": "", "description": "", "visibility": VISIBILITY_PRIVATE,
+    })
+    assert "Rahasia Orang" in [row["title"] for row in read_entry_table(admin_client, "/entries/?monitor=1")["rows"]]
