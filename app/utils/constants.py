@@ -115,11 +115,14 @@ VISIBILITY_LIST = [VISIBILITY_PUBLIC, VISIBILITY_PRIVATE]
 LINK_STATUS_UNKNOWN = "unknown"
 LINK_STATUS_UP = "up"
 LINK_STATUS_DOWN = "down"
-LINK_STATUS_LIST = [LINK_STATUS_UNKNOWN, LINK_STATUS_UP, LINK_STATUS_DOWN]
+# udah dicoba dicek tapi sistem ga bisa/ga boleh ngecek (alamat diblokir, port/URL kosong); alasannya di status_note
+LINK_STATUS_NO_ACCESS = "no_access"
+LINK_STATUS_LIST = [LINK_STATUS_UNKNOWN, LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_NO_ACCESS]
 LINK_STATUS_LABEL_DICT = {
     LINK_STATUS_UNKNOWN: "Not checked",
     LINK_STATUS_UP: "Up",
     LINK_STATUS_DOWN: "Down",
+    LINK_STATUS_NO_ACCESS: "No Access",
 }
 
 # cek status link

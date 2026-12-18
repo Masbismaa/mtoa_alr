@@ -282,7 +282,7 @@ Every role includes a **team activity feed**. Repeated actions are consolidated 
 <br>
 
 - Administrators queue a check from the web interface; a dedicated worker process executes it
-- Progress is reported in real time; results appear as Up, Down, or Not Checked throughout the application
+- Progress is reported in real time; results appear as Up, Down, No Access, or Not Checked throughout the application
 - Every target, including each redirect hop, is validated against private, loopback, and cloud metadata address ranges
 
 </details>

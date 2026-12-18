@@ -9,7 +9,7 @@ import Icon from "../shared/Icon.jsx";
 import CopyButton from "./CopyButton.jsx";
 
 // warna badge, samain dgn app/templates/components/badge.html
-const STATUS_BADGE_CLASS = { up: "bg-green-lt", down: "bg-red-lt" };
+const STATUS_BADGE_CLASS = { up: "bg-green-lt", down: "bg-red-lt", no_access: "bg-orange-lt" };
 
 // potong teks kepanjangan, sama kayak filter Jinja truncate(length, true, "…", 0)
 export function truncateText(text, length) {

@@ -51,6 +51,7 @@
           <dt class="col-6">Total data</dt><dd class="col-6">{{ monitor_summary.total_count }}</dd>
           <dt class="col-6">Up</dt><dd class="col-6 text-success">{{ monitor_summary.up_count }}</dd>
           <dt class="col-6">Down</dt><dd class="col-6 text-danger">{{ monitor_summary.down_count }}</dd>
+          <dt class="col-6">No Access</dt><dd class="col-6 text-orange">{{ monitor_summary.no_access_count }}</dd>
           <dt class="col-6">Not checked</dt><dd class="col-6 text-secondary">{{ monitor_summary.unknown_count }}</dd>
           <dt class="col-6">Last check</dt><dd class="col-6">{{ icon("activity") }} {{ monitor_summary.last_checked_at | local_datetime }}</dd>
         </dl></div>

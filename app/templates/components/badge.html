@@ -1,6 +1,6 @@
 {# badge warna-warni yg dipake di banyak halaman #}
 {% macro link_status_badge(status, note=none, checked_at=none) %}
-  {% set status_class_dict = {"up": "bg-green-lt", "down": "bg-red-lt"} %}
+  {% set status_class_dict = {"up": "bg-green-lt", "down": "bg-red-lt", "no_access": "bg-orange-lt"} %}
   {% set title_text = (("Checked " ~ (checked_at | time_ago)) if checked_at else "") ~ ((" · " ~ note) if note else "") %}
   <span class="badge {{ status_class_dict.get(status, 'bg-secondary-lt') }}"{% if title_text %} title="{{ title_text }}"{% endif %}>{{ status | link_status_label }}</span>
 {% endmacro %}

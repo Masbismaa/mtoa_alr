@@ -19,6 +19,7 @@ from app.utils.constants import (
     LINK_CHECK_TIMEOUT_SECONDS,
     LINK_CHECK_USER_AGENT,
     LINK_STATUS_DOWN,
+    LINK_STATUS_NO_ACCESS,
     LINK_STATUS_NOTE_MAX_LENGTH,
     LINK_STATUS_UNKNOWN,
     LINK_STATUS_UP,
@@ -115,11 +116,11 @@ def follow_url(url, allow_private=None, ca_file=None):
     return build_http_result(status_code, f" · more than {LINK_CHECK_MAX_REDIRECT_COUNT} redirects, stopped")
 
 def check_url(url, allow_private=None, ca_file=None):
-    """Cek URL. Alamat terlarang -> Belum dicek + alasannya, gagal konek -> Tidak aktif."""
+    """Cek URL. Alamat terlarang -> No Access + alasannya, gagal konek -> Down."""
     try:
         return follow_url(url, allow_private, ca_file)
     except LinkTargetBlockedError as error:
-        return LinkCheckResult(LINK_STATUS_UNKNOWN, f"Blocked: {error}")
+        return LinkCheckResult(LINK_STATUS_NO_ACCESS, f"Blocked: {error}")
     except (OSError, http.client.HTTPException) as error:
         return LinkCheckResult(LINK_STATUS_DOWN, describe_connection_error(error))
 
@@ -130,7 +131,7 @@ def check_port(address, port, allow_private=None):
         with socket.create_connection((pinned_ip, port), timeout=LINK_CHECK_TIMEOUT_SECONDS):
             pass
     except LinkTargetBlockedError as error:
-        return LinkCheckResult(LINK_STATUS_UNKNOWN, f"Blocked: {error}")
+        return LinkCheckResult(LINK_STATUS_NO_ACCESS, f"Blocked: {error}")
     except OSError as error:
         return LinkCheckResult(LINK_STATUS_DOWN, describe_connection_error(error))
     return LinkCheckResult(LINK_STATUS_UP, f"Port {port} open")
@@ -142,8 +143,8 @@ def check_target(target, allow_private=None, ca_file=None):
     if target.address and target.port:
         return check_port(target.address, target.port, allow_private)
     if target.address:
-        return LinkCheckResult(LINK_STATUS_UNKNOWN, "Port is empty, can't be checked")
-    return LinkCheckResult(LINK_STATUS_UNKNOWN, "No URL or Address")
+        return LinkCheckResult(LINK_STATUS_NO_ACCESS, "Port is empty, can't be checked")
+    return LinkCheckResult(LINK_STATUS_NO_ACCESS, "No URL or Address")
 
 def save_check_result(target, result):
     """Simpen hasil cek kalau alamatnya belum diedit. Return True kalau kesimpen."""

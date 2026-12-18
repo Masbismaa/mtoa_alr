@@ -9,6 +9,7 @@ from app.models import AccessEntry, LinkMonitorRun
 from app.services.link_check_service import check_all_entry_status
 from app.utils.constants import (
     LINK_STATUS_DOWN,
+    LINK_STATUS_NO_ACCESS,
     LINK_STATUS_UNKNOWN,
     LINK_STATUS_UP,
     MONITOR_STALL_WARNING_SECONDS,
@@ -27,6 +28,7 @@ def build_monitor_summary():
         "total_count": sum(status_counter.values()),
         "up_count": status_counter[LINK_STATUS_UP],
         "down_count": status_counter[LINK_STATUS_DOWN],
+        "no_access_count": status_counter[LINK_STATUS_NO_ACCESS],
         "unknown_count": status_counter[LINK_STATUS_UNKNOWN],
         "last_checked_at": last_checked_at,
     }
@@ -147,5 +149,6 @@ def build_run_summary_text(status_counter):
     """Hasil pemeriksaan jadi satu kalimat buat flash & output command."""
     return (
         f"Check finished: {sum(status_counter.values())} data · {status_counter[LINK_STATUS_UP]} up · "
-        f"{status_counter[LINK_STATUS_DOWN]} down · {status_counter[LINK_STATUS_UNKNOWN]} not checked"
+        f"{status_counter[LINK_STATUS_DOWN]} down · {status_counter[LINK_STATUS_NO_ACCESS]} no access · "
+        f"{status_counter[LINK_STATUS_UNKNOWN]} not checked"
     )

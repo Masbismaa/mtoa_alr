@@ -282,7 +282,7 @@ Setiap peran dilengkapi **umpan aktivitas tim**. Tindakan yang berulang digabung
 <br>
 
 - Administrator mengantrekan pemeriksaan dari antarmuka web; proses worker khusus yang menjalankannya
-- Progres ditampilkan secara langsung; hasilnya muncul sebagai Up, Down, atau Not Checked di seluruh aplikasi
+- Progres ditampilkan secara langsung; hasilnya muncul sebagai Up, Down, No Access, atau Not Checked di seluruh aplikasi
 - Setiap target, termasuk setiap pengalihan (redirect), divalidasi terhadap rentang alamat privat, loopback, dan metadata cloud
 
 </details>

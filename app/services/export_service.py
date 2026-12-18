@@ -16,6 +16,7 @@ from app.services.category_service import build_category_label
 from app.utils.constants import (
     EXPORT_FORMULA_PREFIX_TUPLE,
     LINK_STATUS_DOWN,
+    LINK_STATUS_NO_ACCESS,
     LINK_STATUS_UNKNOWN,
     LINK_STATUS_UP,
 )
@@ -54,19 +55,21 @@ DETAIL_DATETIME_COLUMN_SET = {14, 15}
 DETAIL_HEADER_ROW = 6
 
 # sheet Ringkasan: kolom A cuma margin, isinya di B-F
-SUMMARY_COLUMN_WIDTH_LIST = [2, 32, 16, 16, 16, 16]
+SUMMARY_COLUMN_WIDTH_LIST = [2, 32, 16, 16, 16, 16, 16]
 SUMMARY_META_START_ROW = 5
 
 # warna ngikut brand Spindo
 COLOR_DARK = "262626"
 COLOR_RED = "C8102E"
 COLOR_GREEN = "1E7B34"
+COLOR_ORANGE = "C05A00"
 COLOR_LINK = "0B5CAD"
 COLOR_GRAY_TEXT = "6B6B6B"
 COLOR_TILE = "F7F7F7"
 COLOR_BAND = "F2F2F2"
 COLOR_LINE = "D9D9D9"
-STATUS_COLOR_DICT = {LINK_STATUS_UP: COLOR_GREEN, LINK_STATUS_DOWN: COLOR_RED, LINK_STATUS_UNKNOWN: COLOR_GRAY_TEXT}
+STATUS_ORDER_LIST = [LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_NO_ACCESS, LINK_STATUS_UNKNOWN]
+STATUS_COLOR_DICT = {LINK_STATUS_UP: COLOR_GREEN, LINK_STATUS_DOWN: COLOR_RED, LINK_STATUS_NO_ACCESS: COLOR_ORANGE, LINK_STATUS_UNKNOWN: COLOR_GRAY_TEXT}
 
 FONT_NAME = "Calibri"
 THIN_LINE = Side(style="thin", color=COLOR_LINE)
@@ -210,11 +213,11 @@ def write_meta_block(sheet, start_row, user, filter_text_list, total):
     return start_row + len(meta_list)
 
 def write_kpi_tiles(sheet, row, summary_dict):
-    """4 kotak angka besar: total, aktif, tidak aktif, belum dicek (+ persennya)."""    
+    """Kotak angka besar: total + tiap status (+ persennya)."""    
     total = summary_dict["total"]
     status_counter = summary_dict["status_counter"]
     tile_list = [("Total Data", total, COLOR_DARK, None)]
-    for status in (LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN):
+    for status in STATUS_ORDER_LIST:
         tile_list.append((get_link_status_label(status), status_counter[status], STATUS_COLOR_DICT[status], status))
     sheet.row_dimensions[row].height = 34
     sheet.row_dimensions[row + 1].height = 18
@@ -235,19 +238,18 @@ def write_kpi_tiles(sheet, row, summary_dict):
 
 def write_category_table(sheet, row, summary_dict):
     """Tabel per type: jumlah + rincian status, ditutup baris Total."""
-    status_order_list = [LINK_STATUS_UP, LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN]
-    write_table_header(sheet, row, 2, ["Type", "Count"] + [get_link_status_label(status) for status in status_order_list])
+    write_table_header(sheet, row, 2, ["Type", "Count"] + [get_link_status_label(status) for status in STATUS_ORDER_LIST])
     for offset, (category_name, status_counter) in enumerate(summary_dict["category_row_list"]):
         current_row = row + 1 + offset
         fill = BAND_FILL if offset % 2 == 1 else None
-        value_list = [category_name, sum(status_counter.values())] + [status_counter[s] for s in status_order_list]
+        value_list = [category_name, sum(status_counter.values())] + [status_counter[s] for s in STATUS_ORDER_LIST]
         for column_offset, value in enumerate(value_list):
             write_cell(
                 sheet, current_row, 2 + column_offset, value, font=make_font(10), fill=fill, border=CELL_BORDER,
                 alignment=Alignment(horizontal="left" if column_offset == 0 else "center", indent=1 if column_offset == 0 else 0),
             )
     total_row = row + 1 + len(summary_dict["category_row_list"])
-    total_value_list = ["Total", summary_dict["total"]] + [summary_dict["status_counter"][s] for s in status_order_list]
+    total_value_list = ["Total", summary_dict["total"]] + [summary_dict["status_counter"][s] for s in STATUS_ORDER_LIST]
     for column_offset, value in enumerate(total_value_list):
         write_cell(
             sheet, total_row, 2 + column_offset, value, font=make_font(10, is_bold=True), border=TOTAL_BORDER,

@@ -9,7 +9,7 @@ from app.security.link_target_guard import LinkTargetBlockedError, parse_check_u
 from app.services import link_check_service, link_monitor_service
 from app.services.access_entry_service import create_access_entry, update_access_entry
 from app.services.link_check_service import LinkCheckResult, LinkCheckTarget, save_check_result
-from app.utils.constants import LINK_STATUS_DOWN, LINK_STATUS_UNKNOWN, LINK_STATUS_UP, VISIBILITY_PRIVATE
+from app.utils.constants import LINK_STATUS_DOWN, LINK_STATUS_NO_ACCESS, LINK_STATUS_UNKNOWN, LINK_STATUS_UP, VISIBILITY_PRIVATE
 from tests.conftest import entry_place
 
 def check_target(target):
@@ -127,11 +127,11 @@ def test_url_with_invalid_cert_is_down_without_insecure_retry(monkeypatch):
     assert [call[2] for call in call_list] == [ssl.CERT_REQUIRED]
 
 def test_forbidden_url_never_contacted(monkeypatch):
-    """Negative (SSRF): link ke alamat terlarang -> Belum dicek + 'Diblokir', ga ada koneksi sama sekali."""
+    """Negative (SSRF): link ke alamat terlarang -> No Access + 'Blocked', ga ada koneksi sama sekali."""
     call_list = fake_send_sequence(monkeypatch, [])
     for url in ("http://127.0.0.1:5432/", "http://169.254.169.254/latest/meta-data/"):
         result = check_target(build_url_target(url))
-        assert result.status == LINK_STATUS_UNKNOWN
+        assert result.status == LINK_STATUS_NO_ACCESS
         assert result.note.startswith("Blocked")
     assert call_list == []
 
@@ -173,12 +173,12 @@ def test_address_port_closed_is_down(monkeypatch):
 def test_forbidden_address_never_contacted(monkeypatch):
     """Negative (SSRF): address ke server sendiri ga dikoneksi."""
     monkeypatch.setattr(socket, "create_connection", raise_error(AssertionError("ga boleh kepanggil")))
-    assert check_target(LinkCheckTarget(1, None, "127.0.0.1", 5432)).status == LINK_STATUS_UNKNOWN
+    assert check_target(LinkCheckTarget(1, None, "127.0.0.1", 5432)).status == LINK_STATUS_NO_ACCESS
 
 def test_address_without_port_not_checked():
-    """Edge: address tanpa port -> tetep Belum dicek (sengaja ga pake ping)."""
+    """Edge: address tanpa port -> No Access (sengaja ga pake ping)."""
     assert check_target(LinkCheckTarget(1, None, "10.10.0.2", None)) == LinkCheckResult(
-        LINK_STATUS_UNKNOWN, "Port is empty, can't be checked",
+        LINK_STATUS_NO_ACCESS, "Port is empty, can't be checked",
     )
 
 def test_save_result_keeps_updated_at(app, registered_user, category_dict):
